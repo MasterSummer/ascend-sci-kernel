@@ -1,0 +1,42 @@
+op_id: M2-L3-07
+op_name: time_dependent_burgers_heat_residual
+dtype: float32
+tolerance:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+
+public_cases:
+  - name: burgers_1d_8k_64
+    N: 8192
+    H: 64
+    num_hidden: 3
+    nu: 0.003183098861837907
+    alpha: 1.0
+    activation: tanh
+    seed: 101
+  - name: heat_1d_16k_128
+    N: 16384
+    H: 128
+    num_hidden: 3
+    nu: 0.05
+    alpha: 0.0
+    activation: tanh
+    seed: 102
+
+hidden_cases:
+  - name: burgers_1d_64k_128
+    N: 65536
+    H: 128
+    num_hidden: 4
+    nu: 0.003183098861837907
+    alpha: 1.0
+    activation: tanh
+    seed: 201
+  - name: burgers_siren_32k_256
+    N: 32768
+    H: 256
+    num_hidden: 4
+    nu: 0.01
+    alpha: 1.0
+    activation: sin
+    seed: 202

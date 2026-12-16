@@ -1,0 +1,38 @@
+op_id: M2-L3-01
+op_name: batched_laplacian_autodiff
+dtype: float32
+tolerance:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+
+public_cases:
+  - name: poisson_2d_mlp3_64
+    N: 8192
+    D_in: 2
+    H: 64
+    num_hidden: 2
+    activation: tanh
+    seed: 101
+  - name: poisson_3d_mlp4_128
+    N: 16384
+    D_in: 3
+    H: 128
+    num_hidden: 3
+    activation: tanh
+    seed: 102
+
+hidden_cases:
+  - name: siren_3d_64k_128
+    N: 65536
+    D_in: 3
+    H: 128
+    num_hidden: 3
+    activation: sin
+    seed: 201
+  - name: high_width_4d_32k_256
+    N: 32768
+    D_in: 4
+    H: 256
+    num_hidden: 4
+    activation: tanh
+    seed: 202

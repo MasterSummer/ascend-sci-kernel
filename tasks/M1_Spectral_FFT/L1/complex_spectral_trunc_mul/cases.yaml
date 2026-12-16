@@ -1,0 +1,46 @@
+op_id: M1-L1-01
+op_name: complex_spectral_trunc_mul
+dtype: float32
+tolerance:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+
+public_cases:
+  - name: small_64
+    B: 4
+    C_in: 32
+    C_out: 32
+    H: 64
+    W_f: 33
+    M1: 12
+    M2: 12
+    seed: 101
+  - name: medium_128
+    B: 8
+    C_in: 64
+    C_out: 64
+    H: 128
+    W_f: 65
+    M1: 16
+    M2: 16
+    seed: 102
+
+hidden_cases:
+  - name: non_pow2_weather_slice
+    B: 4
+    C_in: 64
+    C_out: 128
+    H: 180
+    W_f: 181
+    M1: 32
+    M2: 32
+    seed: 201
+  - name: asymmetric_modes_256
+    B: 8
+    C_in: 128
+    C_out: 64
+    H: 256
+    W_f: 129
+    M1: 24
+    M2: 40
+    seed: 202

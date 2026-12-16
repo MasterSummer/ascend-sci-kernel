@@ -1,0 +1,40 @@
+op_id: M2-L1-01
+op_name: pinn_activation_deriv_fused
+dtype: float32
+tolerance:
+  atol: 1.0e-5
+  rtol: 1.0e-5
+
+public_cases:
+  - name: tanh_64k_128
+    N: 65536
+    H: 128
+    activation: tanh
+    omega0: 1.0
+    seed: 101
+  - name: siren_sin_64k_128
+    N: 65536
+    H: 128
+    activation: sin
+    omega0: 30.0
+    seed: 102
+  - name: silu_32k_256
+    N: 32768
+    H: 256
+    activation: silu
+    omega0: 1.0
+    seed: 103
+
+hidden_cases:
+  - name: tanh_256k_256
+    N: 262144
+    H: 256
+    activation: tanh
+    omega0: 1.0
+    seed: 201
+  - name: siren_non_aligned_100003_96
+    N: 100003
+    H: 96
+    activation: sin
+    omega0: 15.0
+    seed: 202

@@ -1,0 +1,35 @@
+op_id: M1-L2-01
+op_name: batched_fft_1d_mixed_radix
+dtype: float32
+norm: ortho
+tolerance:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+
+public_cases:
+  - name: pme_grid_96
+    B: 256
+    N: 96
+    seed: 101
+  - name: weather_lon_360
+    B: 256
+    N: 360
+    seed: 102
+  - name: pme_grid_120
+    B: 512
+    N: 120
+    seed: 103
+
+hidden_cases:
+  - name: weather_lon_720
+    B: 1024
+    N: 720
+    seed: 201
+  - name: era5_lon_1440
+    B: 512
+    N: 1440
+    seed: 202
+  - name: mixed_radix_radix7_210
+    B: 512
+    N: 210
+    seed: 203

@@ -1,0 +1,47 @@
+op_id: M1-L3-04
+op_name: fno_2d_spectral_conv
+dtype: float32
+norm: ortho
+tolerance:
+  atol: 1.0e-4
+  rtol: 1.0e-4
+
+public_cases:
+  - name: darcy_64
+    B: 4
+    C_in: 32
+    C_out: 32
+    H: 64
+    W: 64
+    M1: 12
+    M2: 12
+    seed: 101
+  - name: ns_128
+    B: 8
+    C_in: 64
+    C_out: 64
+    H: 128
+    W: 128
+    M1: 16
+    M2: 16
+    seed: 102
+
+hidden_cases:
+  - name: non_square_non_pow2_weather
+    B: 4
+    C_in: 64
+    C_out: 64
+    H: 120
+    W: 180
+    M1: 20
+    M2: 24
+    seed: 201
+  - name: high_res_256
+    B: 4
+    C_in: 64
+    C_out: 128
+    H: 256
+    W: 256
+    M1: 32
+    M2: 32
+    seed: 202
