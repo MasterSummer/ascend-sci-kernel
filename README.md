@@ -1,0 +1,41 @@
+# Sci-KernelBench（AI for Science GPU/NPU Kernel Benchmark）
+
+> 面向 **AI for Science (AI4Sci)** 的跨硬件（CUDA / Triton $\rightarrow$ 华为昇腾 AscendC / TileLang-Ascend）底层算子评测基准。  
+> 评测协议与难度分级深度对齐 **华为官方 `CANN Bench`（L1–L5 + Spec/Golden/Hidden Cases + 硬件锚定性能 HAP）**，同时补齐 `CANN Bench` 当前在科学计算领域的算子空白。
+
+---
+
+## 核心架构：T 型「数学范式主分类 × 科学领域多标签」
+
+传统按学科（生物/气象/物理）建目录会导致同一底层算子（如 FFT、高阶自动微分）散落在多个学科中。本项目采用**正交三维分类体系**：
+
+1. **主分类（目录层级）= 6 大计算数学 / 算子范式（`M1`–`M6`）**——决定底层 GPU/NPU 优化套路，直接对齐华为 CANN 算子库分层逻辑：
+   * **`M1_Spectral_FFT`** ★ **旗舰主线 1**：谱变换与 FFT 家族（1D/2D/3D Mixed-Radix FFT、Stockham 矩阵化、DCT/DST、NUFFT、SHT、FNO、FlashFFTConv、PME）
+   * **`M2_Autodiff_PDE_PINN`** ★ **旗舰主线 2**：微分算子与 PINN / ODE / PDE 求解家族（激活解析导、一/二阶微分原语、电磁旋度、NS/Deep Ritz/接触/反问题残差、Forward Laplacian）
+   * **`M3_Equivariant_Tensor`**：对称群等变与高阶张量缩并（球谐函数、Clebsch-Gordan 张量积、MACE 对称缩并、$SO(2)$ 卷积、张量网络）
+   * **`M4_HighDim_SciAttention`**：科学高维交互与物理注意力（`TriMul`、Triangle Attention、PairBias、OuterProductMean、`IPA`、Transolver、盘古/Aurora 3D 移位窗口）
+   * **`M5_Mesh_Particle_Sparse`**：网格、粒子力场与稀疏数值计算（3D Stencil、LBM、MPM、PBC Cell-List、LJ/成键/DFT-D3、Segmented Reduce、图 SDDMM+SpMM、PCG）
+   * **`M6_SciLinAlg_Quantum`**：科学小矩阵线代与第一性原理量子积分（Batched Slater $\log|\det|$/求逆、4 中心高斯 ERI、DFT XC 网格缩并）
+2. **业务标签（Metadata 多标签）= 科学应用域 + 华为 MindScience 套件**——一键过滤某个科研方向或 `MindFlow` / `MindElec` / `MindEarth` / `MindSPONGE` / `MindChemistry` / `CANN ops-fft`。
+3. **难度梯度 = 对齐 `CANN Bench` L1–L5**——从基础原语（L1）到多算子融合（L4）及动态稀疏/高维前向拉普拉斯/端到端物理耦合（L5）。
+
+---
+
+## 目录结构
+
+```text
+sci-kernelbench/
+├── README.md                        # 项目总览（本文件）
+├── catalog/
+│   ├── operators_v2.csv             # 79 个去重标准算子总表（20 列正交字段，含适用场景与知名代表工作）
+│   └── schema.md                    # CSV 字段字典与枚举值规范
+├── docs/
+│   ├── taxonomy_v2.md               # v2 分类总纲、查重审计与华为 CANN Bench 分批合入路线图
+│   ├── operator_domains_and_works.md# 79 个算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
+│   ├── evaluation_guidelines.md     # 评测标准参考建议（仅作建议，预留无缝对接华为官方 CANN Bench）
+│   ├── flagship_m1_fft.md           # ★ 旗舰主线 1：FFT & 谱变换 L1-L5 全阶梯设计与优化要点
+│   └── flagship_m2_pinn.md          # ★ 旗舰主线 2：PINN / ODE / PDE L1-L5 全阶梯设计
+├── tasks/                           # 算子任务目录（未来按 M{1..6}/L{1..5}/<op_name>/ 落盘）
+│   └── README.md                    # 任务目录与 CANN Bench 对齐约定说明（待选定首批算子后固化）
+└── research/                        # v1 早期调研归档（历史记录）
+```
