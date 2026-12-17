@@ -30,6 +30,7 @@ npu-sci-kernel/
 │   ├── operators_v2.csv             # 79 个去重标准算子总表（20 列正交字段，含适用场景与知名代表工作）
 │   └── schema.md                    # CSV 字段字典与枚举值规范
 ├── docs/
+│   ├── design_report_v2.md          # ★ 综合设计总报告（遴选标准、来源查重、分类体系、Mode A/B 金标准全方案）
 │   ├── taxonomy_v2.md               # v2 分类总纲、查重审计与华为 CANN Bench 分批合入路线图
 │   ├── operator_domains_and_works.md# 79 个算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
 │   ├── evaluation_guidelines.md     # 评测标准参考建议（仅作建议，预留无缝对接华为官方 CANN Bench）
