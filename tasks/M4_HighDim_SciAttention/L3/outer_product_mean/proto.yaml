@@ -1,0 +1,68 @@
+operator:
+  name: OuterProductMean
+  op_id: M4-L3-02
+  math_category: M4_HighDim_SciAttention
+  category: Contraction
+  difficulty: L3
+  formula: |
+    a_m = a * msa_mask[..., None]; b_m = b * msa_mask[..., None]
+    norm = einsum('bsi,bsj->bij', msa_mask, msa_mask) + eps
+    outer = einsum('bsip,bsjq->bijpq', a_m, b_m) / norm[..., None, None]
+    out = outer.reshape(B, N, N, C_h * C_h) @ w_out + b_out
+  description: AlphaFold MSA-to-Pair 外积平均规约与线性投影融合（避免物化 5D 中间张量）
+  shape_support: "a/b [B, S, N, C_h], msa_mask [B, S, N], w_out [C_h*C_h, C_z], b_out [C_z], out [B, N, N, C_z]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: eps
+    type: float
+    description: 分母掩码计数稳定项
+    default: 0.001
+    required: false
+  inputs:
+  - name: a
+    description: 左侧 MSA 隐藏投影特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N, C_h]"
+  - name: b
+    description: 右侧 MSA 隐藏投影特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N, C_h]"
+  - name: msa_mask
+    description: 二值 MSA 掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N]"
+  - name: w_out
+    description: 外积展平到 Pair 通道的线性投影权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_h*C_h, C_z]"
+  - name: b_out
+    description: 输出线性投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_z]"
+  outputs:
+  - name: out
+    description: 2D 残基对更新表征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, C_z]"
+  schema: outer_product_mean(Tensor a, Tensor b, Tensor msa_mask, Tensor w_out, Tensor b_out, float eps=0.001) -> Tensor out

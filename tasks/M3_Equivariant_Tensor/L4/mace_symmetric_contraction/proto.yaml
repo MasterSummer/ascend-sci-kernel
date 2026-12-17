@@ -1,0 +1,63 @@
+operator:
+  name: MaceSymmetricContraction
+  op_id: M3-L4-03
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L4
+  formula: |
+    B^(l)[n, m, c] = alpha_l * (
+        W1[z_n, l, c] * A^(l)[n, m, c]
+      + sum_{(l1<=l2)->l} W2[z_n, p2, c] * (A^(l1) x_CG A^(l2))^(l)[n, m, c]
+      + sum_{(l1<=l2<=l3, l12)->l} W3[z_n, p3, c] * ((A^(l1) x_CG A^(l2))^(l12) x_CG A^(l3))^(l)[n, m, c]
+    )
+  description: MACE 高体阶（nu=1..3）物种条件 O(3) 等变对称张量缩并算子
+  shape_support: "node_feats [N, (lmax+1)^2, C], species_idx [N], weights [S, P_total, C], out [N, (lmax_out+1)^2, C]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax
+    type: int
+    description: 输入原子基 A 的最大角动量阶数 (1 <= lmax <= 3)
+    default: 2
+    required: false
+  - name: lmax_out
+    type: int
+    description: 输出等变特征最大角动量阶数 (0 <= lmax_out <= lmax)
+    default: 2
+    required: false
+  - name: correlation
+    type: int
+    description: 最大关联阶数 / 体阶数 nu_max (2 或 3)
+    default: 3
+    required: false
+  inputs:
+  - name: node_feats
+    description: 聚合后的原子基张量 A（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, (lmax + 1)^2, C]"
+  - name: species_idx
+    description: 每个原子的化学元素种类索引（0 <= species_idx < S）
+    dtype:
+    - int64
+    shape: "[N]"
+  - name: weights
+    description: 按元素种类索引的多体阶对称缩并权重张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[S, P_total, C]"
+  outputs:
+  - name: out
+    description: 高阶对称张量缩并输出特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, (lmax_out + 1)^2, C]"
+  schema: mace_symmetric_contraction(Tensor node_feats, Tensor species_idx, Tensor weights, int lmax=2, int lmax_out=2, int correlation=3) -> Tensor out

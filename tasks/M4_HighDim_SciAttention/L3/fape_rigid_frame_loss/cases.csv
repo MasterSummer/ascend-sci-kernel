@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+fape_rigid_frame_loss,1,aligned_s_32,float32,"{""B"": 1, ""N_f"": 32, ""N_p"": 32, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-15.0, 15.0]",1001,S-float32-aligned-32
+fape_rigid_frame_loss,2,aligned_s_64,float32,"{""B"": 2, ""N_f"": 64, ""N_p"": 64, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-15.0, 15.0]",1002,S-float32-aligned-64
+fape_rigid_frame_loss,3,aligned_m_128,float32,"{""B"": 2, ""N_f"": 128, ""N_p"": 128, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-20.0, 20.0]",1003,M-float32-aligned-128
+fape_rigid_frame_loss,4,aligned_l_256,float32,"{""B"": 2, ""N_f"": 256, ""N_p"": 256, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-25.0, 25.0]",1004,L-float32-aligned-256
+fape_rigid_frame_loss,5,aligned_xl_384,float32,"{""B"": 2, ""N_f"": 384, ""N_p"": 384, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-30.0, 30.0]",1005,XL-float32-aligned-384
+fape_rigid_frame_loss,6,unaligned_prime_37,float32,"{""B"": 3, ""N_f"": 37, ""N_p"": 53, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-15.0, 15.0]",1006,S-float32-prime-37x53
+fape_rigid_frame_loss,7,unaligned_2k_plus1,float32,"{""B"": 2, ""N_f"": 65, ""N_p"": 129, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-20.0, 20.0]",1007,M-float32-2k+1-65x129
+fape_rigid_frame_loss,8,unaligned_2k_minus1,float32,"{""B"": 2, ""N_f"": 127, ""N_p"": 95, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-20.0, 20.0]",1008,M-float32-2k-1-127x95
+fape_rigid_frame_loss,9,unaligned_prime_191,float32,"{""B"": 1, ""N_f"": 191, ""N_p"": 211, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-25.0, 25.0]",1009,M-float32-prime-191x211
+fape_rigid_frame_loss,10,unaligned_allatom_rect,float32,"{""B"": 2, ""N_f"": 64, ""N_p"": 256, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-20.0, 20.0]",1010,M-float32-frames64-atoms256
+fape_rigid_frame_loss,11,vr_tiny,float32,"{""B"": 2, ""N_f"": 48, ""N_p"": 48, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-0.5, 0.5]",1011,S-float32-tiny-coords
+fape_rigid_frame_loss,12,vr_asym,float32,"{""B"": 2, ""N_f"": 64, ""N_p"": 64, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[5.0, 45.0]",1012,M-float32-positive-shifted
+fape_rigid_frame_loss,13,vr_zero,float32,"{""B"": 2, ""N_f"": 32, ""N_p"": 32, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[0.0, 0.0]",1013,S-float32-zero-error-limit
+fape_rigid_frame_loss,14,vr_wide_100,float32,"{""B"": 2, ""N_f"": 64, ""N_p"": 64, ""clamp_distance"": 30.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-100.0, 100.0]",1014,M-float32-wide-coords
+fape_rigid_frame_loss,15,vr_independent_rot,float32,"{""B"": 2, ""N_f"": 64, ""N_p"": 64, ""clamp_distance"": 20.0, ""length_scale"": 10.0, ""eps"": 0.0001, ""independent_rot"": true}","[-15.0, 15.0]",1015,M-float32-large-rot-diff
+fape_rigid_frame_loss,16,attr_clamp_tight,float32,"{""B"": 2, ""N_f"": 48, ""N_p"": 48, ""clamp_distance"": 2.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-15.0, 15.0]",1016,S-float32-tight-clamp-2A
+fape_rigid_frame_loss,17,attr_scale_20,float32,"{""B"": 2, ""N_f"": 48, ""N_p"": 64, ""clamp_distance"": 20.0, ""length_scale"": 20.0, ""eps"": 0.001}","[-20.0, 20.0]",1017,S-float32-length-scale-20
+fape_rigid_frame_loss,18,edge_all_masked,float32,"{""B"": 2, ""N_f"": 32, ""N_p"": 32, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001, ""valid_frac"": 0.0}","[-15.0, 15.0]",1018,S-float32-all-masked
+fape_rigid_frame_loss,19,edge_single_frame,float32,"{""B"": 4, ""N_f"": 1, ""N_p"": 64, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001}","[-15.0, 15.0]",1019,S-float32-single-frame
+fape_rigid_frame_loss,20,edge_full_valid,float32,"{""B"": 4, ""N_f"": 96, ""N_p"": 96, ""clamp_distance"": 10.0, ""length_scale"": 10.0, ""eps"": 0.0001, ""valid_frac"": 1.0}","[-20.0, 20.0]",1020,M-float32-no-padding

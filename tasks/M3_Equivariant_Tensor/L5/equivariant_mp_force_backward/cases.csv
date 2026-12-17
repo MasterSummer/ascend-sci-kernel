@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+equivariant_mp_force_backward,1,mpf_s_64_512_l2,float32,"{""N"": 64, ""E"": 512, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1001,S-float32-aligned-l2
+equivariant_mp_force_backward,2,mpf_m_256_4k_l2,float32,"{""N"": 256, ""E"": 4096, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1002,M-float32-aligned-l2
+equivariant_mp_force_backward,3,mpf_l_1k_16k_l2,float32,"{""N"": 1024, ""E"": 16384, ""C"": 64, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1003,L-float32-aligned-16k
+equivariant_mp_force_backward,4,mpf_l_1k_16k_l3,float32,"{""N"": 1024, ""E"": 16384, ""C"": 32, ""K"": 12, ""lmax"": 3, ""r_cutoff"": 6.0, ""p"": 6}","[-1.0, 1.0]",1004,L-float32-aligned-l3
+equivariant_mp_force_backward,5,mpf_xl_4k_64k_l2,float32,"{""N"": 4096, ""E"": 65536, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1005,XL-float32-aligned-64k
+equivariant_mp_force_backward,6,unaligned_prime_s,float32,"{""N"": 97, ""E"": 1009, ""C"": 31, ""K"": 7, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1006,S-float32-prime
+equivariant_mp_force_backward,7,unaligned_2k_plus1,float32,"{""N"": 513, ""E"": 8193, ""C"": 33, ""K"": 9, ""lmax"": 2, ""r_cutoff"": 5.5, ""p"": 6}","[-1.0, 1.0]",1007,M-float32-2k+1
+equivariant_mp_force_backward,8,unaligned_prime_l3,float32,"{""N"": 251, ""E"": 4099, ""C"": 29, ""K"": 11, ""lmax"": 3, ""r_cutoff"": 6.0, ""p"": 5}","[-1.0, 1.0]",1008,M-float32-prime-l3
+equivariant_mp_force_backward,9,unaligned_prime_l1,float32,"{""N"": 509, ""E"": 10007, ""C"": 47, ""K"": 13, ""lmax"": 1, ""r_cutoff"": 4.5, ""p"": 6}","[-1.0, 1.0]",1009,M-float32-prime-l1
+equivariant_mp_force_backward,10,unaligned_dense_mol,float32,"{""N"": 127, ""E"": 6143, ""C"": 63, ""K"": 15, ""lmax"": 2, ""r_cutoff"": 6.0, ""p"": 6}","[-1.0, 1.0]",1010,M-float32-high-deg
+equivariant_mp_force_backward,11,vr_tiny,float32,"{""N"": 128, ""E"": 1024, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-0.1, 0.1]",1011,S-float32-tiny-weights
+equivariant_mp_force_backward,12,vr_wide,float32,"{""N"": 128, ""E"": 1024, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-3.0, 3.0]",1012,S-float32-wide-weights
+equivariant_mp_force_backward,13,vr_zero_weights,float32,"{""N"": 64, ""E"": 512, ""C"": 16, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[0.0, 0.0]",1013,S-float32-all-zero
+equivariant_mp_force_backward,14,vr_asym,float32,"{""N"": 256, ""E"": 2048, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-0.5, 1.5]",1014,M-float32-asym-range
+equivariant_mp_force_backward,15,attr_lmax1_fast,float32,"{""N"": 1024, ""E"": 16384, ""C"": 64, ""K"": 8, ""lmax"": 1, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1015,L-float32-lmax1
+equivariant_mp_force_backward,16,attr_lmax3_deep,float32,"{""N"": 512, ""E"": 8192, ""C"": 48, ""K"": 16, ""lmax"": 3, ""r_cutoff"": 6.0, ""p"": 6}","[-1.0, 1.0]",1016,L-float32-lmax3-k16
+equivariant_mp_force_backward,17,attr_p4_rc4,float32,"{""N"": 256, ""E"": 4096, ""C"": 32, ""K"": 8, ""lmax"": 2, ""r_cutoff"": 4.0, ""p"": 4}","[-1.0, 1.0]",1017,M-float32-p4-rc4
+equivariant_mp_force_backward,18,attr_p8_rc8,float32,"{""N"": 256, ""E"": 4096, ""C"": 32, ""K"": 16, ""lmax"": 2, ""r_cutoff"": 8.0, ""p"": 8}","[-1.0, 1.0]",1018,M-float32-p8-rc8
+equivariant_mp_force_backward,19,attr_k16_c64,float32,"{""N"": 512, ""E"": 8192, ""C"": 64, ""K"": 16, ""lmax"": 2, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1019,L-float32-k16-c64
+equivariant_mp_force_backward,20,attr_pbc_small_cell,float32,"{""N"": 16, ""E"": 256, ""C"": 32, ""K"": 8, ""lmax"": 3, ""r_cutoff"": 5.0, ""p"": 6}","[-1.0, 1.0]",1020,S-float32-small-pbc-cell

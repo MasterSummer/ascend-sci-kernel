@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+vector_convection_divergence,1,conv_2d_s_1k_32,float32,"{""N"": 1024, ""D"": 2, ""H"": 32, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1001,S-2D-32
+vector_convection_divergence,2,conv_2d_s_4k_64,float32,"{""N"": 4096, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1002,S-2D-64
+vector_convection_divergence,3,conv_3d_m_8k_64,float32,"{""N"": 8192, ""D"": 3, ""H"": 64, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1003,M-3D-64
+vector_convection_divergence,4,conv_3d_l_16k_128,float32,"{""N"": 16384, ""D"": 3, ""H"": 128, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1004,L-3D-128
+vector_convection_divergence,5,conv_3d_xl_32k_192,float32,"{""N"": 32768, ""D"": 3, ""H"": 192, ""num_hidden"": 4, ""activation"": ""tanh""}","[-1.0, 1.0]",1005,XL-3D-192
+vector_convection_divergence,6,unaligned_2d_prime,float32,"{""N"": 2053, ""D"": 2, ""H"": 63, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1006,S-2D-prime
+vector_convection_divergence,7,unaligned_3d_2k_plus1,float32,"{""N"": 4097, ""D"": 3, ""H"": 97, ""num_hidden"": 2, ""activation"": ""sin""}","[-1.0, 1.0]",1007,S-3D-SIREN
+vector_convection_divergence,8,unaligned_2d_127,float32,"{""N"": 8191, ""D"": 2, ""H"": 127, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1008,M-2D-H127
+vector_convection_divergence,9,unaligned_3d_10007,float32,"{""N"": 10007, ""D"": 3, ""H"": 129, ""num_hidden"": 2, ""activation"": ""sin""}","[-1.0, 1.0]",1009,M-3D-prime-SIREN
+vector_convection_divergence,10,unaligned_3d_16385,float32,"{""N"": 16385, ""D"": 3, ""H"": 95, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1010,M-3D-2k+1
+vector_convection_divergence,11,vr_tiny_domain,float32,"{""N"": 2048, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-0.05, 0.05]",1011,S-tiny-coords
+vector_convection_divergence,12,vr_large_domain,float32,"{""N"": 2048, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-5.0, 5.0]",1012,S-large-coords
+vector_convection_divergence,13,vr_unit_box,float32,"{""N"": 4096, ""D"": 3, ""H"": 64, ""num_hidden"": 3, ""activation"": ""tanh""}","[0.0, 1.0]",1013,S-unit-box
+vector_convection_divergence,14,vr_zero_origin,float32,"{""N"": 1024, ""D"": 3, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[0.0, 0.0]",1014,S-zero-coords
+vector_convection_divergence,15,vr_pi_siren,float32,"{""N"": 4096, ""D"": 2, ""H"": 128, ""num_hidden"": 3, ""activation"": ""sin""}","[-3.14159, 3.14159]",1015,M-pi-SIREN
+vector_convection_divergence,16,dim1_burgers_1d,float32,"{""N"": 8192, ""D"": 1, ""H"": 64, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1016,S-1D-u*du/dx
+vector_convection_divergence,17,shallow_1_hidden,float32,"{""N"": 8192, ""D"": 3, ""H"": 256, ""num_hidden"": 1, ""activation"": ""tanh""}","[-1.0, 1.0]",1017,M-shallow-wide
+vector_convection_divergence,18,deep_6_hidden,float32,"{""N"": 2048, ""D"": 2, ""H"": 64, ""num_hidden"": 6, ""activation"": ""tanh""}","[-1.0, 1.0]",1018,M-deep-6layers
+vector_convection_divergence,19,siren_3d_16k,float32,"{""N"": 16384, ""D"": 3, ""H"": 128, ""num_hidden"": 3, ""activation"": ""sin""}","[-1.0, 1.0]",1019,L-3D-SIREN
+vector_convection_divergence,20,dim4_vector_4k,float32,"{""N"": 4096, ""D"": 4, ""H"": 128, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1020,M-4D-vector

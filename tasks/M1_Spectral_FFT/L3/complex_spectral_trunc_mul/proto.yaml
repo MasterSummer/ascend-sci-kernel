@@ -1,0 +1,48 @@
+operator:
+  name: ComplexSpectralTruncMul
+  op_id: M1-L3-08
+  math_category: M1_Spectral_FFT
+  category: Contraction
+  difficulty: L3
+  formula: |
+    out[:, :, :M1, :M2]  = sum_i x[:, i, :M1, :M2]  *_C w1[i, :, :M1, :M2]
+    out[:, :, -M1:, :M2] = sum_i x[:, i, -M1:, :M2] *_C w2[i, :, :M1, :M2]
+    out[high_freq] = 0
+  description: 二维频谱低频截断掩码 + 通道复数矩阵乘（CGEMM）融合，高频区清零
+  shape_support: "x [B, C_in, H, W_f, 2], w1/w2 [C_in, C_out, M1, M2, 2], out [B, C_out, H, W_f, 2] (2*M1 <= H, M2 <= W_f)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs: []
+  inputs:
+  - name: x
+    description: 二维实虚打包频谱输入张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, C_in, H, W_f, 2]"
+  - name: w1
+    description: 正频率（上角）复数通道权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_in, C_out, M1, M2, 2]"
+  - name: w2
+    description: 负频率（下角）复数通道权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_in, C_out, M1, M2, 2]"
+  outputs:
+  - name: out
+    description: 截断复数谱乘输出张量（高频置零）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, C_out, H, W_f, 2]"
+  schema: complex_spectral_trunc_mul(Tensor x, Tensor w1, Tensor w2) -> Tensor out

@@ -1,0 +1,59 @@
+operator:
+  name: ProteinKNearestEdgeFeatures
+  op_id: M4-L2-01
+  math_category: M4_HighDim_SciAttention
+  category: Geometry
+  difficulty: L2
+  formula: |
+    Cb = -0.58273431*(b x c) + 0.56802827*b - 0.54067466*c + Ca
+    nn_idx = topk_smallest(||Ca_i - Ca_j||^2 + mask_penalty, k)
+    R_i = GramSchmidt(C_i - Ca_i, N_i - Ca_i)
+    edge_feat = edge_mask * concat(RBF(||A_i - A_j||), R_i * dir_ij, vec(R_i @ R_j^T))
+  description: ProteinMPNN 骨架 k-NN 局部几何特征提取（虚拟 C_beta + 25 原子对高斯 RBF + SE(3) 不变标架相对方向与旋转）
+  shape_support: "coords [B, N, 4, 3], mask [B, N], rbf_centers [K_rbf], edge_feat [B, N, k, 25*K_rbf+12], nn_idx [B, N, k] (1 <= k <= N)"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: k
+    type: int
+    description: 每个残基选取的最近邻数量
+    default: 30
+    required: false
+  - name: rbf_sigma
+    type: float
+    description: 高斯径向基宽度 sigma
+    default: 1.25
+    required: false
+  - name: eps
+    type: float
+    description: 距离与归一化数值稳定项
+    default: 1.0e-06
+    required: false
+  inputs:
+  - name: coords
+    description: 蛋白质骨架 4 原子坐标 (N, Ca, C, O)
+    dtype:
+    - float32
+    shape: "[B, N, 4, 3]"
+  - name: mask
+    description: 残基有效性掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: rbf_centers
+    description: 高斯 RBF 径向中心
+    dtype:
+    - float32
+    shape: "[K_rbf]"
+  outputs:
+  - name: edge_feat
+    description: SE(3) 不变骨架 k-NN 边几何特征
+    dtype:
+    - float32
+    shape: "[B, N, k, 25*K_rbf+12]"
+  - name: nn_idx
+    description: 每个残基的 k 个最近邻残基索引
+    dtype:
+    - int64
+    shape: "[B, N, k]"
+  schema: protein_k_nearest_edge_features(Tensor coords, Tensor mask, Tensor rbf_centers, int k=30, float rbf_sigma=1.25, float eps=1e-6) -> (Tensor edge_feat, Tensor nn_idx)

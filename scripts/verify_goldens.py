@@ -1,38 +1,91 @@
 #!/usr/bin/env python3
-"""Lightweight golden verification runner (CPU-friendly, zero heavy deps).
+"""Comprehensive golden & CANN-Bench 5-file spec verification runner.
 
-Discovers all `tasks/**/golden.py`, runs each task's analytical `self_test()`,
-validates `cases.yaml` <-> `cases.csv` schema and synchronization (20 Public
-in CANN-Bench style + 30 Hidden in NPUKernelBench style), and executes
-`golden_forward` in CPU FP64 to verify shapes and finite outputs.
+Validates every task under `tasks/<M_cat>/<L_lvl>/<op_name>/`:
+  1. Required 5 files exist: desc.md, proto.yaml, golden.py, cases.yaml, cases.csv
+  2. proto.yaml schema & signature match golden.py (`<op_name>`, `<op_name>_oracle`)
+  3. golden.py AST check: zero forbidden imports (torch_npu, scipy, numpy)
+  4. cases.yaml (20 Public + 30 Hidden, unique names/case_ids/uuids) <-> cases.csv sync
+  5. Analytical self_test() passes
+  6. Executes golden_forward (FP64) & direct CANN-Bench <op_name>() on cases,
+     verifying finite contiguous outputs and CANN-Bench three-region accuracy.
 
 Usage:
-    python3 scripts/verify_goldens.py                 # fast mode (all schema + public + hidden smoke)
-    python3 scripts/verify_goldens.py --full          # run golden_forward on ALL public & hidden cases
-    python3 scripts/verify_goldens.py --native-check  # also verify native compute_dtype=None path
+    python3 scripts/verify_goldens.py                     # fast mode on all tasks
+    python3 scripts/verify_goldens.py --filter M1         # filter by path substring
+    python3 scripts/verify_goldens.py --full              # run all 50 cases/task
+    python3 scripts/verify_goldens.py --native-check      # also check native vs FP64 via CANN three-region
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import importlib.util
+import inspect
 import json
+import sys
 import time
 from pathlib import Path
 
 import torch
 import yaml
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from cann_precision import check_tensor_cann  # noqa: E402
+
 META_KEYS = {"name", "case_id", "uuid", "dtype", "value_range", "seed", "note"}
+FORBIDDEN_IMPORTS = {"torch_npu", "scipy", "numpy", "cupy", "triton"}
 
 
 def load_module(py_path: Path):
-    spec = importlib.util.spec_from_file_location(py_path.stem, py_path)
+    spec = importlib.util.spec_from_file_location(f"golden_{py_path.parent.name}", py_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def check_pure_torch_ast(py_path: Path) -> None:
+    tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root_pkg = alias.name.split(".")[0]
+                assert root_pkg not in FORBIDDEN_IMPORTS, f"{py_path}: forbidden import '{alias.name}'"
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root_pkg = node.module.split(".")[0]
+            assert root_pkg not in FORBIDDEN_IMPORTS, f"{py_path}: forbidden import from '{node.module}'"
+
+
+def validate_proto_and_files(task_dir: Path, mod, cfg: dict) -> dict:
+    for req in ("desc.md", "proto.yaml", "golden.py", "cases.yaml", "cases.csv"):
+        assert (task_dir / req).is_file(), f"{task_dir}: missing required file '{req}'"
+
+    proto_raw = yaml.safe_load((task_dir / "proto.yaml").read_text(encoding="utf-8"))
+    assert isinstance(proto_raw, dict) and "operator" in proto_raw, f"{task_dir}/proto.yaml: missing 'operator'"
+    op = proto_raw["operator"]
+    for key in ("name", "category", "difficulty", "formula", "description", "inputs", "outputs", "schema"):
+        assert key in op and op[key], f"{task_dir}/proto.yaml: missing '{key}'"
+
+    op_name = cfg["op_name"]
+    assert op_name == task_dir.name, f"{task_dir}: op_name '{op_name}' != dir name '{task_dir.name}'"
+    assert op["difficulty"] == task_dir.parent.name, f"{task_dir}: proto difficulty '{op['difficulty']}' != dir '{task_dir.parent.name}'"
+
+    # Check CANN-Bench top-level entrypoints exist and match proto inputs + attrs
+    assert hasattr(mod, op_name), f"{task_dir}/golden.py: missing CANN-Bench function '{op_name}'"
+    assert hasattr(mod, f"{op_name}_oracle"), f"{task_dir}/golden.py: missing oracle function '{op_name}_oracle'"
+    fn = getattr(mod, op_name)
+    sig_params = list(inspect.signature(fn).parameters.keys())
+    expected_params = [x["name"] for x in op["inputs"]] + [x["name"] for x in (op.get("attrs") or [])]
+    assert sig_params == expected_params, (
+        f"{task_dir}/golden.py: signature {sig_params} != proto inputs+attrs {expected_params}"
+    )
+    return op
 
 
 def validate_cases_schema_and_csv(task_dir: Path, cfg: dict) -> tuple[list[dict], list[dict]]:
@@ -43,7 +96,6 @@ def validate_cases_schema_and_csv(task_dir: Path, cfg: dict) -> tuple[list[dict]
     assert len(pub) == 20, f"{task_dir}: expected 20 public_cases, got {len(pub)}"
     assert len(hid) == 30, f"{task_dir}: expected 30 hidden_cases, got {len(hid)}"
 
-    # Check unique names, case_ids, and hidden uuids
     all_cases = pub + hid
     names = [c["name"] for c in all_cases]
     case_ids = [c["case_id"] for c in all_cases]
@@ -60,9 +112,7 @@ def validate_cases_schema_and_csv(task_dir: Path, cfg: dict) -> tuple[list[dict]
         assert c["value_range"][0] <= c["value_range"][1], f"{task_dir}/{c['name']}: value_range lo > hi"
         assert "seed" in c, f"{task_dir}/{c['name']}: missing seed"
 
-    # Check cases.csv matches public_cases exactly
     csv_path = task_dir / "cases.csv"
-    assert csv_path.exists(), f"{task_dir}: missing cases.csv"
     with csv_path.open("r", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == len(pub), f"{task_dir}: cases.csv has {len(rows)} rows, expected {len(pub)}"
@@ -85,96 +135,129 @@ def validate_cases_schema_and_csv(task_dir: Path, cfg: dict) -> tuple[list[dict]
 
 
 def estimate_case_elements(case: dict) -> int:
-    """Rough proxy of input/activation scale to guard fast CPU smoke runs."""
-    if "N" in case and "H" in case:
-        return int(case["N"]) * int(case["H"]) * int(case.get("num_hidden", 2)) * int(case.get("D_in", 2))
-    if "B" in case and "C_in" in case and "H" in case:
-        w = int(case.get("W", case.get("W_f", 1)))
-        return int(case["B"]) * max(int(case["C_in"]), int(case.get("C_out", 1))) * int(case["H"]) * w
-    if "B" in case and "N" in case:
-        return int(case["B"]) * int(case["N"])
-    return 0
+    prod = 1
+    dims = 0
+    for k, v in case.items():
+        if k in META_KEYS or not isinstance(v, int) or isinstance(v, bool):
+            continue
+        if k in {"num_hidden", "L_hid", "L_max", "order", "steps", "K", "groups"}:
+            continue
+        if v > 0:
+            prod *= v
+            dims += 1
+    return prod if dims > 0 else 0
 
 
-def run_case(mod, case: dict, rel: Path, check_native: bool) -> None:
+def call_proto_fn(mod, op: dict, op_name: str, inp: dict, use_oracle: bool = False):
+    fn = getattr(mod, f"{op_name}_oracle" if use_oracle else op_name)
+    kwargs = {}
+    for item in op["inputs"]:
+        t = inp[item["name"]]
+        if use_oracle and t.is_floating_point():
+            t = t.to(torch.float64)
+        kwargs[item["name"]] = t
+    for attr in op.get("attrs") or []:
+        aname = attr["name"]
+        if aname in inp:
+            kwargs[aname] = inp[aname]
+    res = fn(**kwargs)
+    out_names = [o["name"] for o in op["outputs"]]
+    if len(out_names) == 1:
+        assert isinstance(res, torch.Tensor), f"{op_name}: expected single Tensor output"
+        return {out_names[0]: res}
+    assert isinstance(res, tuple) and len(res) == len(out_names), (
+        f"{op_name}: expected {len(out_names)}-tuple output, got {type(res)}"
+    )
+    return dict(zip(out_names, res))
+
+
+def run_case(mod, op: dict, op_name: str, case: dict, rel: Path, check_native: bool) -> None:
     inp = mod.get_inputs(case, device="cpu", dtype=None)
     out_fp64 = mod.golden_forward(inp, compute_dtype=torch.float64)
     for k, v in out_fp64.items():
-        assert torch.isfinite(v).all(), f"Non-finite FP64 output '{k}' in {rel} / {case['name']}"
-    del out_fp64
-    if check_native:
-        out_nat = mod.golden_forward(inp, compute_dtype=None)
-        for k, v in out_nat.items():
+        if v.is_floating_point():
+            assert torch.isfinite(v).all(), f"Non-finite FP64 output '{k}' in {rel} / {case['name']}"
+    # Also verify direct CANN-Bench entrypoint on first/checked case
+    out_direct = call_proto_fn(mod, op, op_name, inp, use_oracle=False)
+    for k, v in out_direct.items():
+        assert v.is_contiguous(), f"Non-contiguous output '{k}' in {rel} / {case['name']}"
+        if v.is_floating_point():
             assert torch.isfinite(v).all(), f"Non-finite native output '{k}' in {rel} / {case['name']}"
-        del out_nat
-    del inp
+        if check_native:
+            verdict = check_tensor_cann(
+                v,
+                out_fp64[k],
+                cpu_native=v,
+                precision_thresholds=op.get("precision_thresholds"),
+            )
+            assert verdict.passed, f"CANN precision check failed for {rel}/{case['name']}/{k}: {verdict}"
+    del inp, out_fp64, out_direct
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify golden.py, cases.yaml, and cases.csv")
-    parser.add_argument("--full", action="store_true", help="Execute golden_forward on ALL 50 cases per task")
-    parser.add_argument("--native-check", action="store_true", help="Also verify compute_dtype=None path")
-    parser.add_argument(
-        "--fast-elem-cap",
-        type=int,
-        default=12_000_000,
-        help="Element proxy cap per case in default fast mode (ignored with --full)",
-    )
+    parser = argparse.ArgumentParser(description="Verify ASK golden.py, proto.yaml, cases.yaml, and cases.csv")
+    parser.add_argument("--filter", type=str, default="", help="Only verify tasks whose relative path contains this string")
+    parser.add_argument("--full", action="store_true", help="Execute golden on ALL 50 cases per task")
+    parser.add_argument("--native-check", action="store_true", help="Also verify native vs FP64 under CANN three-region rule")
+    parser.add_argument("--fast-cases", type=int, default=5, help="Max public/hidden cases executed per task in fast mode")
+    parser.add_argument("--fast-elem-cap", type=int, default=8_000_000, help="Element proxy cap in fast mode")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
     golden_files = sorted((root / "tasks").rglob("golden.py"))
-    assert golden_files, "No golden.py files found under tasks/"
+    if args.filter:
+        golden_files = [p for p in golden_files if args.filter in str(p.relative_to(root))]
+    assert golden_files, f"No golden.py files found (filter={args.filter!r})"
 
-    mode = "FULL (all 50 cases/task)" if args.full else f"FAST (elem cap {args.fast_elem_cap:,})"
-    print(f"Found {len(golden_files)} golden tasks. Mode: {mode}. CPU torch {torch.__version__}\n")
+    mode = "FULL (all 50 cases/task)" if args.full else f"FAST (up to {args.fast_cases}P+{args.fast_cases}H/task)"
+    print(f"Found {len(golden_files)} tasks. Mode: {mode}. CPU torch {torch.__version__}\n")
 
     total_pub_run = 0
     total_hid_run = 0
-    total_skipped = 0
+    t_all = time.perf_counter()
 
     for gpath in golden_files:
         rel = gpath.relative_to(root)
         t0 = time.perf_counter()
+        check_pure_torch_ast(gpath)
         mod = load_module(gpath)
+        cfg = yaml.safe_load((gpath.parent / "cases.yaml").read_text(encoding="utf-8"))
+        op = validate_proto_and_files(gpath.parent, mod, cfg)
+        pub, hid = validate_cases_schema_and_csv(gpath.parent, cfg)
         mod.self_test()
 
-        cases_path = gpath.parent / "cases.yaml"
-        assert cases_path.exists(), f"Missing cases.yaml next to {rel}"
-        cfg = yaml.safe_load(cases_path.read_text(encoding="utf-8"))
-        pub, hid = validate_cases_schema_and_csv(gpath.parent, cfg)
-
+        op_name = cfg["op_name"]
         pub_run = 0
         hid_run = 0
-        skipped = 0
 
         for c in pub:
-            if not args.full and estimate_case_elements(c) > args.fast_elem_cap:
-                skipped += 1
+            if not args.full and (pub_run >= args.fast_cases or estimate_case_elements(c) > args.fast_elem_cap):
                 continue
-            run_case(mod, c, rel, args.native_check)
+            run_case(mod, op, op_name, c, rel, args.native_check)
             pub_run += 1
 
-        hid_to_check = hid if args.full else (hid[:8] + hid[14:17])
-        for c in hid_to_check:
-            if not args.full and estimate_case_elements(c) > args.fast_elem_cap:
-                skipped += 1
+        for c in hid:
+            if not args.full and (hid_run >= args.fast_cases or estimate_case_elements(c) > args.fast_elem_cap):
                 continue
-            run_case(mod, c, rel, args.native_check)
+            run_case(mod, op, op_name, c, rel, args.native_check)
             hid_run += 1
+
+        # Guarantee at least 1 public and 1 hidden case actually executed even if heuristic cap was tight
+        if pub_run == 0:
+            run_case(mod, op, op_name, pub[0], rel, args.native_check)
+            pub_run = 1
+        if hid_run == 0:
+            run_case(mod, op, op_name, hid[0], rel, args.native_check)
+            hid_run = 1
 
         dt = time.perf_counter() - t0
         total_pub_run += pub_run
         total_hid_run += hid_run
-        total_skipped += skipped
-        print(
-            f"  -> {rel.parent} | schema+csv OK (20P+30H) | "
-            f"ran {pub_run}/20 public, {hid_run}/30 hidden (skipped {skipped} XL) in {dt:.2f}s"
-        )
+        print(f"  [OK] {rel.parent} | 5-file+proto+csv OK (20P+30H) | ran {pub_run}P+{hid_run}H in {dt:.2f}s")
 
     print(
-        f"\nAll {len(golden_files)} tasks PASSED "
-        f"(executed {total_pub_run} public + {total_hid_run} hidden; skipped {total_skipped} XL in fast mode)."
+        f"\nAll {len(golden_files)} tasks PASSED in {time.perf_counter() - t_all:.2f}s "
+        f"(executed {total_pub_run} public + {total_hid_run} hidden cases)."
     )
 
 

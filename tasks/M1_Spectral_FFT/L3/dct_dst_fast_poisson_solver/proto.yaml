@@ -1,0 +1,40 @@
+operator:
+  name: DctDstFastPoissonSolver
+  op_id: M1-L3-03
+  math_category: M1_Spectral_FFT
+  category: Solver
+  difficulty: L3
+  formula: |
+    # Neumann (DCT-II):  lambda_k = sum_d (4/dx^2) * sin^2(pi * k_d / (2 * N_d)), phi_hat[0] = 0
+    # Dirichlet (DST-I): lambda_k = sum_d (4/dx^2) * sin^2(pi * (k_d + 1) / (2 * (N_d + 1)))
+    f_hat = Transform_ND(rhs)
+    phi_hat = f_hat / lambda_k
+    phi = InvTransform_ND(phi_hat)
+  description: 2D / 3D 非周期边界（Neumann DCT-II / Dirichlet DST-I）快速泊松求解器，融合正交变换与离散拉普拉斯特征值除法
+  shape_support: "rhs [B, H, W] or [B, D, H, W], phi same shape as rhs"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: bc_type
+    type: string
+    description: 边界条件类型（neumann=DCT-II 齐次 Neumann | dirichlet=DST-I 齐次 Dirichlet）
+    default: neumann
+    required: false
+  - name: dx
+    type: float
+    description: 均匀网格空间步长 h (> 0)
+    default: 1.0
+    required: false
+  inputs:
+  - name: rhs
+    description: 泊松方程右端源项 f（-Delta_h phi = f）
+    dtype:
+    - float32
+    shape: "[B, H, W] or [B, D, H, W]"
+  outputs:
+  - name: phi
+    description: 泊松方程解场 phi
+    dtype:
+    - float32
+    shape: "[B, H, W] or [B, D, H, W]"
+  schema: dct_dst_fast_poisson_solver(Tensor rhs, string bc_type="neumann", float dx=1.0) -> Tensor phi

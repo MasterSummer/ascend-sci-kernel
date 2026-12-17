@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+mesh_cotangent_laplacian_gradient,1,mesh_s_16x16_c1,float32,"{""grid_m"": 16, ""grid_n"": 16, ""C"": 1, ""curvature"": 0.2, ""jitter"": 0.1, ""eps"": 1e-08}","[-1.0, 1.0]",1001,S-256V-C1
+mesh_cotangent_laplacian_gradient,2,mesh_s_32x32_c1,float32,"{""grid_m"": 32, ""grid_n"": 32, ""C"": 1, ""curvature"": 0.3, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1002,S-1kV-C1
+mesh_cotangent_laplacian_gradient,3,mesh_m_64x64_c3,float32,"{""grid_m"": 64, ""grid_n"": 64, ""C"": 3, ""curvature"": 0.3, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1003,M-4kV-C3
+mesh_cotangent_laplacian_gradient,4,mesh_l_128x128_c4,float32,"{""grid_m"": 128, ""grid_n"": 128, ""C"": 4, ""curvature"": 0.4, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1004,L-16kV-C4
+mesh_cotangent_laplacian_gradient,5,mesh_xl_256x256_c2,float32,"{""grid_m"": 256, ""grid_n"": 256, ""C"": 2, ""curvature"": 0.3, ""jitter"": 0.1, ""eps"": 1e-08}","[-1.0, 1.0]",1005,XL-65kV-C2
+mesh_cotangent_laplacian_gradient,6,unaligned_prime_29x31,float32,"{""grid_m"": 29, ""grid_n"": 31, ""C"": 2, ""curvature"": 0.25, ""jitter"": 0.2, ""eps"": 1e-08}","[-1.0, 1.0]",1006,S-prime-grid
+mesh_cotangent_laplacian_gradient,7,unaligned_47x53_c3,float32,"{""grid_m"": 47, ""grid_n"": 53, ""C"": 3, ""curvature"": 0.35, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1007,M-prime-grid
+mesh_cotangent_laplacian_gradient,8,unaligned_65x63_c1,float32,"{""grid_m"": 65, ""grid_n"": 63, ""C"": 1, ""curvature"": 0.3, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1008,M-2k+-1-grid
+mesh_cotangent_laplacian_gradient,9,unaligned_97x101_c5,float32,"{""grid_m"": 97, ""grid_n"": 101, ""C"": 5, ""curvature"": 0.2, ""jitter"": 0.1, ""eps"": 1e-08}","[-1.0, 1.0]",1009,M-prime-C5
+mesh_cotangent_laplacian_gradient,10,unaligned_129x127_c3,float32,"{""grid_m"": 129, ""grid_n"": 127, ""C"": 3, ""curvature"": 0.4, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1010,L-2k+-1-grid
+mesh_cotangent_laplacian_gradient,11,vr_tiny_field,float32,"{""grid_m"": 32, ""grid_n"": 32, ""C"": 2, ""curvature"": 0.3, ""jitter"": 0.1, ""eps"": 1e-08}","[-0.01, 0.01]",1011,S-tiny-field
+mesh_cotangent_laplacian_gradient,12,vr_large_field,float32,"{""grid_m"": 32, ""grid_n"": 32, ""C"": 2, ""curvature"": 0.3, ""jitter"": 0.1, ""eps"": 1e-08}","[-50.0, 50.0]",1012,S-large-field
+mesh_cotangent_laplacian_gradient,13,vr_positive_field,float32,"{""grid_m"": 48, ""grid_n"": 48, ""C"": 2, ""curvature"": 0.2, ""jitter"": 0.1, ""eps"": 1e-08}","[0.0, 10.0]",1013,S-positive-field
+mesh_cotangent_laplacian_gradient,14,vr_zero_field,float32,"{""grid_m"": 24, ""grid_n"": 24, ""C"": 2, ""curvature"": 0.3, ""jitter"": 0.1, ""eps"": 1e-08}","[0.0, 0.0]",1014,S-zero-field
+mesh_cotangent_laplacian_gradient,15,flat_regular_plane,float32,"{""grid_m"": 64, ""grid_n"": 64, ""C"": 1, ""curvature"": 0.0, ""jitter"": 0.0, ""eps"": 1e-08}","[-1.0, 1.0]",1015,M-flat-zero-curv
+mesh_cotangent_laplacian_gradient,16,high_curvature_surface,float32,"{""grid_m"": 64, ""grid_n"": 64, ""C"": 2, ""curvature"": 0.8, ""jitter"": 0.15, ""eps"": 1e-08}","[-1.0, 1.0]",1016,M-high-curvature
+mesh_cotangent_laplacian_gradient,17,rectangular_strip_16x256,float32,"{""grid_m"": 16, ""grid_n"": 256, ""C"": 2, ""curvature"": 0.2, ""jitter"": 0.1, ""eps"": 1e-08}","[-1.0, 1.0]",1017,M-aspect-1to16
+mesh_cotangent_laplacian_gradient,18,multichannel_c8,float32,"{""grid_m"": 64, ""grid_n"": 64, ""C"": 8, ""curvature"": 0.3, ""jitter"": 0.1, ""eps"": 1e-08}","[-1.0, 1.0]",1018,M-8channels
+mesh_cotangent_laplacian_gradient,19,strong_jitter_mesh,float32,"{""grid_m"": 48, ""grid_n"": 48, ""C"": 2, ""curvature"": 0.3, ""jitter"": 0.3, ""eps"": 1e-08}","[-1.0, 1.0]",1019,M-irregular-jitter
+mesh_cotangent_laplacian_gradient,20,large_eps_reg,float32,"{""grid_m"": 64, ""grid_n"": 64, ""C"": 3, ""curvature"": 0.3, ""jitter"": 0.15, ""eps"": 1e-06}","[-1.0, 1.0]",1020,M-eps1e-6

@@ -1,0 +1,44 @@
+operator:
+  name: Wavelet2d3dDwtWno
+  op_id: M1-L3-07
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    h_hi[n] = (-1)^n * h_lo[F - 1 - n]
+    subbands_J = DWT_ND(x, h_lo, h_hi, levels=levels)      # 2^d subbands at coarsest level J
+    y_sub[s]   = einsum("bi...,io...->bo...", subbands_J[s], w[s])
+    out        = IDWT_ND(y_sub, h_lo, h_hi, levels=levels) # finer detail subbands zeroed
+  description: 可微分多级 2D / 3D 离散小波变换（DWT）+ 子带通道谱卷积 + 多级 IDWT 融合（WNO 核心算子）
+  shape_support: "2D: x [B,C_in,H,W], h_lo [F], w [4,C_in,C_out,H/2^J,W/2^J] -> out [B,C_out,H,W]; 3D: [B,C_in,D,H,W], w [8,C_in,C_out,D/2^J,H/2^J,W/2^J]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: levels
+    type: int
+    description: 多分辨率 DWT / IDWT 分解级数 J (>= 1)
+    default: 1
+    required: false
+  inputs:
+  - name: x
+    description: 2D 或 3D 实数空间物理场输入
+    dtype:
+    - float32
+    shape: "[B, C_in, H, W] or [B, C_in, D, H, W]"
+  - name: h_lo
+    description: 正交小波尺度低通分析滤波器（偶数长度 F >= 2）
+    dtype:
+    - float32
+    shape: "[F]"
+  - name: w
+    description: 第 J 级全部 2^d 个子带的可学习通道缩并权重
+    dtype:
+    - float32
+    shape: "[2^d, C_in, C_out, *coarse_spatial]"
+  outputs:
+  - name: out
+    description: WNO 小波谱卷积重构输出场
+    dtype:
+    - float32
+    shape: "[B, C_out, H, W] or [B, C_out, D, H, W]"
+  schema: wavelet_2d_3d_dwt_wno(Tensor x, Tensor h_lo, Tensor w, int levels=1) -> Tensor out

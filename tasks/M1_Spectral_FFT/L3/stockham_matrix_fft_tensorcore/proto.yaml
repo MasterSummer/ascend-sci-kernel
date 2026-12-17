@@ -1,0 +1,51 @@
+operator:
+  name: StockhamMatrixFftTensorcore
+  op_id: M1-L3-02
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L3
+  formula: |
+    X_mat = reshape(x, [B, N1, N2, 2])                # N = N1 * N2
+    A     = F_N1 @_C X_mat                             # 4 real GEMMs along N1
+    A_tw  = A *_C exp(-/+ 2*pi*i * k1 * n2 / N)        # fused twiddle
+    C     = A_tw @_C F_N2                              # 4 real GEMMs along N2
+    out   = scale * reshape(transpose(C, 1, 2), [B, N, 2])
+  description: Bailey 四步法 / Stockham 矩阵分解 1D 复数 FFT，将长序列 FFT 映射至 Cube / TensorCore 实数 GEMM + 旋转因子融合
+  shape_support: "x [B, N, 2], out [B, N, 2] (N = N1 * N2, typical N = 4096..65536)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: n1
+    type: int
+    description: 矩阵分解第一因子 N1（0 表示自动取不超过 sqrt(N) 的最大因数）
+    default: 0
+    required: false
+  - name: inverse
+    type: bool
+    description: 是否执行逆变换（False=正向，True=逆向）
+    default: false
+    required: false
+  - name: norm
+    type: string
+    description: 归一化模式（ortho | backward | forward）
+    default: ortho
+    required: false
+  inputs:
+  - name: x
+    description: 批量 1D 实虚打包复数输入序列
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, 2]"
+  outputs:
+  - name: out
+    description: 批量 1D 实虚打包复数 FFT 输出序列
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, 2]"
+  schema: stockham_matrix_fft_tensorcore(Tensor x, int n1=0, bool inverse=false, string norm="ortho") -> Tensor out

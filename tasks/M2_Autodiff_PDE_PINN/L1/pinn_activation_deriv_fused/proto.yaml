@@ -1,0 +1,58 @@
+operator:
+  name: PinnActivationDerivFused
+  op_id: M2-L1-01
+  math_category: M2_Autodiff_PDE_PINN
+  category: Elementwise
+  difficulty: L1
+  formula: |
+    y = sigma(omega0 * x)   # tanh / sin / silu
+    dy = d(y)/dx
+    d2y = d^2(y)/dx^2
+  description: PINN 光滑激活函数（tanh/sin/silu）及其解析一阶导、二阶导单 Pass 融合算子
+  shape_support: "x [N, H], outputs y/dy/d2y [N, H]"
+  precision_thresholds:
+    float32: 0.0005
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin | silu）
+    default: tanh
+    required: false
+  - name: omega0
+    type: float
+    description: SIREN 频率缩放系数（仅 sin 使用）
+    default: 1.0
+    required: false
+  inputs:
+  - name: x
+    description: 预激活张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H]"
+  outputs:
+  - name: y
+    description: 激活函数值
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H]"
+  - name: dy
+    description: 关于 x 的一阶导数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H]"
+  - name: d2y
+    description: 关于 x 的二阶导数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H]"
+  schema: pinn_activation_deriv_fused(Tensor x, string activation="tanh", float omega0=1.0) -> (Tensor y, Tensor dy, Tensor d2y)

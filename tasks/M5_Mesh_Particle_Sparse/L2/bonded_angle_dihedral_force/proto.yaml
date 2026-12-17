@@ -1,0 +1,64 @@
+operator:
+  name: BondedAngleDihedralForce
+  op_id: M5-L2-01
+  math_category: M5_Mesh_Particle_Sparse
+  category: ParticleForce
+  difficulty: L2
+  formula: |
+    E_bond  = sum 0.5 * k_b * (r - r_0)^2
+    E_angle = sum 0.5 * k_theta * (theta - theta_0)^2
+    E_dih   = sum k_phi * (1 + cos(n * phi - delta))
+    forces  = -grad_pos(E_bond + E_angle + E_dih)
+  description: 分子力学 2-体简谐键长、3-体键角与 4-体周期二面角扭转势能及解析力融合算子
+  shape_support: "pos [N, 3], bond_idx [N_b, 2], bond_params [N_b, 2], angle_idx [N_a, 3], angle_params [N_a, 2], dihedral_idx [N_d, 4], dihedral_params [N_d, 3] -> forces [N, 3], energy [3]"
+  precision_thresholds:
+    float32: 0.001
+  attrs: []
+  inputs:
+  - name: pos
+    description: 原子三维坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: bond_idx
+    description: 2-体共价键原子索引 (i, j)
+    dtype:
+    - int32
+    shape: "[N_b, 2]"
+  - name: bond_params
+    description: 键参数 (k_b, r_0)
+    dtype:
+    - float32
+    shape: "[N_b, 2]"
+  - name: angle_idx
+    description: 3-体键角原子索引 (i, j, k)，顶点为 j
+    dtype:
+    - int32
+    shape: "[N_a, 3]"
+  - name: angle_params
+    description: 键角参数 (k_theta, theta_0)
+    dtype:
+    - float32
+    shape: "[N_a, 2]"
+  - name: dihedral_idx
+    description: 4-体二面角原子索引 (i, j, k, l)
+    dtype:
+    - int32
+    shape: "[N_d, 4]"
+  - name: dihedral_params
+    description: 周期二面角参数 (k_phi, n_period, delta)
+    dtype:
+    - float32
+    shape: "[N_d, 3]"
+  outputs:
+  - name: forces
+    description: 每原子所受键合解析合力
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: energy
+    description: 分项总势能 [E_bond, E_angle, E_dihedral]
+    dtype:
+    - float32
+    shape: "[3]"
+  schema: bonded_angle_dihedral_force(Tensor pos, Tensor bond_idx, Tensor bond_params, Tensor angle_idx, Tensor angle_params, Tensor dihedral_idx, Tensor dihedral_params) -> (Tensor forces, Tensor energy)

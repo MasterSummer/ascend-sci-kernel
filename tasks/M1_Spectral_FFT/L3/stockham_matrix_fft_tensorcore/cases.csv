@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+stockham_matrix_fft_tensorcore,1,s_fp32_4096,float32,"{""B"": 16, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1001,S-float32-64x64
+stockham_matrix_fft_tensorcore,2,m_fp32_8192,float32,"{""B"": 32, ""N"": 8192, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1002,M-float32-64x128
+stockham_matrix_fft_tensorcore,3,l_fp32_16384,float32,"{""B"": 64, ""N"": 16384, ""n1"": 128, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1003,L-float32-128x128
+stockham_matrix_fft_tensorcore,4,xl_fp32_65536,float32,"{""B"": 32, ""N"": 65536, ""n1"": 256, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1004,XL-float32-256x256
+stockham_matrix_fft_tensorcore,5,s_inv_4096,float32,"{""B"": 16, ""N"": 4096, ""n1"": 64, ""inverse"": true, ""norm"": ""ortho""}","[-1.0, 1.0]",1005,S-float32-inv-4096
+stockham_matrix_fft_tensorcore,6,l_inv_16384,float32,"{""B"": 32, ""N"": 16384, ""n1"": 128, ""inverse"": true, ""norm"": ""ortho""}","[-1.0, 1.0]",1006,L-float32-inv-16384
+stockham_matrix_fft_tensorcore,7,bf16_4096,bfloat16,"{""B"": 32, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1007,S-bfloat16-4096
+stockham_matrix_fft_tensorcore,8,bf16_16384_inv,bfloat16,"{""B"": 32, ""N"": 16384, ""n1"": 128, ""inverse"": true, ""norm"": ""ortho""}","[-1.0, 1.0]",1008,M-bfloat16-inv-16384
+stockham_matrix_fft_tensorcore,9,fp16_4096,float16,"{""B"": 32, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1009,S-float16-4096
+stockham_matrix_fft_tensorcore,10,fp16_8192_inv,float16,"{""B"": 16, ""N"": 8192, ""n1"": 64, ""inverse"": true, ""norm"": ""ortho""}","[-1.0, 1.0]",1010,M-float16-inv-8192
+stockham_matrix_fft_tensorcore,11,mixed_radix_3600,float32,"{""B"": 16, ""N"": 3600, ""n1"": 60, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1011,S-mixed-60x60
+stockham_matrix_fft_tensorcore,12,mixed_radix_7200,float32,"{""B"": 16, ""N"": 7200, ""n1"": 75, ""inverse"": true, ""norm"": ""ortho""}","[-1.0, 1.0]",1012,M-mixed-75x96
+stockham_matrix_fft_tensorcore,13,auto_n1_12000,float32,"{""B"": 16, ""N"": 12000, ""n1"": 0, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1013,M-auto-n1-12000
+stockham_matrix_fft_tensorcore,14,rect_factor_32x128,float32,"{""B"": 24, ""N"": 4096, ""n1"": 32, ""inverse"": false, ""norm"": ""backward""}","[-1.0, 1.0]",1014,S-rect-32x128-backward
+stockham_matrix_fft_tensorcore,15,rect_factor_128x32,float32,"{""B"": 24, ""N"": 4096, ""n1"": 128, ""inverse"": true, ""norm"": ""forward""}","[-1.0, 1.0]",1015,S-rect-128x32-forward
+stockham_matrix_fft_tensorcore,16,unaligned_b_prime,float32,"{""B"": 19, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1016,S-prime-B19
+stockham_matrix_fft_tensorcore,17,vr_tiny,float32,"{""B"": 16, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-0.01, 0.01]",1017,S-tiny-range
+stockham_matrix_fft_tensorcore,18,vr_wide,float32,"{""B"": 16, ""N"": 4096, ""n1"": 64, ""inverse"": false, ""norm"": ""ortho""}","[-20.0, 20.0]",1018,S-wide-range
+stockham_matrix_fft_tensorcore,19,vr_zero,float32,"{""B"": 16, ""N"": 1024, ""n1"": 32, ""inverse"": false, ""norm"": ""ortho""}","[0.0, 0.0]",1019,S-all-zero
+stockham_matrix_fft_tensorcore,20,xl_b128_32768,float32,"{""B"": 128, ""N"": 32768, ""n1"": 128, ""inverse"": false, ""norm"": ""ortho""}","[-1.0, 1.0]",1020,XL-B128-32768

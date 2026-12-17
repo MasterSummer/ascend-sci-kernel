@@ -1,0 +1,58 @@
+operator:
+  name: IrrepsLayoutTransposeLinear
+  op_id: M3-L3-02
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L3
+  formula: |
+    For each degree l in 0..lmax:
+      Y^(l)[n, m, o] = sum_i X^(l)[n, i, m] * weight[l, i, o] + (bias_l0[o] if l == 0 else 0)
+    Fused with mul_ir <-> ir_mul packed layout transpose across all degrees l=0..lmax
+  description: 不可约表示 mul_ir <-> ir_mul 内存布局转换与 SO(3) 等变线性通道混合融合算子
+  shape_support: "x [N, C_in * (lmax+1)^2], weight [lmax+1, C_in, C_out], bias_l0 [C_out], out [N, C_out * (lmax+1)^2]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax
+    type: int
+    description: 最大角动量阶数 (0 <= lmax <= 4)
+    default: 3
+    required: false
+  - name: layout_mode
+    type: string
+    description: 布局转换方向（mul_ir_to_ir_mul | ir_mul_to_mul_ir）
+    default: mul_ir_to_ir_mul
+    required: false
+  inputs:
+  - name: x
+    description: 打包的不可约表示输入张量（mul_ir 或 ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, C_in * (lmax + 1)^2]"
+  - name: weight
+    description: 按角动量阶数分组的等变线性通道权重矩阵
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[lmax + 1, C_in, C_out]"
+  - name: bias_l0
+    description: 仅作用于 l=0 标量块的等变偏置向量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_out]"
+  outputs:
+  - name: out
+    description: 布局转换并经等变线性映射后的输出张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, C_out * (lmax + 1)^2]"
+  schema: irreps_layout_transpose_linear(Tensor x, Tensor weight, Tensor bias_l0, int lmax=3, string layout_mode="mul_ir_to_ir_mul") -> Tensor out

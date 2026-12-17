@@ -1,0 +1,77 @@
+operator:
+  name: CgFullyConnectedTpConv
+  op_id: M3-L4-02
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L4
+  formula: |
+    m^(l3)[e, m3, o] = sum_{p=(l1,l2,l3)} alpha_p * sum_i edge_weights[e, p, i, o] * sum_{m1,m2} C^(l1,l2,l3)[m1,m2,m3] * node_feats^(l1)[src[e], m1, i] * edge_sh^(l2)[e, m2]
+    out[v] = (1 / norm[v]) * sum_{e: dst[e] == v} m[e]
+  description: 全连接（uvw）Clebsch-Gordan 张量积与边到节点图消息聚合融合卷积算子
+  shape_support: "node_feats [N, (lmax_in+1)^2, C_in], edge_sh [E, (lmax_sh+1)^2], edge_weights [E, P, C_in, C_out], src_idx/dst_idx [E], out [N, (lmax_out+1)^2, C_out]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax_in
+    type: int
+    description: 输入节点特征最大角动量阶数 (0 <= lmax_in <= 3)
+    default: 2
+    required: false
+  - name: lmax_sh
+    type: int
+    description: 边球谐特征最大角动量阶数 (0 <= lmax_sh <= 3)
+    default: 2
+    required: false
+  - name: lmax_out
+    type: int
+    description: 输出节点特征最大角动量阶数 (0 <= lmax_out <= 3)
+    default: 2
+    required: false
+  - name: reduce
+    type: string
+    description: 图节点规约方式（sum | mean）
+    default: sum
+    required: false
+  inputs:
+  - name: node_feats
+    description: 节点不可约表示特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, (lmax_in + 1)^2, C_in]"
+  - name: edge_sh
+    description: 边实球谐特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax_sh + 1)^2]"
+  - name: edge_weights
+    description: 边条件全连接（uvw）CG 路径通道权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, P, C_in, C_out]"
+  - name: src_idx
+    description: 边源节点索引（0 <= src_idx < N）
+    dtype:
+    - int64
+    shape: "[E]"
+  - name: dst_idx
+    description: 边目标节点索引（0 <= dst_idx < N）
+    dtype:
+    - int64
+    shape: "[E]"
+  outputs:
+  - name: out
+    description: 聚合后的目标节点等变特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, (lmax_out + 1)^2, C_out]"
+  schema: cg_fully_connected_tp_conv(Tensor node_feats, Tensor edge_sh, Tensor edge_weights, Tensor src_idx, Tensor dst_idx, int lmax_in=2, int lmax_sh=2, int lmax_out=2, string reduce="sum") -> Tensor out

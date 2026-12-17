@@ -1,0 +1,77 @@
+operator:
+  name: TimeDependentBurgersHeatResidual
+  op_id: M2-L3-07
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x, t) = MLP([x, t]; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    residual = du/dt + alpha * u * du/dx - nu * d^2u/dx^2
+  description: 时变 1D 粘性 Burgers / 热传导方程 PINN 物理残差算子
+  shape_support: "xt [N, 2], w_in [H, 2], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [1, H], b_out [1] -> u [N, 1], residual [N, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: nu
+    type: float
+    description: 粘性/热扩散系数
+    default: 0.00318309886
+    required: false
+  - name: alpha
+    type: float
+    description: 非线性对流项开关/系数（1.0=Burgers，0.0=热传导）
+    default: 1.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: xt
+    description: 批量时空坐标 [x, t]
+    dtype:
+    - float32
+    shape: "[N, 2]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, 2]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: u
+    description: 时空场预测值
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  - name: residual
+    description: Burgers/热传导 PDE 残差
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  schema: time_dependent_burgers_heat_residual(Tensor xt, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float nu=0.00318309886, float alpha=1.0, string activation="tanh") -> (Tensor u, Tensor residual)

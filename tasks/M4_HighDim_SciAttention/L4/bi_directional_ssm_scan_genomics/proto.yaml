@@ -1,0 +1,82 @@
+operator:
+  name: BiDirectionalSsmScanGenomics
+  op_id: M4-L4-06
+  math_category: M4_HighDim_SciAttention
+  category: Scan
+  difficulty: L4
+  formula: |
+    S(x, dt, B, C): h_t = exp(softplus(dt_t)*(-exp(a_log)))*h_{t-1} + softplus(dt_t)*x_t*B_t; y_t = sum_n C_{t,n}*h_{t,n} + d_skip*x_t
+    y_fwd = S(x, dt_raw, b_ssm, c_ssm)
+    y_bwd = RC(S(RC(x), RC(dt_raw), flip_L(b_ssm), flip_L(c_ssm)))   # RC = flip(L, D) if rc_equivariant else flip(L)
+    out = silu(z) * 0.5 * (y_fwd + y_bwd)
+  description: Caduceus 双链 DNA 反向互补等变双向选择性状态空间并行扫描（BiMamba）
+  shape_support: "x/dt_raw/z [B, L, D], a_log [D, N], b_ssm/c_ssm [B, L, N], d_skip [D], out [B, L, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: rc_equivariant
+    type: bool
+    description: 是否启用双链 DNA 反向互补（序列+通道双翻转）等变双向扫描
+    default: true
+    required: false
+  inputs:
+  - name: x
+    description: 基因组序列输入张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, D]"
+  - name: dt_raw
+    description: 选择性时间步长原始 logits（经 softplus 映射为正）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, D]"
+  - name: a_log
+    description: 状态衰减率对数参数（A = -exp(a_log) < 0）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D, N]"
+  - name: b_ssm
+    description: 输入依赖状态矩阵 B
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, N]"
+  - name: c_ssm
+    description: 输入依赖输出矩阵 C
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, N]"
+  - name: d_skip
+    description: 逐通道残差跳跃连接系数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D]"
+  - name: z
+    description: 输出 SiLU 门控分支张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, D]"
+  outputs:
+  - name: out
+    description: 反向互补等变双向 SSM 门控输出
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, L, D]"
+  schema: bi_directional_ssm_scan_genomics(Tensor x, Tensor dt_raw, Tensor a_log, Tensor b_ssm, Tensor c_ssm, Tensor d_skip, Tensor z, bool rc_equivariant=true) -> Tensor out

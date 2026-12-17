@@ -1,0 +1,49 @@
+operator:
+  name: FourierFeatureEncodingDeriv
+  op_id: M2-L3-08
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    W = scale * B, theta = x @ W^T
+    gamma = [cos(theta), sin(theta)]
+    d_gamma = [-sin(theta) * W, cos(theta) * W]
+    lap_gamma = -[||W||^2 * cos(theta), ||W||^2 * sin(theta)]
+  description: 随机/多尺度傅里叶特征编码 [cos(sBx), sin(sBx)] 及解析一阶空间导数与二阶拉普拉斯单 Pass 融合算子
+  shape_support: "x [N, D], B [M, D] -> gamma [N, 2*M], d_gamma [N, 2*M, D], lap_gamma [N, 2*M]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: scale
+    type: float
+    description: 频率缩放系数（如 1.0 或 2*pi）
+    default: 1.0
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间坐标
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: B
+    description: 傅里叶频率矩阵
+    dtype:
+    - float32
+    shape: "[M, D]"
+  outputs:
+  - name: gamma
+    description: 傅里叶特征编码 [cos, sin]
+    dtype:
+    - float32
+    shape: "[N, 2*M]"
+  - name: d_gamma
+    description: 特征关于空间坐标 x 的解析一阶导数
+    dtype:
+    - float32
+    shape: "[N, 2*M, D]"
+  - name: lap_gamma
+    description: 特征关于空间坐标 x 的解析二阶拉普拉斯
+    dtype:
+    - float32
+    shape: "[N, 2*M]"
+  schema: fourier_feature_encoding_deriv(Tensor x, Tensor B, float scale=1.0) -> (Tensor gamma, Tensor d_gamma, Tensor lap_gamma)

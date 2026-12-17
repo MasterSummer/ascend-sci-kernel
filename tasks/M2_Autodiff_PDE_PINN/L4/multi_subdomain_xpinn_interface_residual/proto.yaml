@@ -1,0 +1,108 @@
+operator:
+  name: MultiSubdomainXpinnInterfaceResidual
+  op_id: M2-L4-05
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    pde_residual[s] = -kappa[s] * laplacian_x(u_s(x_int[s], p_int[s])) - f_int[s]
+    val_jump[i]     = u_{a}(x_if[i], p_if[i]) - u_{b}(x_if[i], p_if[i])
+    flux_jump[i]    = kappa[a]*(grad_x u_a . n_if[i]) - kappa[b]*(grad_x u_b . n_if[i])
+  description: 多子域参数化 XPINN 内部 PDE 残差与交界面值/法向通量连续性跳跃融合算子
+  shape_support: "x_int [S, N_int, D_s], p_int [S, N_int, D_p], x_if [N_if, D_s], pair_idx [N_if, 2], stacked subdomain MLP weights -> pde_residual [S, N_int, 1], val_jump [N_if, 1], flux_jump [N_if, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x_int
+    description: 各子域内部空间配点坐标
+    dtype:
+    - float32
+    shape: "[S, N_int, D_space]"
+  - name: p_int
+    description: 各子域内部物理控制参数
+    dtype:
+    - float32
+    shape: "[S, N_int, D_param]"
+  - name: f_int
+    description: 各子域内部源项
+    dtype:
+    - float32
+    shape: "[S, N_int, 1]"
+  - name: x_if
+    description: 交界面空间配点坐标
+    dtype:
+    - float32
+    shape: "[N_if, D_space]"
+  - name: p_if
+    description: 交界面物理控制参数
+    dtype:
+    - float32
+    shape: "[N_if, D_param]"
+  - name: n_if
+    description: 交界面单位法向量
+    dtype:
+    - float32
+    shape: "[N_if, D_space]"
+  - name: pair_idx
+    description: 每个交界面点连接的相邻子域索引对 [s_a, s_b]（int64）
+    dtype:
+    - int64
+    shape: "[N_if, 2]"
+  - name: kappa
+    description: 各子域材料扩散/导热系数
+    dtype:
+    - float32
+    shape: "[S]"
+  - name: w_in
+    description: 各子域堆叠输入层权重（D_in = D_space + D_param）
+    dtype:
+    - float32
+    shape: "[S, H, D_in]"
+  - name: b_in
+    description: 各子域堆叠输入层偏置
+    dtype:
+    - float32
+    shape: "[S, H]"
+  - name: w_hid
+    description: 各子域堆叠隐藏层权重
+    dtype:
+    - float32
+    shape: "[S, L_hid, H, H]"
+  - name: b_hid
+    description: 各子域堆叠隐藏层偏置
+    dtype:
+    - float32
+    shape: "[S, L_hid, H]"
+  - name: w_out
+    description: 各子域堆叠输出层权重
+    dtype:
+    - float32
+    shape: "[S, 1, H]"
+  - name: b_out
+    description: 各子域堆叠输出层偏置
+    dtype:
+    - float32
+    shape: "[S, 1]"
+  outputs:
+  - name: pde_residual
+    description: 各子域内部 PDE 残差
+    dtype:
+    - float32
+    shape: "[S, N_int, 1]"
+  - name: val_jump
+    description: 交界面场值跳跃 u_a - u_b
+    dtype:
+    - float32
+    shape: "[N_if, 1]"
+  - name: flux_jump
+    description: 交界面法向通量跳跃 kappa_a*(grad u_a . n) - kappa_b*(grad u_b . n)
+    dtype:
+    - float32
+    shape: "[N_if, 1]"
+  schema: multi_subdomain_xpinn_interface_residual(Tensor x_int, Tensor p_int, Tensor f_int, Tensor x_if, Tensor p_if, Tensor n_if, Tensor pair_idx, Tensor kappa, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, string activation="tanh") -> (Tensor pde_residual, Tensor val_jump, Tensor flux_jump)

@@ -1,6 +1,8 @@
 """Golden reference for M2-L3-01: batched_laplacian_autodiff.
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
+Supports packed tensor signature (x, w_in, b_in, w_hid, b_hid, w_out, b_out)
+for 100% CANN-Bench proto.yaml compatibility, plus legacy list inputs in golden_forward.
 """
 
 from __future__ import annotations
@@ -10,6 +12,90 @@ from typing import Any
 
 import torch
 import torch.nn.functional as F
+
+
+def _mlp_packed(
+    x: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    activation: str,
+) -> torch.Tensor:
+    act_fn = torch.tanh if activation == "tanh" else torch.sin
+    h = act_fn(F.linear(x, w_in, b_in))
+    for idx in range(w_hid.shape[0]):
+        h = act_fn(F.linear(h, w_hid[idx], b_hid[idx]))
+    return F.linear(h, w_out, b_out)
+
+
+def _core(
+    x_in: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    activation: str,
+    compute_dtype: torch.dtype | None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    out_dtype = x_in.dtype
+    if compute_dtype is not None:
+        x = x_in.to(compute_dtype)
+        w_in, b_in = w_in.to(compute_dtype), b_in.to(compute_dtype)
+        w_hid, b_hid = w_hid.to(compute_dtype), b_hid.to(compute_dtype)
+        w_out, b_out = w_out.to(compute_dtype), b_out.to(compute_dtype)
+    else:
+        x = x_in
+
+    need_graph = any(p.requires_grad for p in (w_in, b_in, w_hid, b_hid, w_out, b_out)) or x_in.requires_grad
+    with torch.enable_grad():
+        x_req = x if x.requires_grad else x.detach().requires_grad_(True)
+        u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+        (du_dx,) = torch.autograd.grad(u.sum(), x_req, create_graph=True, retain_graph=True)
+
+        lap = torch.zeros_like(u)
+        for d in range(x_req.shape[1]):
+            (d2u_dxd,) = torch.autograd.grad(
+                du_dx[:, d].sum(),
+                x_req,
+                create_graph=need_graph,
+                retain_graph=True,
+            )
+            lap = lap + d2u_dxd[:, d : d + 1]
+
+    return u.to(out_dtype).contiguous(), lap.to(out_dtype).contiguous()
+
+
+def batched_laplacian_autodiff(
+    x: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    activation: str = "tanh",
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Plain CANN-Bench golden."""
+    return _core(x, w_in, b_in, w_hid, b_hid, w_out, b_out, activation, None)
+
+
+def batched_laplacian_autodiff_oracle(
+    x: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    activation: str = "tanh",
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
+    return _core(x, w_in, b_in, w_hid, b_hid, w_out, b_out, activation, None)
 
 
 def get_inputs(
@@ -29,109 +115,91 @@ def get_inputs(
     lo, hi = float(vr[0]), float(vr[1])
 
     x = (torch.rand((N, D_in), generator=g, dtype=torch.float64) * (hi - lo) + lo).to(device=device, dtype=dtype)
-    dims = [D_in] + [H] * num_hidden + [1]
-    weights: list[torch.Tensor] = []
-    biases: list[torch.Tensor] = []
-    for d_in, d_out in zip(dims[:-1], dims[1:]):
-        scale = 1.0 / math.sqrt(d_in)
-        w = (torch.randn((d_out, d_in), generator=g, dtype=torch.float64) * scale).to(device=device, dtype=dtype)
-        b = (torch.randn((d_out,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
-        weights.append(w)
-        biases.append(b)
-    return {"x": x, "weights": weights, "biases": biases, "activation": activation}
-
-
-def _mlp_scalar(
-    x: torch.Tensor,
-    weights: list[torch.Tensor],
-    biases: list[torch.Tensor],
-    activation: str,
-) -> torch.Tensor:
-    h = x
-    act_fn = torch.tanh if activation == "tanh" else torch.sin
-    for w, b in zip(weights[:-1], biases[:-1]):
-        h = act_fn(F.linear(h, w, b))
-    return F.linear(h, weights[-1], biases[-1])
+    w_in = (torch.randn((H, D_in), generator=g, dtype=torch.float64) / math.sqrt(D_in)).to(device=device, dtype=dtype)
+    b_in = (torch.randn((H,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
+    L_hid = max(0, num_hidden - 1)
+    if L_hid > 0:
+        w_hid = (torch.randn((L_hid, H, H), generator=g, dtype=torch.float64) / math.sqrt(H)).to(device=device, dtype=dtype)
+        b_hid = (torch.randn((L_hid, H), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
+    else:
+        w_hid = torch.empty((0, H, H), device=device, dtype=dtype)
+        b_hid = torch.empty((0, H), device=device, dtype=dtype)
+    w_out = (torch.randn((1, H), generator=g, dtype=torch.float64) / math.sqrt(H)).to(device=device, dtype=dtype)
+    b_out = (torch.randn((1,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
+    return {
+        "x": x,
+        "w_in": w_in,
+        "b_in": b_in,
+        "w_hid": w_hid,
+        "b_hid": b_hid,
+        "w_out": w_out,
+        "b_out": b_out,
+        "activation": activation,
+    }
 
 
 def golden_forward(
     inputs: dict[str, Any],
     compute_dtype: torch.dtype | None = torch.float64,
 ) -> dict[str, torch.Tensor]:
-    x_in: torch.Tensor = inputs["x"]
-    weights_in: list[torch.Tensor] = inputs["weights"]
-    biases_in: list[torch.Tensor] = inputs["biases"]
-    activation: str = inputs.get("activation", "tanh")
-    out_dtype = x_in.dtype
-
-    if compute_dtype is not None:
-        x = x_in.to(compute_dtype)
-        weights = [w.to(compute_dtype) for w in weights_in]
-        biases = [b.to(compute_dtype) for b in biases_in]
+    if "weights" in inputs and "w_in" not in inputs:
+        ws = inputs["weights"]
+        bs = inputs["biases"]
+        w_in, b_in = ws[0], bs[0]
+        w_out, b_out = ws[-1], bs[-1]
+        if len(ws) > 2:
+            w_hid = torch.stack(ws[1:-1], dim=0)
+            b_hid = torch.stack(bs[1:-1], dim=0)
+        else:
+            H = w_in.shape[0]
+            w_hid = torch.empty((0, H, H), device=w_in.device, dtype=w_in.dtype)
+            b_hid = torch.empty((0, H), device=w_in.device, dtype=w_in.dtype)
     else:
-        x, weights, biases = x_in, weights_in, biases_in
+        w_in, b_in = inputs["w_in"], inputs["b_in"]
+        w_hid, b_hid = inputs["w_hid"], inputs["b_hid"]
+        w_out, b_out = inputs["w_out"], inputs["b_out"]
 
-    # Ensure x participates in autograd graph even during no-grad forward evaluation
-    with torch.enable_grad():
-        x_req = x if x.requires_grad else x.detach().requires_grad_(True)
-        u = _mlp_scalar(x_req, weights, biases, activation)  # [N, 1]
-        (du_dx,) = torch.autograd.grad(
-            u.sum(), x_req, create_graph=True, retain_graph=True
-        )  # [N, D]
-
-        lap = torch.zeros_like(u)
-        for d in range(x_req.shape[1]):
-            (d2u_dxd,) = torch.autograd.grad(
-                du_dx[:, d].sum(),
-                x_req,
-                create_graph=any(p.requires_grad for p in (*weights, *biases)) or x_in.requires_grad,
-                retain_graph=True,
-            )
-            lap = lap + d2u_dxd[:, d : d + 1]
-
-    return {"u": u.to(out_dtype), "laplacian": lap.to(out_dtype)}
+    u, lap = _core(
+        inputs["x"],
+        w_in,
+        b_in,
+        w_hid,
+        b_hid,
+        w_out,
+        b_out,
+        str(inputs.get("activation", "tanh")),
+        compute_dtype,
+    )
+    return {"u": u, "laplacian": lap}
 
 
 def self_test() -> None:
-    # 1. Analytical closed-form check for a 1-hidden-layer network:
-    # u(x) = sum_k c_k * sigma(w_k . x + b_k) + b_out
-    # Delta u(x) = sum_k c_k * sigma''(z_k) * ||w_k||^2
     for act in ("tanh", "sin"):
         cfg = {"N": 16, "D_in": 3, "H": 8, "num_hidden": 1, "activation": act, "seed": 21}
         inp = get_inputs(cfg, dtype=torch.float64)
-        out = golden_forward(inp, compute_dtype=torch.float64)
-
-        x = inp["x"]
-        W0, W1 = inp["weights"]
-        b0, b1 = inp["biases"]
-        z = F.linear(x, W0, b0)  # [N, H]
+        u, lap = batched_laplacian_autodiff_oracle(
+            inp["x"], inp["w_in"], inp["b_in"], inp["w_hid"], inp["b_hid"], inp["w_out"], inp["b_out"], act
+        )
+        z = F.linear(inp["x"], inp["w_in"], inp["b_in"])
         if act == "tanh":
             y = torch.tanh(z)
             d2y = -2.0 * y * (1.0 - y * y)
         else:
             d2y = -torch.sin(z)
-        w0_norm2 = (W0 * W0).sum(dim=1)  # [H]
-        lap_analytic = (d2y * (W1[0] * w0_norm2)).sum(dim=1, keepdim=True)
-        err = (out["laplacian"] - lap_analytic).abs().max().item()
+        w0_norm2 = (inp["w_in"] * inp["w_in"]).sum(dim=1)
+        lap_analytic = (d2y * (inp["w_out"][0] * w0_norm2)).sum(dim=1, keepdim=True)
+        err = (lap - lap_analytic).abs().max().item()
         assert err < 1e-12, f"Analytical Laplacian mismatch for {act}: max_err={err}"
 
-    # 2. Parameter backward gradcheck (critical for real PINN training!)
     cfg_gc = {"N": 4, "D_in": 2, "H": 4, "num_hidden": 2, "activation": "tanh", "seed": 33}
     inp_gc = get_inputs(cfg_gc, dtype=torch.float64)
-    ws = [w.clone().requires_grad_(True) for w in inp_gc["weights"]]
-    bs = [b.clone().requires_grad_(True) for b in inp_gc["biases"]]
-    n_w = len(ws)
-
-    def fn(*params: torch.Tensor) -> torch.Tensor:
-        w_list = list(params[:n_w])
-        b_list = list(params[n_w:])
-        res = golden_forward(
-            {"x": inp_gc["x"], "weights": w_list, "biases": b_list, "activation": "tanh"},
-            compute_dtype=torch.float64,
-        )
-        return res["laplacian"]
-
-    assert torch.autograd.gradcheck(fn, tuple(ws + bs), eps=1e-6, atol=1e-5)
+    params = tuple(inp_gc[k].clone().requires_grad_(True) for k in ("w_in", "b_in", "w_hid", "b_hid", "w_out", "b_out"))
+    assert torch.autograd.gradcheck(
+        lambda *ps: batched_laplacian_autodiff_oracle(inp_gc["x"], *ps, "tanh")[1],
+        params,
+        eps=1e-6,
+        atol=1e-5,
+    )
     print("[PASS] M2-L3-01 batched_laplacian_autodiff self_test")
 
 

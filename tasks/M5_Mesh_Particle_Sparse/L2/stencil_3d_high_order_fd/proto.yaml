@@ -1,0 +1,36 @@
+operator:
+  name: Stencil3dHighOrderFd
+  op_id: M5-L2-04
+  math_category: M5_Mesh_Particle_Sparse
+  category: Stencil
+  difficulty: L2
+  formula: |
+    lap[b, z, y, x] = (1 / dx^2) * sum_{d in stencil} w_d * u[b, z + R + dz, y + R + dy, x + R + dx]
+  description: 3D 高阶有限差分与各向同性拉普拉斯模板算子（支持 7/13/19 点星型与 19/27 点各向同性模板）
+  shape_support: "u [B, D, H, W] -> lap [B, D - 2*R, H - 2*R, W - 2*R] (R=1 for star_7/iso_19/iso_27, R=2 for star_13, R=3 for star_19)"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: stencil_type
+    type: string
+    description: 模板类型（star_7 | star_13 | star_19 | iso_19 | iso_27）
+    default: star_7
+    required: false
+  - name: dx
+    type: float
+    description: 均匀网格间距 h (> 0)
+    default: 1.0
+    required: false
+  inputs:
+  - name: u
+    description: 含 Halo 边界的 3D 标量物理场
+    dtype:
+    - float32
+    shape: "[B, D, H, W]"
+  outputs:
+  - name: lap
+    description: 内部有效区域的离散 3D 拉普拉斯场
+    dtype:
+    - float32
+    shape: "[B, D - 2*R, H - 2*R, W - 2*R]"
+  schema: stencil_3d_high_order_fd(Tensor u, string stencil_type="star_7", float dx=1.0) -> Tensor lap

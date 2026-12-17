@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+protein_k_nearest_edge_features,1,aligned_s_32,float32,"{""B"": 1, ""N"": 32, ""k"": 16, ""K_rbf"": 8, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-15.0, 15.0]",1001,S-float32-aligned-32
+protein_k_nearest_edge_features,2,aligned_s_64,float32,"{""B"": 2, ""N"": 64, ""k"": 30, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-20.0, 20.0]",1002,S-float32-aligned-64
+protein_k_nearest_edge_features,3,aligned_m_128,float32,"{""B"": 2, ""N"": 128, ""k"": 30, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-25.0, 25.0]",1003,M-float32-aligned-128
+protein_k_nearest_edge_features,4,aligned_l_256,float32,"{""B"": 2, ""N"": 256, ""k"": 32, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-30.0, 30.0]",1004,L-float32-aligned-256
+protein_k_nearest_edge_features,5,aligned_xl_384,float32,"{""B"": 2, ""N"": 384, ""k"": 48, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-35.0, 35.0]",1005,XL-float32-aligned-384
+protein_k_nearest_edge_features,6,unaligned_prime_37,float32,"{""B"": 3, ""N"": 37, ""k"": 19, ""K_rbf"": 11, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-18.0, 18.0]",1006,S-float32-prime-37
+protein_k_nearest_edge_features,7,unaligned_2k_plus1,float32,"{""B"": 2, ""N"": 65, ""k"": 31, ""K_rbf"": 13, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-20.0, 20.0]",1007,M-float32-2k+1-65
+protein_k_nearest_edge_features,8,unaligned_2k_minus1,float32,"{""B"": 2, ""N"": 127, ""k"": 29, ""K_rbf"": 15, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-22.0, 22.0]",1008,M-float32-2k-1-127
+protein_k_nearest_edge_features,9,unaligned_prime_191,float32,"{""B"": 1, ""N"": 191, ""k"": 41, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-25.0, 25.0]",1009,M-float32-prime-191
+protein_k_nearest_edge_features,10,unaligned_b3_n97,float32,"{""B"": 3, ""N"": 97, ""k"": 30, ""K_rbf"": 12, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-20.0, 20.0]",1010,M-float32-B3-prime-97
+protein_k_nearest_edge_features,11,vr_compact,float32,"{""B"": 2, ""N"": 48, ""k"": 16, ""K_rbf"": 12, ""rbf_sigma"": 0.8, ""eps"": 1e-06}","[-2.0, 2.0]",1011,S-float32-compact-coords
+protein_k_nearest_edge_features,12,vr_asym_positive,float32,"{""B"": 2, ""N"": 64, ""k"": 24, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[10.0, 55.0]",1012,M-float32-positive-shifted
+protein_k_nearest_edge_features,13,vr_helical_const,float32,"{""B"": 2, ""N"": 40, ""k"": 16, ""K_rbf"": 12, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[0.0, 0.0]",1013,S-float32-helical-origin
+protein_k_nearest_edge_features,14,vr_wide_100,float32,"{""B"": 2, ""N"": 64, ""k"": 30, ""K_rbf"": 16, ""rbf_sigma"": 2.0, ""eps"": 1e-06}","[-100.0, 100.0]",1014,M-float32-wide-coords
+protein_k_nearest_edge_features,15,vr_negative,float32,"{""B"": 2, ""N"": 50, ""k"": 20, ""K_rbf"": 10, ""rbf_sigma"": 1.5, ""eps"": 1e-06}","[-60.0, -5.0]",1015,S-float32-negative-coords
+protein_k_nearest_edge_features,16,edge_k_eq_1,float32,"{""B"": 2, ""N"": 32, ""k"": 1, ""K_rbf"": 8, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-15.0, 15.0]",1016,S-float32-k=1-self-only
+protein_k_nearest_edge_features,17,edge_k_eq_n,float32,"{""B"": 2, ""N"": 24, ""k"": 24, ""K_rbf"": 8, ""rbf_sigma"": 1.25, ""eps"": 1e-06}","[-15.0, 15.0]",1017,S-float32-full-graph-k=N
+protein_k_nearest_edge_features,18,edge_tight_sigma,float32,"{""B"": 2, ""N"": 48, ""k"": 16, ""K_rbf"": 16, ""rbf_sigma"": 0.5, ""eps"": 1e-05}","[-20.0, 20.0]",1018,S-float32-tight-sigma
+protein_k_nearest_edge_features,19,edge_heavy_mask,float32,"{""B"": 2, ""N"": 64, ""k"": 20, ""K_rbf"": 12, ""rbf_sigma"": 1.25, ""eps"": 1e-06, ""valid_frac"": 0.5}","[-20.0, 20.0]",1019,S-float32-50pct-masked
+protein_k_nearest_edge_features,20,edge_full_valid,float32,"{""B"": 4, ""N"": 80, ""k"": 30, ""K_rbf"": 16, ""rbf_sigma"": 1.25, ""eps"": 1e-06, ""valid_frac"": 1.0}","[-20.0, 20.0]",1020,M-float32-no-padding

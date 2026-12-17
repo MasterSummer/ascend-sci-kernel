@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+symmetric_gradient_matrix_divergence,1,elas_2d_s_1k_32,float32,"{""N"": 1024, ""D"": 2, ""H"": 32, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1001,S-2D-32
+symmetric_gradient_matrix_divergence,2,elas_2d_s_2k_64,float32,"{""N"": 2048, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""lam"": 1.5, ""mu"": 0.8, ""activation"": ""tanh""}","[-1.0, 1.0]",1002,S-2D-64
+symmetric_gradient_matrix_divergence,3,elas_3d_m_4k_64,float32,"{""N"": 4096, ""D"": 3, ""H"": 64, ""num_hidden"": 3, ""lam"": 2.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1003,M-3D-64
+symmetric_gradient_matrix_divergence,4,elas_3d_l_8k_128,float32,"{""N"": 8192, ""D"": 3, ""H"": 128, ""num_hidden"": 3, ""lam"": 1.2, ""mu"": 0.9, ""activation"": ""tanh""}","[-1.0, 1.0]",1004,L-3D-128
+symmetric_gradient_matrix_divergence,5,elas_3d_xl_16k_128,float32,"{""N"": 16384, ""D"": 3, ""H"": 128, ""num_hidden"": 4, ""lam"": 2.5, ""mu"": 1.2, ""activation"": ""tanh""}","[-1.0, 1.0]",1005,XL-3D-128
+symmetric_gradient_matrix_divergence,6,unaligned_2d_prime,float32,"{""N"": 1531, ""D"": 2, ""H"": 47, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 0.5, ""activation"": ""tanh""}","[-1.0, 1.0]",1006,S-2D-prime
+symmetric_gradient_matrix_divergence,7,unaligned_3d_2k_plus1,float32,"{""N"": 2049, ""D"": 3, ""H"": 65, ""num_hidden"": 2, ""activation"": ""sin"", ""lam"": 1.0, ""mu"": 1.0}","[-1.0, 1.0]",1007,S-3D-SIREN
+symmetric_gradient_matrix_divergence,8,unaligned_2d_97,float32,"{""N"": 4099, ""D"": 2, ""H"": 97, ""num_hidden"": 3, ""lam"": 3.0, ""mu"": 1.5, ""activation"": ""tanh""}","[-1.0, 1.0]",1008,M-2D-H97
+symmetric_gradient_matrix_divergence,9,unaligned_3d_6007,float32,"{""N"": 6007, ""D"": 3, ""H"": 95, ""num_hidden"": 2, ""lam"": 0.7, ""mu"": 1.1, ""activation"": ""sin""}","[-1.0, 1.0]",1009,M-3D-prime-SIREN
+symmetric_gradient_matrix_divergence,10,unaligned_2d_8193,float32,"{""N"": 8193, ""D"": 2, ""H"": 127, ""num_hidden"": 3, ""lam"": 1.8, ""mu"": 0.6, ""activation"": ""tanh""}","[-1.0, 1.0]",1010,M-2D-2k+1
+symmetric_gradient_matrix_divergence,11,vr_tiny_domain,float32,"{""N"": 1024, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-0.05, 0.05]",1011,S-tiny-coords
+symmetric_gradient_matrix_divergence,12,vr_large_domain,float32,"{""N"": 1024, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-4.0, 4.0]",1012,S-large-coords
+symmetric_gradient_matrix_divergence,13,vr_unit_box,float32,"{""N"": 2048, ""D"": 3, ""H"": 64, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[0.0, 1.0]",1013,S-unit-box
+symmetric_gradient_matrix_divergence,14,vr_zero_origin,float32,"{""N"": 1024, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[0.0, 0.0]",1014,S-zero-coords
+symmetric_gradient_matrix_divergence,15,vr_pi_siren,float32,"{""N"": 2048, ""D"": 2, ""H"": 96, ""num_hidden"": 2, ""lam"": 1.2, ""mu"": 0.8, ""activation"": ""sin""}","[-3.14159, 3.14159]",1015,M-pi-SIREN
+symmetric_gradient_matrix_divergence,16,zero_lambda_shear,float32,"{""N"": 4096, ""D"": 3, ""H"": 64, ""num_hidden"": 2, ""lam"": 0.0, ""mu"": 2.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1016,S-pure-shear
+symmetric_gradient_matrix_divergence,17,nearly_incomp_high_lam,float32,"{""N"": 4096, ""D"": 2, ""H"": 64, ""num_hidden"": 2, ""lam"": 10.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1017,S-high-Poisson
+symmetric_gradient_matrix_divergence,18,shallow_1_hidden,float32,"{""N"": 4096, ""D"": 3, ""H"": 192, ""num_hidden"": 1, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1018,M-shallow-wide
+symmetric_gradient_matrix_divergence,19,deep_5_hidden,float32,"{""N"": 2048, ""D"": 2, ""H"": 64, ""num_hidden"": 5, ""lam"": 1.0, ""mu"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1019,M-deep-5layers
+symmetric_gradient_matrix_divergence,20,siren_3d_8k,float32,"{""N"": 8192, ""D"": 3, ""H"": 128, ""num_hidden"": 3, ""lam"": 1.5, ""mu"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1020,L-3D-SIREN

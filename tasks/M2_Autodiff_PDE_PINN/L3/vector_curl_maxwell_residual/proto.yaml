@@ -1,0 +1,88 @@
+operator:
+  name: VectorCurlMaxwellResidual
+  op_id: M2-L3-05
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    E(x) = MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    curl_E = nabla x E
+    maxwell_res = nabla x (nabla x E) - (omega^2 * mu * eps) * E
+  description: 三维电磁场矢量旋度（nabla x E）与时谐麦克斯韦双旋度 PDE 残差融合算子
+  shape_support: "x [N, 3], w_in [H, 3], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [3, H], b_out [3] -> E [N, 3], curl_E [N, 3], maxwell_res [N, 3]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: omega
+    type: float
+    description: 电磁波角频率 omega
+    default: 1.0
+    required: false
+  - name: mu
+    type: float
+    description: 介质磁导率 mu
+    default: 1.0
+    required: false
+  - name: eps
+    type: float
+    description: 介质介电常数 eps
+    default: 1.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（sin | tanh）
+    default: sin
+    required: false
+  inputs:
+  - name: x
+    description: 批量三维空间配点坐标 [x, y, z]
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, 3]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[3, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[3]"
+  outputs:
+  - name: E
+    description: 三维电场前向输出
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: curl_E
+    description: 电场一阶三维旋度 nabla x E
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: maxwell_res
+    description: 时谐麦克斯韦双旋度 PDE 残差
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  schema: vector_curl_maxwell_residual(Tensor x, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float omega=1.0, float mu=1.0, float eps=1.0, string activation="sin") -> (Tensor E, Tensor curl_E, Tensor maxwell_res)

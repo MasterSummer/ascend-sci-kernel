@@ -1,0 +1,55 @@
+operator:
+  name: MsaPairWeightedAveraging
+  op_id: M4-L3-03
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L3
+  formula: |
+    W = safe_masked_softmax(pair_bias, mask, dim=-1)   # [B, H, N, N]
+    agg[b, s, i, h, d] = sum_j W[b, h, i, j] * v[b, s, j, h, d]
+    out = mask * sigmoid(gate) * agg
+  description: AlphaFold 3 基于 2D Pair Softmax 权重共享的门控 MSA 序列聚合
+  shape_support: "v/gate [B, S, N, H, D], pair_bias [B, H, N, N], mask [B, N], out [B, S, N, H, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs: []
+  inputs:
+  - name: v
+    description: MSA 投影值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N, H, D]"
+  - name: gate
+    description: MSA Sigmoid 输出门控张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N, H, D]"
+  - name: pair_bias
+    description: 2D Pair 线性投影偏置 logits
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, N]"
+  - name: mask
+    description: 二值残基有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N]"
+  outputs:
+  - name: out
+    description: 门控加权聚合后的 MSA 表征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, S, N, H, D]"
+  schema: msa_pair_weighted_averaging(Tensor v, Tensor gate, Tensor pair_bias, Tensor mask) -> Tensor out

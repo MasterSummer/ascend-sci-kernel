@@ -1,0 +1,62 @@
+operator:
+  name: RadialBesselCutoffBasis
+  op_id: M3-L1-01
+  math_category: M3_Equivariant_Tensor
+  category: Elementwise
+  difficulty: L1
+  formula: |
+    x = clamp(r / r_cutoff, 0, 1)
+    env = (r < r_cutoff) * (1 - (p+1)*(p+2)/2 * x^p + p*(p+2) * x^(p+1) - p*(p+1)/2 * x^(p+2))
+    bessel:   out[e, k] = sqrt(2 / r_cutoff) * basis_params[k] * sinc(basis_params[k] * r[e] / pi) * env[e]
+    gaussian: out[e, k] = exp(-gamma * (r[e] - basis_params[k])^2) * env[e]
+  description: 3D 原子图球贝塞尔/高斯径向基与 C2 光滑多项式截断包络融合编码算子
+  shape_support: "r [E], basis_params [K], out [E, K]"
+  precision_thresholds:
+    float32: 0.0005
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: r_cutoff
+    type: float
+    description: 径向截断半径 r_c (> 0)
+    default: 5.0
+    required: false
+  - name: p
+    type: int
+    description: 多项式截断包络阶数 (p >= 2，DimeNet/MACE 默认 6)
+    default: 6
+    required: false
+  - name: basis_type
+    type: string
+    description: 径向基类型（bessel | gaussian）
+    default: bessel
+    required: false
+  - name: gamma
+    type: float
+    description: 高斯径向基宽度系数（仅 gaussian 使用）
+    default: 1.0
+    required: false
+  inputs:
+  - name: r
+    description: 原子对边长度张量（r >= 0）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E]"
+  - name: basis_params
+    description: 径向基参数（Bessel 频率 b_k 或 Gaussian 中心 mu_k）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[K]"
+  outputs:
+  - name: out
+    description: 截断加权后的径向基展开特征张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, K]"
+  schema: radial_bessel_cutoff_basis(Tensor r, Tensor basis_params, float r_cutoff=5.0, int p=6, string basis_type="bessel", float gamma=1.0) -> Tensor out

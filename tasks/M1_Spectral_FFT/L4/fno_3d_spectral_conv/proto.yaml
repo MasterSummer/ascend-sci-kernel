@@ -1,0 +1,51 @@
+operator:
+  name: Fno3dSpectralConv
+  op_id: M1-L4-03
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    X = rfftn(x, dim=(-3, -2, -1), norm="ortho")
+    Y[:, :, :M1,  :M2,  :M3] = sum_i X[:, i, :M1,  :M2,  :M3] *_C w1[i, :, ...]
+    Y[:, :, -M1:, :M2,  :M3] = sum_i X[:, i, -M1:, :M2,  :M3] *_C w2[i, :, ...]
+    Y[:, :, :M1,  -M2:, :M3] = sum_i X[:, i, :M1,  -M2:, :M3] *_C w3[i, :, ...]
+    Y[:, :, -M1:, -M2:, :M3] = sum_i X[:, i, -M1:, -M2:, :M3] *_C w4[i, :, ...]
+    out = irfftn(Y, s=(D, H, W), dim=(-3, -2, -1), norm="ortho")
+  description: 3D 傅里叶神经算子（3D-FNO）谱卷积：3D RFFT + 4 卦限低频截断复数 CGEMM + 3D IRFFT 融合
+  shape_support: "x [B, C_in, D, H, W], w1..w4 [C_in, C_out, M1, M2, M3, 2], out [B, C_out, D, H, W]"
+  precision_thresholds:
+    float32: 0.001
+  attrs: []
+  inputs:
+  - name: x
+    description: 3D 实数空间体积场输入
+    dtype:
+    - float32
+    shape: "[B, C_in, D, H, W]"
+  - name: w1
+    description: (+D, +H, +W) 低频卦限复数权重（实虚打包）
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, M3, 2]"
+  - name: w2
+    description: (-D, +H, +W) 低频卦限复数权重（实虚打包）
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, M3, 2]"
+  - name: w3
+    description: (+D, -H, +W) 低频卦限复数权重（实虚打包）
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, M3, 2]"
+  - name: w4
+    description: (-D, -H, +W) 低频卦限复数权重（实虚打包）
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, M3, 2]"
+  outputs:
+  - name: out
+    description: 3D 谱卷积实数体积场输出
+    dtype:
+    - float32
+    shape: "[B, C_out, D, H, W]"
+  schema: fno_3d_spectral_conv(Tensor x, Tensor w1, Tensor w2, Tensor w3, Tensor w4) -> Tensor out

@@ -1,0 +1,75 @@
+operator:
+  name: HyenaShortLongGatedConv
+  op_id: M4-L3-06
+  math_category: M4_HighDim_SciAttention
+  category: Convolution
+  difficulty: L3
+  formula: |
+    q_t, k_t, v_t = causal_dwconv1d(q/k/v, short_w[0/1/2]) if use_short_conv else (q, k, v)
+    u = k_t * v_t
+    z = causal_long_fft_conv1d(u, long_h) + d_skip[None, :, None] * u
+    out = q_t * z
+  description: Evo 2 / StripedHyena 2 融合因果短深度卷积、门控与因果长 FFT 深度卷积块
+  shape_support: "q/k/v [B, D, L], short_w [3, D, K_s], long_h [D, L], d_skip [D], out [B, D, L]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: use_short_conv
+    type: bool
+    description: 是否启用三路因果短深度卷积
+    default: true
+    required: false
+  inputs:
+  - name: q
+    description: 后置门控输入流
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, D, L]"
+  - name: k
+    description: 前置门控输入流
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, D, L]"
+  - name: v
+    description: 主值序列流
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, D, L]"
+  - name: short_w
+    description: 三路因果短深度卷积核（按滞后 lag=0..K_s-1 排列）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[3, D, K_s]"
+  - name: long_h
+    description: 因果长深度卷积核脉冲响应
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D, L]"
+  - name: d_skip
+    description: 逐通道跳跃连接缩放系数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D]"
+  outputs:
+  - name: out
+    description: 门控短-长因果卷积融合输出
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, D, L]"
+  schema: hyena_short_long_gated_conv(Tensor q, Tensor k, Tensor v, Tensor short_w, Tensor long_h, Tensor d_skip, bool use_short_conv=true) -> Tensor out

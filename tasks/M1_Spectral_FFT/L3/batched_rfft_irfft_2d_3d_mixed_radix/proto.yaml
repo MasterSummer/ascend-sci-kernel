@@ -1,0 +1,49 @@
+operator:
+  name: BatchedRfftIrfft2d3dMixedRadix
+  op_id: M1-L3-01
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L3
+  formula: |
+    # inverse=False:
+    out = view_as_real(rfftn(x, dim=dims, norm=norm))
+    # inverse=True:
+    out = irfftn(view_as_complex(x), s=spatial_shape, dim=dims, norm=norm)
+  description: 2D / 3D 批量混合基实数正逆 FFT（RFFT / IRFFT），融合轴向混合基蝶形与转置，实虚打包接口
+  shape_support: "2D fwd [B,H,W]->[B,H,W//2+1,2], 2D inv [B,H,W_f,2]->[B,H,W]; 3D fwd [B,D,H,W]->[B,D,H,W//2+1,2], 3D inv [B,D,H,W_f,2]->[B,D,H,W]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: ndim
+    type: int
+    description: 空间变换维数（2 或 3）
+    default: 2
+    required: false
+  - name: inverse
+    type: bool
+    description: 是否执行逆变换（False=RFFTN，True=IRFFTN）
+    default: false
+    required: false
+  - name: last_dim_size
+    type: int
+    description: 逆变换时末空间维输出长度 W（0 表示默认 2*(W_f - 1)）
+    default: 0
+    required: false
+  - name: norm
+    type: string
+    description: 归一化模式（ortho | backward | forward）
+    default: ortho
+    required: false
+  inputs:
+  - name: x
+    description: 2D/3D 实数空间场（fwd）或实虚打包半谱张量（inv）
+    dtype:
+    - float32
+    shape: "[B, (D,) H, W] or [B, (D,) H, W_f, 2]"
+  outputs:
+  - name: out
+    description: 实虚打包半谱张量（fwd）或重构实数空间场（inv）
+    dtype:
+    - float32
+    shape: "[B, (D,) H, W_f, 2] or [B, (D,) H, W]"
+  schema: batched_rfft_irfft_2d_3d_mixed_radix(Tensor x, int ndim=2, bool inverse=false, int last_dim_size=0, string norm="ortho") -> Tensor out

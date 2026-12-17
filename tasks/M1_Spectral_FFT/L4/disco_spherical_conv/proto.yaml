@@ -1,0 +1,64 @@
+operator:
+  name: DiscoSphericalConv
+  op_id: M1-L4-05
+  math_category: M1_Spectral_FFT
+  category: SparseConv
+  difficulty: L4
+  formula: |
+    # Sparse geodesic quadrature contraction (r = k * Lat_out + p, s = Lon_in // Lon_out):
+    y[b, i, k, p, m] = sum_{e in row(r)} psi_vals[e] * x[b, i, psi_col_lat[e], (s * m + psi_col_dlon[e]) % Lon_in]
+    # Channel-basis linear mixing:
+    out[b, o, p, m]  = sum_{i, k} weight[o, i, k] * y[b, i, k, p, m]
+  description: 离散-连续局部球面卷积（DISCO）：CSR 不规则稀疏球面角向核聚合 + 周期经度卷绕 + 通道基缩并
+  shape_support: "x [B,C_in,Lat_in,Lon_in], weight [C_out,C_in,K], psi_row_ptr [K*Lat_out+1], psi_col_lat/dlon/vals [NNZ] -> out [B,C_out,Lat_out,Lon_out]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: lat_out
+    type: int
+    description: 输出纬度网格数（0 表示由 (len(psi_row_ptr)-1) // K 推断）
+    default: 0
+    required: false
+  - name: lon_out
+    type: int
+    description: 输出经度网格数（0 表示与输入 Lon_in 相同）
+    default: 0
+    required: false
+  inputs:
+  - name: x
+    description: 输入球面特征场
+    dtype:
+    - float32
+    shape: "[B, C_in, Lat_in, Lon_in]"
+  - name: weight
+    description: 可学习局部基通道混合权重
+    dtype:
+    - float32
+    shape: "[C_out, C_in, K]"
+  - name: psi_row_ptr
+    description: 稀疏角向核 CSR 行指针（共 K * Lat_out 行）
+    dtype:
+    - int64
+    shape: "[K * Lat_out + 1]"
+  - name: psi_col_lat
+    description: 非零支撑点对应的输入纬度索引
+    dtype:
+    - int64
+    shape: "[NNZ]"
+  - name: psi_col_dlon
+    description: 非零支撑点对应的输入经度循环偏移
+    dtype:
+    - int64
+    shape: "[NNZ]"
+  - name: psi_vals
+    description: 含球面求积权重的紧支角向基函数非零值
+    dtype:
+    - float32
+    shape: "[NNZ]"
+  outputs:
+  - name: out
+    description: 局部球面卷积输出特征场
+    dtype:
+    - float32
+    shape: "[B, C_out, Lat_out, Lon_out]"
+  schema: disco_spherical_conv(Tensor x, Tensor weight, Tensor psi_row_ptr, Tensor psi_col_lat, Tensor psi_col_dlon, Tensor psi_vals, int lat_out=0, int lon_out=0) -> Tensor out

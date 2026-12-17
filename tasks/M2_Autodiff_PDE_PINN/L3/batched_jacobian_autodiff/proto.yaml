@@ -1,0 +1,67 @@
+operator:
+  name: BatchedJacobianAutodiff
+  op_id: M2-L3-02
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x) = MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    J[n, i, j] = d u_i(x_n) / d x_{n, j}
+  description: 批量矢量神经网络物理场完整雅可比矩阵算子（MLP/SIREN 前向 + 融合一阶全雅可比）
+  shape_support: "x [N, D_in], w_in [H, D_in], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [D_out, H], b_out [D_out] -> u [N, D_out], jacobian [N, D_out, D_in]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间配点坐标
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D_in]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[D_out, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[D_out]"
+  outputs:
+  - name: u
+    description: 矢量物理场前向输出
+    dtype:
+    - float32
+    shape: "[N, D_out]"
+  - name: jacobian
+    description: 批量完整雅可比矩阵 du_i/dx_j
+    dtype:
+    - float32
+    shape: "[N, D_out, D_in]"
+  schema: batched_jacobian_autodiff(Tensor x, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, string activation="tanh") -> (Tensor u, Tensor jacobian)

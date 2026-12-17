@@ -1,0 +1,70 @@
+operator:
+  name: PmeFullBsplineFftForce
+  op_id: M1-L5-01
+  math_category: M1_Spectral_FFT
+  category: PhysicsPipeline
+  difficulty: L5
+  formula: |
+    Q[(g - s) % K] += q_i * M_p(f_1+s_1) * M_p(f_2+s_2) * M_p(f_3+s_3)
+    G(m) = (4*pi / (V * |k(m)|^2)) * exp(-|k(m)|^2 / (4*alpha^2)) * prod_d |b_d(m_d)|^2
+    Phi = irfftn(G * rfftn(Q), s=(nx, ny, nz), norm="forward")
+    energy = 0.5 * sum(Q * Phi)
+    forces = -q_i * [sum_s Phi[(g-s)%K] * d(M1*M2*M3)/du] * diag(K) @ cell_inv.T
+  description: 平滑粒子网格 Ewald（SPME）全链路长程静电求解：3D B 样条电荷散布 + 3D RFFT + 倒空间势能 + 3D IRFFT + 解析原子力聚合
+  shape_support: "positions [N, 3], charges [N], cell [3, 3] -> energy [1], forces [N, 3]"
+  precision_thresholds:
+    float32: 0.002
+  attrs:
+  - name: nx
+    type: int
+    description: PME 三维网格 X 轴尺寸 K_1
+    default: 32
+    required: false
+  - name: ny
+    type: int
+    description: PME 三维网格 Y 轴尺寸 K_2
+    default: 32
+    required: false
+  - name: nz
+    type: int
+    description: PME 三维网格 Z 轴尺寸 K_3
+    default: 32
+    required: false
+  - name: alpha
+    type: float
+    description: Ewald 劈裂参数 alpha (> 0)
+    default: 0.3
+    required: false
+  - name: order
+    type: int
+    description: 基数 B 样条插值阶数 p（典型 4 或 6）
+    default: 4
+    required: false
+  inputs:
+  - name: positions
+    description: 粒子三维笛卡尔坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: charges
+    description: 粒子部分电荷
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: cell
+    description: 周期性晶胞矩阵（3 个晶格基矢为行向量）
+    dtype:
+    - float32
+    shape: "[3, 3]"
+  outputs:
+  - name: energy
+    description: 倒空间长程静电势能 E_rec（高斯单位 k_e = 1）
+    dtype:
+    - float32
+    shape: "[1]"
+  - name: forces
+    description: 各粒子精确解析长程静电力 F = -dE_rec / dr
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  schema: pme_full_bspline_fft_force(Tensor positions, Tensor charges, Tensor cell, int nx=32, int ny=32, int nz=32, float alpha=0.3, int order=4) -> (Tensor energy, Tensor forces)

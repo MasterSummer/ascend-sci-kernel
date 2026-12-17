@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+fourier_feature_encoding_deriv,1,rff_2d_s_2k_32,float32,"{""N"": 2048, ""D"": 2, ""M"": 32, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1001,S-2D-M32
+fourier_feature_encoding_deriv,2,rff_2d_s_8k_64,float32,"{""N"": 8192, ""D"": 2, ""M"": 64, ""scale"": 6.2831853, ""freq_std"": 1.0}","[-1.0, 1.0]",1002,S-2D-M64-2pi
+fourier_feature_encoding_deriv,3,rff_3d_m_16k_128,float32,"{""N"": 16384, ""D"": 3, ""M"": 128, ""scale"": 6.2831853, ""freq_std"": 1.5}","[-1.0, 1.0]",1003,M-3D-M128
+fourier_feature_encoding_deriv,4,rff_3d_l_32k_128,float32,"{""N"": 32768, ""D"": 3, ""M"": 128, ""scale"": 1.0, ""freq_std"": 2.0}","[-1.0, 1.0]",1004,L-3D-M128
+fourier_feature_encoding_deriv,5,rff_4d_xl_32k_256,float32,"{""N"": 32768, ""D"": 4, ""M"": 256, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1005,XL-4D-M256
+fourier_feature_encoding_deriv,6,unaligned_2d_prime,float32,"{""N"": 4099, ""D"": 2, ""M"": 63, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1006,S-prime
+fourier_feature_encoding_deriv,7,unaligned_3d_2k_plus1,float32,"{""N"": 8193, ""D"": 3, ""M"": 97, ""scale"": 6.2831853, ""freq_std"": 1.0}","[-1.0, 1.0]",1007,M-2k+1
+fourier_feature_encoding_deriv,8,unaligned_2d_127,float32,"{""N"": 10007, ""D"": 2, ""M"": 127, ""scale"": 2.0, ""freq_std"": 1.5}","[-1.0, 1.0]",1008,M-M127
+fourier_feature_encoding_deriv,9,unaligned_3d_16385,float32,"{""N"": 16385, ""D"": 3, ""M"": 129, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1009,M-M129
+fourier_feature_encoding_deriv,10,unaligned_4d_6007,float32,"{""N"": 6007, ""D"": 4, ""M"": 95, ""scale"": 3.1415926, ""freq_std"": 1.0}","[-1.0, 1.0]",1010,M-4D-unaligned
+fourier_feature_encoding_deriv,11,vr_tiny_coords,float32,"{""N"": 4096, ""D"": 2, ""M"": 64, ""scale"": 1.0, ""freq_std"": 1.0}","[-0.05, 0.05]",1011,S-tiny-coords
+fourier_feature_encoding_deriv,12,vr_large_coords,float32,"{""N"": 4096, ""D"": 2, ""M"": 64, ""scale"": 1.0, ""freq_std"": 1.0}","[-5.0, 5.0]",1012,S-large-coords
+fourier_feature_encoding_deriv,13,vr_unit_box,float32,"{""N"": 8192, ""D"": 3, ""M"": 64, ""scale"": 6.2831853, ""freq_std"": 1.0}","[0.0, 1.0]",1013,S-unit-box
+fourier_feature_encoding_deriv,14,vr_zero_origin,float32,"{""N"": 2048, ""D"": 3, ""M"": 64, ""scale"": 1.0, ""freq_std"": 1.0}","[0.0, 0.0]",1014,S-zero-origin
+fourier_feature_encoding_deriv,15,high_freq_multiscale,float32,"{""N"": 8192, ""D"": 2, ""M"": 128, ""scale"": 6.2831853, ""freq_std"": 3.0}","[-1.0, 1.0]",1015,M-high-freq
+fourier_feature_encoding_deriv,16,dim1_1d_rff,float32,"{""N"": 16384, ""D"": 1, ""M"": 64, ""scale"": 6.2831853, ""freq_std"": 1.0}","[-1.0, 1.0]",1016,S-1D-RFF
+fourier_feature_encoding_deriv,17,dim6_highdim_rff,float32,"{""N"": 8192, ""D"": 6, ""M"": 128, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1017,M-6D-RFF
+fourier_feature_encoding_deriv,18,small_m_8,float32,"{""N"": 16384, ""D"": 3, ""M"": 8, ""scale"": 1.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1018,S-M8-compact
+fourier_feature_encoding_deriv,19,low_scale_0p25,float32,"{""N"": 8192, ""D"": 3, ""M"": 64, ""scale"": 0.25, ""freq_std"": 1.0}","[-1.0, 1.0]",1019,S-low-freq
+fourier_feature_encoding_deriv,20,wide_m_256_3d,float32,"{""N"": 16384, ""D"": 3, ""M"": 256, ""scale"": 2.0, ""freq_std"": 1.0}","[-1.0, 1.0]",1020,L-M256-3D

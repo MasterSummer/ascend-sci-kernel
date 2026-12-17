@@ -1,0 +1,96 @@
+operator:
+  name: EquivariantMpForceBackward
+  op_id: M3-L5-01
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L5
+  formula: |
+    r_e = pos[dst] - pos[src] + shifts
+    A^(l)[i, m, c] = sum_{e: dst[e]=i} (phi(r_e) @ w_radial)[e, l, c] * h[src[e], c] * Y_l^m(r_e / ||r_e||)
+    E_i = sum_c w_readout[c] * silu(h[i, c] + A^(0)[i, 0, c] + sum_l w_inv[l, c] * ||A^(l)[i, :, c]||^2 + w_inv[L+1, c] * C^(1,1,2)(A^(1), A^(1), A^(2)))
+    forces = -d(sum E_i)/d(pos),   virial[a, b] = sum_e (dE/dr_e)[e, a] * r_e[e, b]
+  description: 端到端 O(3) 等变消息传递势能前向 + 保守原子力 F=-dE/dr 与周期性位力应力张量联合算子
+  shape_support: "pos [N, 3], node_feats [N, C], src_idx/dst_idx [E], shifts [E, 3], basis_freqs [K], w_radial [K, lmax+1, C], w_inv [lmax+2, C], w_readout [C] -> (energy [N], forces [N, 3], virial [3, 3])"
+  precision_thresholds:
+    float32: 0.002
+    bfloat16: 0.03125
+    float16: 0.0078125
+  attrs:
+  - name: lmax
+    type: int
+    description: 球谐与等变原子基最大角动量阶数 (1 <= lmax <= 3)
+    default: 2
+    required: false
+  - name: r_cutoff
+    type: float
+    description: 径向多项式截断半径 r_c (> 0)
+    default: 5.0
+    required: false
+  - name: p
+    type: int
+    description: C2 光滑多项式截断包络阶数 (p >= 2)
+    default: 6
+    required: false
+  inputs:
+  - name: pos
+    description: 原子 3D 笛卡尔坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: node_feats
+    description: 初始原子不变嵌入特征
+    dtype:
+    - float32
+    shape: "[N, C]"
+  - name: src_idx
+    description: 有向边源原子索引（0 <= src_idx < N）
+    dtype:
+    - int64
+    shape: "[E]"
+  - name: dst_idx
+    description: 有向边目标原子索引（0 <= dst_idx < N）
+    dtype:
+    - int64
+    shape: "[E]"
+  - name: shifts
+    description: 周期性边界条件晶格偏移矢量 S_e
+    dtype:
+    - float32
+    shape: "[E, 3]"
+  - name: basis_freqs
+    description: 球贝塞尔径向基频率向量
+    dtype:
+    - float32
+    shape: "[K]"
+  - name: w_radial
+    description: 径向基到各阶角动量通道权重的线性映射
+    dtype:
+    - float32
+    shape: "[K, lmax + 1, C]"
+  - name: w_inv
+    description: 二阶模方不变量（0..lmax）与三阶 (1,1,2) CG 不变量（lmax+1）权重
+    dtype:
+    - float32
+    shape: "[lmax + 2, C]"
+  - name: w_readout
+    description: 标量势能读出权重向量
+    dtype:
+    - float32
+    shape: "[C]"
+  outputs:
+  - name: energy
+    description: 逐原子势能 E_i
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: forces
+    description: 保守原子力 F_i = -dE/dr_i
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: virial
+    description: 3x3 周期性位力应力张量 W = dE/depsilon
+    dtype:
+    - float32
+    shape: "[3, 3]"
+  schema: equivariant_mp_force_backward(Tensor pos, Tensor node_feats, Tensor src_idx, Tensor dst_idx, Tensor shifts, Tensor basis_freqs, Tensor w_radial, Tensor w_inv, Tensor w_readout, int lmax=2, float r_cutoff=5.0, int p=6) -> (Tensor energy, Tensor forces, Tensor virial)

@@ -1,0 +1,65 @@
+operator:
+  name: EwaldReciprocalSum
+  op_id: M5-L3-04
+  math_category: M5_Mesh_Particle_Sparse
+  category: ParticleForce
+  difficulty: L3
+  formula: |
+    G_m = (4*pi*k_e / V) * exp(-|k_m|^2 / (4*alpha^2)) / |k_m|^2
+    C_m = sum_j q_j cos(k_m . r_j),  D_m = sum_j q_j sin(k_m . r_j)
+    energy = 0.5 * sum_m G_m * (C_m^2 + D_m^2)
+    forces_j = q_j * sum_m G_m * (C_m * sin(k_m . r_j) - D_m * cos(k_m . r_j)) * k_m
+    potentials_j = sum_m G_m * (C_m * cos(k_m . r_j) + D_m * sin(k_m . r_j))
+  description: 可微倒易空间 Ewald 长程静电求和算子（能量、解析保守力与每原子电势）
+  shape_support: "pos [N, 3], charges [N], k_vecs [Nk, 3] -> energy [1], forces [N, 3], potentials [N]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: alpha
+    type: float
+    description: Ewald 高斯分裂参数 alpha (> 0)
+    default: 0.3
+    required: false
+  - name: volume
+    type: float
+    description: 周期晶胞体积 V (> 0)
+    default: 1000.0
+    required: false
+  - name: k_coulomb
+    type: float
+    description: 库仑静电常数 k_e
+    default: 1.0
+    required: false
+  inputs:
+  - name: pos
+    description: 原子三维坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: charges
+    description: 原子电荷
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: k_vecs
+    description: 倒易空间波矢集合
+    dtype:
+    - float32
+    shape: "[Nk, 3]"
+  outputs:
+  - name: energy
+    description: 倒易空间总静电能量（shape [1]）
+    dtype:
+    - float32
+    shape: "[1]"
+  - name: forces
+    description: 每原子解析保守力 -dE/dr
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: potentials
+    description: 每原子静电势 dE/dq
+    dtype:
+    - float32
+    shape: "[N]"
+  schema: ewald_reciprocal_sum(Tensor pos, Tensor charges, Tensor k_vecs, float alpha=0.3, float volume=1000.0, float k_coulomb=1.0) -> (Tensor energy, Tensor forces, Tensor potentials)

@@ -1,0 +1,74 @@
+operator:
+  name: AttentionWithPairBias
+  op_id: M4-L3-01
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L3
+  formula: |
+    S = scale * (Q @ K^T) + pair_bias
+    P = safe_masked_softmax(S, mask, dim=-1)
+    out = mask * sigmoid(gate) * (P @ V)
+  description: AlphaFold 3 / Boltz 带 2D 残基对偏置与 Sigmoid 门控的单序列多头注意力
+  shape_support: "q/k/v/gate [B, H, N, D], pair_bias [B, H, N, N], mask [B, N], out [B, H, N, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: scale
+    type: float
+    description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 查询张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, D]"
+  - name: k
+    description: 键张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, D]"
+  - name: v
+    description: 值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, D]"
+  - name: pair_bias
+    description: 2D 残基对偏置矩阵
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, N]"
+  - name: mask
+    description: 二值序列有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N]"
+  - name: gate
+    description: 输出 Sigmoid 门控张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, D]"
+  outputs:
+  - name: out
+    description: 门控注意力输出张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, D]"
+  schema: attention_with_pair_bias(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, float scale=0.0) -> Tensor out

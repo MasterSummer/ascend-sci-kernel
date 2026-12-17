@@ -1,0 +1,38 @@
+operator:
+  name: BatchedFft1dSmallShared
+  op_id: M1-L2-03
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L2
+  formula: |
+    X_c = view_as_complex(x)                 # [B, N]
+    Y_c = ifft(X_c, dim=-1, norm=norm) if inverse else fft(X_c, dim=-1, norm=norm)
+    out = view_as_real(Y_c)                  # [B, N, 2]
+  description: 片上单 Pass 小尺寸（2 幂次）批量 1D 复数 Stockham FFT / IFFT，实虚打包接口
+  shape_support: "x [B, N, 2], out [B, N, 2] (N = 2^k, typical 16..2048)"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: inverse
+    type: bool
+    description: 是否执行逆变换（False=正向 FFT，True=逆向 IFFT）
+    default: false
+    required: false
+  - name: norm
+    type: string
+    description: 归一化模式（ortho | backward | forward）
+    default: ortho
+    required: false
+  inputs:
+  - name: x
+    description: 批量 1D 实虚打包复数输入信号
+    dtype:
+    - float32
+    shape: "[B, N, 2]"
+  outputs:
+  - name: out
+    description: 批量 1D 实虚打包复数变换输出
+    dtype:
+    - float32
+    shape: "[B, N, 2]"
+  schema: batched_fft_1d_small_shared(Tensor x, bool inverse=false, string norm="ortho") -> Tensor out

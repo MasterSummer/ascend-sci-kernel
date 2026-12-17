@@ -1,6 +1,8 @@
 """Golden reference for M2-L3-07: time_dependent_burgers_heat_residual.
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
+Supports packed tensor signature (xt, w_in, b_in, w_hid, b_hid, w_out, b_out)
+for 100% CANN-Bench proto.yaml compatibility, plus legacy list inputs in golden_forward.
 """
 
 from __future__ import annotations
@@ -10,6 +12,91 @@ from typing import Any
 
 import torch
 import torch.nn.functional as F
+
+
+def _mlp_packed(
+    xt: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    activation: str,
+) -> torch.Tensor:
+    act_fn = torch.tanh if activation == "tanh" else torch.sin
+    h = act_fn(F.linear(xt, w_in, b_in))
+    for idx in range(w_hid.shape[0]):
+        h = act_fn(F.linear(h, w_hid[idx], b_hid[idx]))
+    return F.linear(h, w_out, b_out)
+
+
+def _core(
+    xt_in: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    nu: float,
+    alpha: float,
+    activation: str,
+    compute_dtype: torch.dtype | None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    out_dtype = xt_in.dtype
+    if compute_dtype is not None:
+        xt = xt_in.to(compute_dtype)
+        w_in, b_in = w_in.to(compute_dtype), b_in.to(compute_dtype)
+        w_hid, b_hid = w_hid.to(compute_dtype), b_hid.to(compute_dtype)
+        w_out, b_out = w_out.to(compute_dtype), b_out.to(compute_dtype)
+    else:
+        xt = xt_in
+
+    need_graph = any(p.requires_grad for p in (w_in, b_in, w_hid, b_hid, w_out, b_out)) or xt_in.requires_grad
+    with torch.enable_grad():
+        xt_req = xt if xt.requires_grad else xt.detach().requires_grad_(True)
+        u = _mlp_packed(xt_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+        (grads,) = torch.autograd.grad(u.sum(), xt_req, create_graph=True, retain_graph=True)
+        u_x = grads[:, 0:1]
+        u_t = grads[:, 1:2]
+        (grads2,) = torch.autograd.grad(u_x.sum(), xt_req, create_graph=need_graph, retain_graph=True)
+        u_xx = grads2[:, 0:1]
+        residual = u_t + float(alpha) * u * u_x - float(nu) * u_xx
+
+    return u.to(out_dtype).contiguous(), residual.to(out_dtype).contiguous()
+
+
+def time_dependent_burgers_heat_residual(
+    xt: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    nu: float = 0.01 / math.pi,
+    alpha: float = 1.0,
+    activation: str = "tanh",
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Plain CANN-Bench golden."""
+    return _core(xt, w_in, b_in, w_hid, b_hid, w_out, b_out, nu, alpha, activation, None)
+
+
+def time_dependent_burgers_heat_residual_oracle(
+    xt: torch.Tensor,
+    w_in: torch.Tensor,
+    b_in: torch.Tensor,
+    w_hid: torch.Tensor,
+    b_hid: torch.Tensor,
+    w_out: torch.Tensor,
+    b_out: torch.Tensor,
+    nu: float = 0.01 / math.pi,
+    alpha: float = 1.0,
+    activation: str = "tanh",
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
+    return _core(xt, w_in, b_in, w_hid, b_hid, w_out, b_out, nu, alpha, activation, None)
 
 
 def get_inputs(
@@ -29,122 +116,99 @@ def get_inputs(
     vr = case_cfg.get("value_range", [-1.0, 1.0])
     lo, hi = float(vr[0]), float(vr[1])
 
-    # x in [lo, hi], t in [0, 1]
     x_coord = torch.rand((N, 1), generator=g, dtype=torch.float64) * (hi - lo) + lo
     t_coord = torch.rand((N, 1), generator=g, dtype=torch.float64)
     xt = torch.cat((x_coord, t_coord), dim=1).to(device=device, dtype=dtype)
 
-    dims = [2] + [H] * num_hidden + [1]
-    weights: list[torch.Tensor] = []
-    biases: list[torch.Tensor] = []
-    for d_in, d_out in zip(dims[:-1], dims[1:]):
-        scale = 1.0 / math.sqrt(d_in)
-        w = (torch.randn((d_out, d_in), generator=g, dtype=torch.float64) * scale).to(device=device, dtype=dtype)
-        b = (torch.randn((d_out,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
-        weights.append(w)
-        biases.append(b)
+    w_in = (torch.randn((H, 2), generator=g, dtype=torch.float64) / math.sqrt(2)).to(device=device, dtype=dtype)
+    b_in = (torch.randn((H,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
+    L_hid = max(0, num_hidden - 1)
+    if L_hid > 0:
+        w_hid = (torch.randn((L_hid, H, H), generator=g, dtype=torch.float64) / math.sqrt(H)).to(device=device, dtype=dtype)
+        b_hid = (torch.randn((L_hid, H), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
+    else:
+        w_hid = torch.empty((0, H, H), device=device, dtype=dtype)
+        b_hid = torch.empty((0, H), device=device, dtype=dtype)
+    w_out = (torch.randn((1, H), generator=g, dtype=torch.float64) / math.sqrt(H)).to(device=device, dtype=dtype)
+    b_out = (torch.randn((1,), generator=g, dtype=torch.float64) * 0.1).to(device=device, dtype=dtype)
     return {
         "xt": xt,
-        "weights": weights,
-        "biases": biases,
+        "w_in": w_in,
+        "b_in": b_in,
+        "w_hid": w_hid,
+        "b_hid": b_hid,
+        "w_out": w_out,
+        "b_out": b_out,
         "nu": nu,
         "alpha": alpha,
         "activation": activation,
     }
 
 
-def _mlp_scalar(
-    xt: torch.Tensor,
-    weights: list[torch.Tensor],
-    biases: list[torch.Tensor],
-    activation: str,
-) -> torch.Tensor:
-    h = xt
-    act_fn = torch.tanh if activation == "tanh" else torch.sin
-    for w, b in zip(weights[:-1], biases[:-1]):
-        h = act_fn(F.linear(h, w, b))
-    return F.linear(h, weights[-1], biases[-1])
-
-
 def golden_forward(
     inputs: dict[str, Any],
     compute_dtype: torch.dtype | None = torch.float64,
 ) -> dict[str, torch.Tensor]:
-    xt_in: torch.Tensor = inputs["xt"]
-    weights_in: list[torch.Tensor] = inputs["weights"]
-    biases_in: list[torch.Tensor] = inputs["biases"]
-    nu = float(inputs.get("nu", 0.01 / math.pi))
-    alpha = float(inputs.get("alpha", 1.0))
-    activation: str = inputs.get("activation", "tanh")
-    out_dtype = xt_in.dtype
-
-    if compute_dtype is not None:
-        xt = xt_in.to(compute_dtype)
-        weights = [w.to(compute_dtype) for w in weights_in]
-        biases = [b.to(compute_dtype) for b in biases_in]
+    if "weights" in inputs and "w_in" not in inputs:
+        ws, bs = inputs["weights"], inputs["biases"]
+        w_in, b_in = ws[0], bs[0]
+        w_out, b_out = ws[-1], bs[-1]
+        if len(ws) > 2:
+            w_hid = torch.stack(ws[1:-1], dim=0)
+            b_hid = torch.stack(bs[1:-1], dim=0)
+        else:
+            H = w_in.shape[0]
+            w_hid = torch.empty((0, H, H), device=w_in.device, dtype=w_in.dtype)
+            b_hid = torch.empty((0, H), device=w_in.device, dtype=w_in.dtype)
     else:
-        xt, weights, biases = xt_in, weights_in, biases_in
+        w_in, b_in = inputs["w_in"], inputs["b_in"]
+        w_hid, b_hid = inputs["w_hid"], inputs["b_hid"]
+        w_out, b_out = inputs["w_out"], inputs["b_out"]
 
-    need_graph = any(p.requires_grad for p in (*weights, *biases)) or xt_in.requires_grad
-    with torch.enable_grad():
-        xt_req = xt if xt.requires_grad else xt.detach().requires_grad_(True)
-        u = _mlp_scalar(xt_req, weights, biases, activation)  # [N, 1]
-        (grads,) = torch.autograd.grad(u.sum(), xt_req, create_graph=True, retain_graph=True)
-        u_x = grads[:, 0:1]
-        u_t = grads[:, 1:2]
-        (grads2,) = torch.autograd.grad(
-            u_x.sum(), xt_req, create_graph=need_graph, retain_graph=True
-        )
-        u_xx = grads2[:, 0:1]
-        residual = u_t + alpha * u * u_x - nu * u_xx
-
-    return {"u": u.to(out_dtype), "residual": residual.to(out_dtype)}
+    u, residual = _core(
+        inputs["xt"],
+        w_in,
+        b_in,
+        w_hid,
+        b_hid,
+        w_out,
+        b_out,
+        float(inputs.get("nu", 0.01 / math.pi)),
+        float(inputs.get("alpha", 1.0)),
+        str(inputs.get("activation", "tanh")),
+        compute_dtype,
+    )
+    return {"u": u, "residual": residual}
 
 
 def self_test() -> None:
-    # 1. Exact analytical traveling-wave solution of 1D viscous Burgers equation!
-    # u(x, t) = c - a * tanh( (a / (2*nu)) * (x - c*t) ) satisfies:
-    # u_t + u * u_x - nu * u_xx == 0 identically!
-    # This is represented EXACTLY by a 1-hidden-layer tanh MLP with H=1!
-    nu = 0.25
-    c = 0.6
-    a = 0.8
+    nu, c, a = 0.25, 0.6, 0.8
     k = a / (2.0 * nu)
-    W0 = torch.tensor([[k, -k * c]], dtype=torch.float64)   # [1, 2]
-    b0 = torch.tensor([0.0], dtype=torch.float64)           # [1]
-    W1 = torch.tensor([[-a]], dtype=torch.float64)          # [1, 1]
-    b1 = torch.tensor([c], dtype=torch.float64)             # [1]
+    w_in = torch.tensor([[k, -k * c]], dtype=torch.float64)
+    b_in = torch.tensor([0.0], dtype=torch.float64)
+    w_hid = torch.empty((0, 1, 1), dtype=torch.float64)
+    b_hid = torch.empty((0, 1), dtype=torch.float64)
+    w_out = torch.tensor([[-a]], dtype=torch.float64)
+    b_out = torch.tensor([c], dtype=torch.float64)
 
     g = torch.Generator(device="cpu").manual_seed(77)
     xt = torch.rand((64, 2), generator=g, dtype=torch.float64) * 2.0 - 1.0
-    out = golden_forward(
-        {"xt": xt, "weights": [W0, W1], "biases": [b0, b1], "nu": nu, "alpha": 1.0, "activation": "tanh"},
-        compute_dtype=torch.float64,
+    _, res = time_dependent_burgers_heat_residual_oracle(
+        xt, w_in, b_in, w_hid, b_hid, w_out, b_out, nu=nu, alpha=1.0, activation="tanh"
     )
-    max_res = out["residual"].abs().max().item()
-    assert max_res < 1e-13, f"Exact Burgers traveling-wave residual non-zero: {max_res}"
+    assert res.abs().max().item() < 1e-13, f"Exact Burgers traveling-wave residual non-zero: {res.abs().max().item()}"
 
-    # 2. Parameter backward gradcheck (end-to-end training gradient correctness)
     cfg_gc = {"N": 4, "H": 4, "num_hidden": 2, "nu": 0.1, "alpha": 1.0, "activation": "tanh", "seed": 55}
     inp_gc = get_inputs(cfg_gc, dtype=torch.float64)
-    ws = [w.clone().requires_grad_(True) for w in inp_gc["weights"]]
-    bs = [b.clone().requires_grad_(True) for b in inp_gc["biases"]]
-    n_w = len(ws)
-
-    def fn(*params: torch.Tensor) -> torch.Tensor:
-        return golden_forward(
-            {
-                "xt": inp_gc["xt"],
-                "weights": list(params[:n_w]),
-                "biases": list(params[n_w:]),
-                "nu": inp_gc["nu"],
-                "alpha": inp_gc["alpha"],
-                "activation": "tanh",
-            },
-            compute_dtype=torch.float64,
-        )["residual"]
-
-    assert torch.autograd.gradcheck(fn, tuple(ws + bs), eps=1e-6, atol=1e-5)
+    params = tuple(inp_gc[k].clone().requires_grad_(True) for k in ("w_in", "b_in", "w_hid", "b_hid", "w_out", "b_out"))
+    assert torch.autograd.gradcheck(
+        lambda *ps: time_dependent_burgers_heat_residual_oracle(
+            inp_gc["xt"], *ps, nu=inp_gc["nu"], alpha=inp_gc["alpha"], activation="tanh"
+        )[1],
+        params,
+        eps=1e-6,
+        atol=1e-5,
+    )
     print("[PASS] M2-L3-07 time_dependent_burgers_heat_residual self_test")
 
 

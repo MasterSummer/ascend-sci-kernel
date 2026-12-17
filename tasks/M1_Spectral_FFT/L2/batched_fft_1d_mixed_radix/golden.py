@@ -1,6 +1,8 @@
 """Golden reference for M1-L2-01: batched_fft_1d_mixed_radix.
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
+Compatible with Huawei CANN Bench (`batched_fft_1d_mixed_radix` / `batched_fft_1d_mixed_radix_oracle`)
+and ASK standalone runner (`get_inputs` / `golden_forward` / `self_test`).
 """
 
 from __future__ import annotations
@@ -9,6 +11,24 @@ import math
 from typing import Any
 
 import torch
+
+
+def _core(x: torch.Tensor, compute_dtype: torch.dtype | None) -> torch.Tensor:
+    out_dtype = x.dtype
+    xc = x.to(compute_dtype) if compute_dtype is not None else x
+    y_complex = torch.fft.rfft(xc, dim=-1, norm="ortho")
+    y_packed = torch.view_as_real(y_complex).contiguous()
+    return y_packed.to(out_dtype)
+
+
+def batched_fft_1d_mixed_radix(x: torch.Tensor) -> torch.Tensor:
+    """Plain CANN-Bench golden (executes in native/fp32 dtype)."""
+    return _core(x, None)
+
+
+def batched_fft_1d_mixed_radix_oracle(x: torch.Tensor) -> torch.Tensor:
+    """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
+    return _core(x, None)
 
 
 def get_inputs(
@@ -34,31 +54,22 @@ def golden_forward(
     inputs: dict[str, torch.Tensor],
     compute_dtype: torch.dtype | None = torch.float64,
 ) -> dict[str, torch.Tensor]:
-    x = inputs["x"]
-    out_dtype = x.dtype
-    if compute_dtype is not None:
-        x = x.to(compute_dtype)
-    y_complex = torch.fft.rfft(x, dim=-1, norm="ortho")
-    y_packed = torch.view_as_real(y_complex).contiguous()
-    return {"out": y_packed.to(out_dtype)}
+    return {"out": _core(inputs["x"], compute_dtype)}
 
 
 def self_test() -> None:
-    # 1. Analytical cosine peak test on mixed-radix N=120 (2^3 * 3 * 5)
     N = 120
     k0 = 7
     n = torch.arange(N, dtype=torch.float64)
     x_cos = torch.cos(2.0 * math.pi * k0 * n / N).unsqueeze(0)
-    y = golden_forward({"x": x_cos}, compute_dtype=torch.float64)["out"][0]
+    y = batched_fft_1d_mixed_radix_oracle(x_cos)[0]
     expected_amp = math.sqrt(N) / 2.0
     assert abs(y[k0, 0].item() - expected_amp) < 1e-12
     assert abs(y[k0, 1].item()) < 1e-12
-    # All other bins must be ~0
     mask = torch.ones(y.shape[0], dtype=torch.bool)
     mask[k0] = False
     assert y[mask].abs().max().item() < 1e-12
 
-    # 2. Parseval energy conservation + IRFFT round-trip on even (96) and odd-factor (210, 105)
     for N_test in (96, 105, 210):
         inp = get_inputs({"B": 4, "N": N_test, "seed": N_test}, dtype=torch.float64)
         out = golden_forward(inp, compute_dtype=torch.float64)["out"]
@@ -70,18 +81,11 @@ def self_test() -> None:
             weights[-1] = 1.0
         energy_freq = (mag2 * weights).sum(dim=-1)
         assert (energy_space - energy_freq).abs().max().item() < 1e-10, f"Parseval failed for N={N_test}"
-
         recon = torch.fft.irfft(torch.view_as_complex(out), n=N_test, dim=-1, norm="ortho")
         assert (recon - inp["x"]).abs().max().item() < 1e-12, f"Roundtrip failed for N={N_test}"
 
-    # 3. Autograd gradcheck on small mixed-radix N=30 (2*3*5)
     x_gc = get_inputs({"B": 2, "N": 30, "seed": 9}, dtype=torch.float64)["x"].requires_grad_(True)
-    assert torch.autograd.gradcheck(
-        lambda t: golden_forward({"x": t}, compute_dtype=torch.float64)["out"],
-        (x_gc,),
-        eps=1e-6,
-        atol=1e-6,
-    )
+    assert torch.autograd.gradcheck(batched_fft_1d_mixed_radix_oracle, (x_gc,), eps=1e-6, atol=1e-6)
     print("[PASS] M1-L2-01 batched_fft_1d_mixed_radix self_test")
 
 

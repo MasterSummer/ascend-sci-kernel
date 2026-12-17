@@ -1,39 +1,44 @@
-# `tasks/` 任务目录约定
+# `tasks/` 任务目录约定（已落地全部 64 道昇腾原生主线题）
 
-本目录采用 **“目录对齐数学范式 + Public 测例对标华为 `CANN Bench` + Hidden 测例对标华为 `NPUKernelBench`”** 的混合结构，且不与特定评测执行框架强绑定（评分规则仅作为建议记录于 [`docs/evaluation_guidelines.md`](../docs/evaluation_guidelines.md)）。
+本目录采用 **“数学范式主目录 + 华为 `CANN Bench` 标准 5 件套 + 双轨 50 测例（20 Public + 30 Hidden）”** 规范，全线 64 道 `Core_NPU_Native` 主线算子（共 **3,200 条测例：1,280 Public + 1,920 Hidden**）均已落地并 100% 通过纯 PyTorch CPU FP64、原精度三分区校验及 **SEAM `CannBenchAdapter`** 导出实测。
 
 ```text
 tasks/
-└── <math_category>/                 # 如 M1_Spectral_FFT / M2_Autodiff_PDE_PINN
-    └── <cann_level>/                # L1 ~ L5
+└── <math_category>/                 # M1_Spectral_FFT ~ M5_Mesh_Particle_Sparse
+    └── <cann_level>/                # L1 ~ L5（严格对齐 CANN Bench 硬件计算单元口径）
         └── <op_name>/               # 与 catalog/operators_v2.csv 中的 op_name 严格一致
-            ├── api_desc.md          # 数学公式、物理约定（相位/边界条件/单位）与输入输出契约
-            ├── spec.yaml            # 元信息（op_id, science_domains, dtypes, 误差容差 atol/rtol）
-            ├── cases.yaml           # 20 Public（CANN Bench 正交矩阵）+ 30 Hidden（NPUKernelBench 宽谱泛化）= 50 例
-            ├── cases.csv            # 与 cases.yaml 中 20 条 public_cases 严格同步的扁平表格视图
-            ├── golden.py            # 纯 PyTorch 参考实现（Host CPU FP64 真值，兼容 CPU/CUDA/torch_npu）
-            └── checks.py            # 可选：物理守恒律 / 对称性 / 实现诚实度校验
+            ├── desc.md              # 数学公式、物理约定（相位/边界条件/单位）与输入输出契约
+            ├── proto.yaml           # 华为 CANN Bench 标准算子原型（name, category, difficulty, inputs/outputs/attrs, schema）
+            ├── golden.py            # 零外部依赖纯 PyTorch 参考实现（双入口：CANN-Bench `<op_name>`/`<op_name>_oracle` + ASK `get_inputs`/`golden_forward`/`self_test`）
+            ├── cases.yaml           # 20 Public（CANN Bench 正交压力矩阵）+ 30 Hidden（NPUKernelBench 宽谱泛化）= 50 例
+            └── cases.csv            # 与 cases.yaml 中 20 条 public_cases 严格同步的扁平表格视图
 ```
 
-## 当前已落地的 6 道种子题（共 300 条测例：120 Public + 180 Hidden）
+## 已落地主线题规模统计（64 / 64 `Core_NPU_Native` 完成）
 
-| 数学范式 | 级别 | 算子名 (`op_name`) | `op_id` | 测例规模 |
-| :--- | :---: | :--- | :--- | :---: |
-| `M1_Spectral_FFT` | L2 | `batched_fft_1d_mixed_radix` | `M1-L2-01` | 20 Public + 30 Hidden |
-| `M1_Spectral_FFT` | L3 | `fno_2d_spectral_conv` | `M1-L3-04` | 20 Public + 30 Hidden |
-| `M1_Spectral_FFT` | L3 | `complex_spectral_trunc_mul` | `M1-L3-08` | 20 Public + 30 Hidden |
-| `M2_Autodiff_PDE_PINN` | L1 | `pinn_activation_deriv_fused` | `M2-L1-01` | 20 Public + 30 Hidden |
-| `M2_Autodiff_PDE_PINN` | L3 | `batched_laplacian_autodiff` | `M2-L3-01` | 20 Public + 30 Hidden |
-| `M2_Autodiff_PDE_PINN` | L3 | `time_dependent_burgers_heat_residual` | `M2-L3-07` | 20 Public + 30 Hidden |
+| 数学范式 (`math_category`) | L1 | L2 | L3 | L4 | L5 | 主线完成数 | 测例总数 (20P+30H) |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **`M1_Spectral_FFT`** ★旗舰 1 | 0 | 2 | 8 | 4 | 1 | **15** | 750 |
+| **`M2_Autodiff_PDE_PINN`** ★旗舰 2 | 1 | 0 | 10 | 5 | 2 | **18** | 900 |
+| **`M3_Equivariant_Tensor`** | 1 | 2 | 1 | 4 | 1 | **9** | 450 |
+| **`M4_HighDim_SciAttention`** | 0 | 1 | 6 | 6 | 0 | **13** | 650 |
+| **`M5_Mesh_Particle_Sparse`** | 2 | 3 | 4 | 0 | 0 | **9** | 450 |
+| **合计（全部昇腾原生主线）** | **4** | **8** | **29** | **19** | **4** | **64** | **3,200** |
 
-## 本地 Golden 与测例一致性校验
+> 注：`catalog/operators_v2.csv` 中另保留 **5 道强依赖 FP64 拓展题**（`Extended_FP64_Deferred`）当前暂缓落地；仅含 C/C++/CUDA 上游库的 **10 道算子** 已归档至 `catalog/operators_backlog_non_pytorch.csv`，不列入主基准。
+
+## 常用校验、评测与 `CANN Bench` / `SEAM` 导出命令
 
 ```bash
-# 快速校验（全部 6 题 self_test + 20P/30H schema 与 cases.csv 一致性 + 非 XL 测例运行）
-python3 scripts/verify_goldens.py
+# 1. 全量 64 题快速校验（5 件套、proto 签名、AST 纯 Torch、self_test、20P+30H 与 CANN 三分区原精度）
+python3 scripts/verify_goldens.py --native-check
 
-# 全量校验（在 CPU 上执行全部 300 条 Public + Hidden 测例）
-python3 scripts/verify_goldens.py --full
+# 2. 单题在 Ascend 910B3 NPU 上执行官方三分区精度 + L2 flush 时延评测
+python3 scripts/eval_candidate.py \
+  --task tasks/M1_Spectral_FFT/L3/fno_2d_spectral_conv \
+  --candidate golden --device npu:0 --cases all --warmup 5 --repeat 20
+
+# 3. 一键导出为华为 CANN Bench 官方目录结构（tasks/level1..5 + suite_manifest.json）
+#    导出后可直接喂给 SEAM (--benchmark cann_bench) 与 collect_cann_bench_golden_baselines.py
+python3 scripts/export_cann_bench_suite.py --out /opt/data/ask_cann_bench
 ```
-
-> 其余数学范式子目录（`M3`–`M6`）目前保留占位，待首批旗舰主线算子在 Ascend NPU 端完成闭环验证后逐步扩展；主基准 `catalog/operators_v2.csv` 共 69 题全部具备纯 PyTorch 上游实现（64 题 `Core_NPU_Native` + 5 题 `Extended_FP64_Deferred` 暂缓），另 10 题仅含 C/C++/CUDA 库的算子已移入库存 `catalog/operators_backlog_non_pytorch.csv`，不列入主基准。

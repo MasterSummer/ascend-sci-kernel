@@ -1,0 +1,40 @@
+operator:
+  name: SegmentedScatterReduce
+  op_id: M5-L2-03
+  math_category: M5_Mesh_Particle_Sparse
+  category: SparseGraph
+  difficulty: L2
+  formula: |
+    S_i = [row_ptr[i], row_ptr[i+1]), d_i = |S_i|
+    out[i, c] = 0 if d_i == 0 else reduce_{e in S_i}(src[e, c])   # sum | mean | max
+  description: CSR 变长分段规约算子（sum/mean/max），支持空段与幂律不均衡邻域
+  shape_support: "src [E, C], row_ptr [N + 1] -> out [N, C]"
+  precision_thresholds:
+    float32: 0.0005
+    bfloat16: 0.015625
+  attrs:
+  - name: reduce
+    type: string
+    description: 规约模式（sum | mean | max）
+    default: sum
+    required: false
+  inputs:
+  - name: src
+    description: 按目标段 CSR 排序的边/元素特征张量
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[E, C]"
+  - name: row_ptr
+    description: CSR 段偏移数组（单调非降，row_ptr[0]=0, row_ptr[N]=E）
+    dtype:
+    - int32
+    shape: "[N + 1]"
+  outputs:
+  - name: out
+    description: 分段规约后的目标节点特征张量（空段置零）
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[N, C]"
+  schema: segmented_scatter_reduce(Tensor src, Tensor row_ptr, string reduce="sum") -> Tensor out

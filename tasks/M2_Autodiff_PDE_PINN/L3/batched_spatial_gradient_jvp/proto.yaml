@@ -1,0 +1,78 @@
+operator:
+  name: BatchedSpatialGradientJvp
+  op_id: M2-L3-09
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x) = MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    grad_u = nabla_x u(x)
+    jvp = sum_d v_d * (d u / d x_d)
+  description: 批量神经网络标量场一阶空间梯度（grad u）与方向导数（JVP = v · grad u）融合算子
+  shape_support: "x [N, D_in], v [N, D_in], w_in [H, D_in], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [1, H], b_out [1] -> u [N, 1], grad_u [N, D_in], jvp [N, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间配点坐标
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: v
+    description: 批量方向切向量
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D_in]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: u
+    description: 标量场前向输出
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  - name: grad_u
+    description: 一阶空间梯度 nabla_x u
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: jvp
+    description: 方向导数 v · nabla_x u
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  schema: batched_spatial_gradient_jvp(Tensor x, Tensor v, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, string activation="tanh") -> (Tensor u, Tensor grad_u, Tensor jvp)

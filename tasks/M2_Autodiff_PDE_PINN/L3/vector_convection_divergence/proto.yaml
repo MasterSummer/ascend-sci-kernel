@@ -1,0 +1,73 @@
+operator:
+  name: VectorConvectionDivergence
+  op_id: M2-L3-03
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x) = MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    div_u = sum_d d u_d / d x_d
+    convection_i = sum_j u_j * (d u_i / d x_j)
+  description: 矢量速度场散度（div u）与非线性对流项（(u · grad) u）单 Pass 融合算子
+  shape_support: "x [N, D], w_in [H, D], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [D, H], b_out [D] -> u [N, D], div_u [N, 1], convection [N, D]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间配点坐标
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[D, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[D]"
+  outputs:
+  - name: u
+    description: 矢量速度场前向输出
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: div_u
+    description: 速度场散度 div(u)
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  - name: convection
+    description: 非线性对流项 (u · grad) u
+    dtype:
+    - float32
+    shape: "[N, D]"
+  schema: vector_convection_divergence(Tensor x, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, string activation="tanh") -> (Tensor u, Tensor div_u, Tensor convection)

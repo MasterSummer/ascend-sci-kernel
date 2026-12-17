@@ -1,0 +1,47 @@
+operator:
+  name: MeshCotangentLaplacianGradient
+  op_id: M2-L3-06
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    grad_u[f] = ((u1 - u0) * (n_f x e20) + (u2 - u0) * (n_f x e01)) / (2 * A_f + eps)
+    lap_u[v]  = (1 / (M_v + eps)) * sum_{edge (v, w)} 0.5 * (cot alpha + cot beta) * (u[w] - u[v])
+  description: 三角网格离散外微分融合算子（逐面片离散梯度 + 余切权重 Laplace-Beltrami 算子）
+  shape_support: "verts [V, 3], faces [F, 3], u [V, C] -> grad_u [F, C, 3], lap_u [V, C]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: eps
+    type: float
+    description: 面积与质量矩阵除零保护极小值
+    default: 1.0e-08
+    required: false
+  inputs:
+  - name: verts
+    description: 三角网格顶点三维坐标
+    dtype:
+    - float32
+    shape: "[V, 3]"
+  - name: faces
+    description: 三角形面片顶点索引（int64）
+    dtype:
+    - int64
+    shape: "[F, 3]"
+  - name: u
+    description: 顶点物理场（支持多通道 C）
+    dtype:
+    - float32
+    shape: "[V, C]"
+  outputs:
+  - name: grad_u
+    description: 逐面片离散切向梯度
+    dtype:
+    - float32
+    shape: "[F, C, 3]"
+  - name: lap_u
+    description: 余切权重顶点 Laplace-Beltrami 值
+    dtype:
+    - float32
+    shape: "[V, C]"
+  schema: mesh_cotangent_laplacian_gradient(Tensor verts, Tensor faces, Tensor u, float eps=1e-8) -> (Tensor grad_u, Tensor lap_u)

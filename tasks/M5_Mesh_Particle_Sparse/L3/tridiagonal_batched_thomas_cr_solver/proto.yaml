@@ -1,0 +1,42 @@
+operator:
+  name: TridiagonalBatchedThomasCrSolver
+  op_id: M5-L3-05
+  math_category: M5_Mesh_Particle_Sparse
+  category: SparseLinearSolver
+  difficulty: L3
+  formula: |
+    lower[b, i]*x[b, i-1] + diag[b, i]*x[b, i] + upper[b, i]*x[b, i+1] = rhs[b, i]
+    (with lower[:, 0] = 0, upper[:, -1] = 0, strictly diagonally dominant)
+  description: 批量严格对角占优三对角线性方程组并行循环规约（Cyclic Reduction / Thomas）求解器
+  shape_support: "lower/diag/upper/rhs [B, N] -> x [B, N]"
+  precision_thresholds:
+    float32: 0.0005
+  attrs: []
+  inputs:
+  - name: lower
+    description: 下次对角线系数（lower[:, 0] 忽略按 0 处理）
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: diag
+    description: 主对角线系数（满足严格对角占优）
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: upper
+    description: 上次对角线系数（upper[:, -1] 忽略按 0 处理）
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: rhs
+    description: 方程组右端项向量
+    dtype:
+    - float32
+    shape: "[B, N]"
+  outputs:
+  - name: x
+    description: 线性方程组解向量
+    dtype:
+    - float32
+    shape: "[B, N]"
+  schema: tridiagonal_batched_thomas_cr_solver(Tensor lower, Tensor diag, Tensor upper, Tensor rhs) -> Tensor x

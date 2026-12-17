@@ -1,0 +1,78 @@
+operator:
+  name: PinnNavierStokesResidual
+  op_id: M2-L4-01
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    [u, p] = MLP([x, t]; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    r_continuity = sum_{d=0}^{D-1} du_d / dx_d
+    r_momentum_i = du_i/dt + sum_j u_j * (du_i/dx_j) + dp/dx_i - nu * sum_j d^2 u_i / dx_j^2
+  description: 端到端 2D/3D 不可压缩非定常 Navier-Stokes 方程 PINN 动量与连续性残差融合算子
+  shape_support: "xt [N, D+1], w_in [H, D+1], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [D+1, H], b_out [D+1] -> up [N, D+1], r_momentum [N, D], r_continuity [N, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: nu
+    type: float
+    description: 运动粘性系数 nu (= 1/Re)
+    default: 0.01
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: xt
+    description: 批量时空配点坐标 [x_0, ..., x_{D-1}, t]
+    dtype:
+    - float32
+    shape: "[N, D+1]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D+1]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重（输出 D 个速度分量 + 1 个压力分量）
+    dtype:
+    - float32
+    shape: "[D+1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[D+1]"
+  outputs:
+  - name: up
+    description: 速度与压力场联合预测 [u_0, ..., u_{D-1}, p]
+    dtype:
+    - float32
+    shape: "[N, D+1]"
+  - name: r_momentum
+    description: Navier-Stokes 动量方程残差
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: r_continuity
+    description: 不可压缩连续性方程散度残差
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  schema: pinn_navier_stokes_residual(Tensor xt, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float nu=0.01, string activation="tanh") -> (Tensor up, Tensor r_momentum, Tensor r_continuity)

@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+vector_curl_maxwell_residual,1,maxwell_s_1k_32,float32,"{""N"": 1024, ""H"": 32, ""num_hidden"": 2, ""omega"": 1.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1001,S-3D-32-SIREN
+vector_curl_maxwell_residual,2,maxwell_s_2k_64,float32,"{""N"": 2048, ""H"": 64, ""num_hidden"": 2, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1002,S-3D-64-SIREN
+vector_curl_maxwell_residual,3,maxwell_m_4k_64,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 3, ""omega"": 3.0, ""mu"": 1.2, ""eps"": 1.5, ""activation"": ""sin""}","[-1.0, 1.0]",1003,M-3D-64-dielectric
+vector_curl_maxwell_residual,4,maxwell_l_8k_128,float32,"{""N"": 8192, ""H"": 128, ""num_hidden"": 3, ""omega"": 2.5, ""mu"": 1.0, ""eps"": 2.0, ""activation"": ""sin""}","[-1.0, 1.0]",1004,L-3D-128-SIREN
+vector_curl_maxwell_residual,5,maxwell_xl_16k_128,float32,"{""N"": 16384, ""H"": 128, ""num_hidden"": 4, ""omega"": 4.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1005,XL-3D-128-SIREN
+vector_curl_maxwell_residual,6,unaligned_prime_1531,float32,"{""N"": 1531, ""H"": 47, ""num_hidden"": 2, ""omega"": 1.5, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1006,S-prime-unaligned
+vector_curl_maxwell_residual,7,unaligned_2k_plus1_tanh,float32,"{""N"": 2049, ""H"": 65, ""num_hidden"": 2, ""omega"": 2.0, ""mu"": 1.1, ""eps"": 0.9, ""activation"": ""tanh""}","[-1.0, 1.0]",1007,S-2k+1-tanh
+vector_curl_maxwell_residual,8,unaligned_4099_97,float32,"{""N"": 4099, ""H"": 97, ""num_hidden"": 3, ""omega"": 3.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1008,M-prime-H97
+vector_curl_maxwell_residual,9,unaligned_6007_95,float32,"{""N"": 6007, ""H"": 95, ""num_hidden"": 2, ""omega"": 1.0, ""mu"": 2.0, ""eps"": 1.5, ""activation"": ""tanh""}","[-1.0, 1.0]",1009,M-prime-tanh
+vector_curl_maxwell_residual,10,unaligned_8193_127,float32,"{""N"": 8193, ""H"": 127, ""num_hidden"": 3, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1010,M-2k+1-H127
+vector_curl_maxwell_residual,11,vr_tiny_cavity,float32,"{""N"": 1024, ""H"": 64, ""num_hidden"": 2, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-0.05, 0.05]",1011,S-tiny-cavity
+vector_curl_maxwell_residual,12,vr_large_box,float32,"{""N"": 1024, ""H"": 64, ""num_hidden"": 2, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""tanh""}","[-4.0, 4.0]",1012,S-large-domain
+vector_curl_maxwell_residual,13,vr_unit_cube,float32,"{""N"": 2048, ""H"": 64, ""num_hidden"": 2, ""omega"": 3.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[0.0, 1.0]",1013,S-unit-cube
+vector_curl_maxwell_residual,14,vr_zero_origin,float32,"{""N"": 1024, ""H"": 64, ""num_hidden"": 2, ""omega"": 1.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[0.0, 0.0]",1014,S-zero-origin
+vector_curl_maxwell_residual,15,vr_pi_waveguide,float32,"{""N"": 4096, ""H"": 96, ""num_hidden"": 2, ""omega"": 3.14159, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-3.14159, 3.14159]",1015,M-pi-waveguide
+vector_curl_maxwell_residual,16,static_omega_zero,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 2, ""omega"": 0.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1016,S-magnetostatic-curl2
+vector_curl_maxwell_residual,17,high_dielectric_eps4,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 3, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 4.0, ""activation"": ""sin""}","[-1.0, 1.0]",1017,M-high-eps
+vector_curl_maxwell_residual,18,shallow_1_hidden,float32,"{""N"": 4096, ""H"": 192, ""num_hidden"": 1, ""omega"": 2.0, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1018,M-shallow-wide
+vector_curl_maxwell_residual,19,deep_5_hidden,float32,"{""N"": 2048, ""H"": 64, ""num_hidden"": 5, ""omega"": 1.5, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1019,M-deep-5layers
+vector_curl_maxwell_residual,20,tanh_3d_8k,float32,"{""N"": 8192, ""H"": 128, ""num_hidden"": 3, ""omega"": 2.5, ""mu"": 1.0, ""eps"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1020,L-3D-tanh

@@ -1,0 +1,86 @@
+operator:
+  name: AtomLocalWindowAttention
+  op_id: M4-L4-04
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L4
+  formula: |
+    N_blk = ceil(N_atoms / w_q); pad_left = (w_kv - w_q) // 2
+    Q_blk = pad_and_reshape(q, [B, N_blk, w_q, H, D])
+    K_win, V_win, M_win = pad_and_unfold(k, v, atom_mask, size=w_kv, step=w_q)
+    P = safe_masked_softmax(scale * (Q_blk @ K_win^T) + pair_bias, M_win, dim=-1)
+    out = atom_mask * sigmoid(gate) * unpad(P @ V_win, N_atoms)
+  description: AlphaFold 3 / Boltz 全原子分块重叠局部窗口交叉注意力（W_q x W_kv 带局部 Pair Bias 与门控）
+  shape_support: "q/k/v/gate [B, N_atoms, H, D], pair_bias [B, ceil(N_atoms/w_q), H, w_q, w_kv], atom_mask [B, N_atoms], out [B, N_atoms, H, D] (w_kv >= w_q)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: w_q
+    type: int
+    description: 局部查询块窗口大小（AF3 默认 32）
+    default: 32
+    required: false
+  - name: w_kv
+    type: int
+    description: 重叠局部键值窗口大小（AF3 默认 128，需满足 w_kv >= w_q）
+    default: 128
+    required: false
+  - name: scale
+    type: float
+    description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 全原子查询张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms, H, D]"
+  - name: k
+    description: 全原子键张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms, H, D]"
+  - name: v
+    description: 全原子值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms, H, D]"
+  - name: pair_bias
+    description: 分块局部原子对偏置张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_blk, H, w_q, w_kv]"
+  - name: gate
+    description: 全原子输出 Sigmoid 门控张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms, H, D]"
+  - name: atom_mask
+    description: 二值原子有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms]"
+  outputs:
+  - name: out
+    description: 局部窗口原子注意力输出张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N_atoms, H, D]"
+  schema: atom_local_window_attention(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor gate, Tensor atom_mask, int w_q=32, int w_kv=128, float scale=0.0) -> Tensor out

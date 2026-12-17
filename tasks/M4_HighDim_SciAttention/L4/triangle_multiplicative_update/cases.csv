@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+triangle_multiplicative_update,1,aligned_s_32_out,float32,"{""B"": 1, ""N"": 32, ""C"": 32, ""C_h"": 32, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1001,S-float32-outgoing-32
+triangle_multiplicative_update,2,aligned_s_64_in,float32,"{""B"": 1, ""N"": 64, ""C"": 32, ""C_h"": 32, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 1.0]",1002,S-float32-incoming-64
+triangle_multiplicative_update,3,aligned_m_96_out,float32,"{""B"": 2, ""N"": 96, ""C"": 64, ""C_h"": 64, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.5, 1.5]",1003,M-float32-outgoing-96
+triangle_multiplicative_update,4,aligned_l_128_in,bfloat16,"{""B"": 1, ""N"": 128, ""C"": 64, ""C_h"": 64, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 1.0]",1004,L-bfloat16-incoming-128
+triangle_multiplicative_update,5,aligned_xl_256_out,float32,"{""B"": 1, ""N"": 256, ""C"": 64, ""C_h"": 64, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1005,XL-float32-outgoing-256
+triangle_multiplicative_update,6,unaligned_prime_37,float32,"{""B"": 2, ""N"": 37, ""C"": 31, ""C_h"": 29, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1006,S-float32-prime-37
+triangle_multiplicative_update,7,unaligned_2k_plus1,float32,"{""B"": 1, ""N"": 65, ""C"": 49, ""C_h"": 33, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 1.0]",1007,M-float32-2k+1-65
+triangle_multiplicative_update,8,unaligned_2k_minus1,bfloat16,"{""B"": 1, ""N"": 127, ""C"": 64, ""C_h"": 48, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1008,M-bfloat16-2k-1-127
+triangle_multiplicative_update,9,unaligned_prime_149,float32,"{""B"": 1, ""N"": 149, ""C"": 48, ""C_h"": 48, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 1.0]",1009,M-float32-prime-149
+triangle_multiplicative_update,10,unaligned_b3_n53,float32,"{""B"": 3, ""N"": 53, ""C"": 40, ""C_h"": 32, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1010,M-float32-B3-prime-53
+triangle_multiplicative_update,11,vr_tiny,float32,"{""B"": 1, ""N"": 48, ""C"": 32, ""C_h"": 32, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-0.02, 0.02]",1011,S-float32-tiny-range
+triangle_multiplicative_update,12,vr_asym,float32,"{""B"": 1, ""N"": 64, ""C"": 32, ""C_h"": 32, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 4.0]",1012,M-float32-asym-range
+triangle_multiplicative_update,13,vr_zero,float32,"{""B"": 1, ""N"": 32, ""C"": 32, ""C_h"": 32, ""mode"": ""outgoing"", ""eps"": 1e-05}","[0.0, 0.0]",1013,S-float32-all-zero
+triangle_multiplicative_update,14,vr_wide,float32,"{""B"": 1, ""N"": 48, ""C"": 32, ""C_h"": 32, ""mode"": ""incoming"", ""eps"": 1e-05}","[-10.0, 10.0]",1014,M-float32-wide-range
+triangle_multiplicative_update,15,vr_fp16_safe,float16,"{""B"": 1, ""N"": 96, ""C"": 64, ""C_h"": 64, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1015,M-float16-standard
+triangle_multiplicative_update,16,attr_asym_ch_wide,float32,"{""B"": 2, ""N"": 48, ""C"": 32, ""C_h"": 64, ""mode"": ""outgoing"", ""eps"": 1e-05}","[-1.0, 1.0]",1016,S-float32-C32-Ch64
+triangle_multiplicative_update,17,attr_asym_ch_narrow,float32,"{""B"": 2, ""N"": 48, ""C"": 64, ""C_h"": 32, ""mode"": ""incoming"", ""eps"": 1e-05}","[-1.0, 1.0]",1017,S-float32-C64-Ch32
+triangle_multiplicative_update,18,edge_all_masked,float32,"{""B"": 1, ""N"": 32, ""C"": 32, ""C_h"": 32, ""mode"": ""outgoing"", ""eps"": 1e-05, ""valid_frac"": 0.0}","[-1.0, 1.0]",1018,S-float32-all-masked
+triangle_multiplicative_update,19,edge_full_valid_bf16,bfloat16,"{""B"": 1, ""N"": 160, ""C"": 64, ""C_h"": 64, ""mode"": ""outgoing"", ""eps"": 1e-05, ""valid_frac"": 1.0}","[-1.2, 1.2]",1019,M-bfloat16-full-valid
+triangle_multiplicative_update,20,edge_fp16_incoming,float16,"{""B"": 1, ""N"": 113, ""C"": 48, ""C_h"": 48, ""mode"": ""incoming"", ""eps"": 0.0001}","[-1.0, 1.0]",1020,M-float16-incoming-113

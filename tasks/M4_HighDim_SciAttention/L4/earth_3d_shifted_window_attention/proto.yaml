@@ -1,0 +1,92 @@
+operator:
+  name: Earth3dShiftedWindowAttention
+  op_id: M4-L4-05
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L4
+  formula: |
+    q/k/v_rolled = roll(pad_PH(q/k/v), (-shift_p, -shift_h, -shift_w), dims=(1,2,3))
+    W_q, W_k, W_v = partition_3d_windows(q/k/v_rolled, (wp, wh, ww))
+    S = scale * (W_q @ W_k^T) + gather_3d_rel(earth_bias[p_w, h_w])   # longitude-invariant bias
+    P = safe_masked_softmax(S, same_PH_region & valid_key, dim=-1)    # cyclic in longitude W!
+    out = unpad_PH(roll(unpartition_3d_windows(P @ W_v), (+shift_p, +shift_h, +shift_w)))
+  description: 盘古气象 / Aurora 3D 地球专属移位窗口注意力（经度周期环绕 + 气压/纬度非周期掩码 + 地球绝对/相对 3D 偏置）
+  shape_support: "q/k/v [B, P, H, W, NumHeads, D], earth_bias [ceil(P/wp), ceil(H/wh), NumHeads, 2*wp-1, 2*wh-1, 2*ww-1], out [B, P, H, W, NumHeads, D] (W % ww == 0)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: wp
+    type: int
+    description: 气压维窗口大小
+    default: 2
+    required: false
+  - name: wh
+    type: int
+    description: 纬度维窗口大小
+    default: 6
+    required: false
+  - name: ww
+    type: int
+    description: 经度维窗口大小（需整除 W）
+    default: 12
+    required: false
+  - name: shift_p
+    type: int
+    description: 气压维非周期移位量（0 <= shift_p < wp）
+    default: 1
+    required: false
+  - name: shift_h
+    type: int
+    description: 纬度维非周期移位量（0 <= shift_h < wh）
+    default: 3
+    required: false
+  - name: shift_w
+    type: int
+    description: 经度维周期环绕移位量（0 <= shift_w < ww）
+    default: 6
+    required: false
+  - name: scale
+    type: float
+    description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 3D 大气网格查询张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, P, H, W, NumHeads, D]"
+  - name: k
+    description: 3D 大气网格键张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, P, H, W, NumHeads, D]"
+  - name: v
+    description: 3D 大气网格值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, P, H, W, NumHeads, D]"
+  - name: earth_bias
+    description: 地球专属 3D 绝对(气压/纬度)-相对(3D 窗口偏移)位置偏置表
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N_pw, N_hw, NumHeads, 2*wp-1, 2*wh-1, 2*ww-1]"
+  outputs:
+  - name: out
+    description: 3D 移位窗口注意力输出张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, P, H, W, NumHeads, D]"
+  schema: earth_3d_shifted_window_attention(Tensor q, Tensor k, Tensor v, Tensor earth_bias, int wp=2, int wh=6, int ww=12, int shift_p=1, int shift_h=3, int shift_w=6, float scale=0.0) -> Tensor out

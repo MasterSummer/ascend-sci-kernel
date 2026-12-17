@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+cg_channelwise_tensor_product,1,cg_s_2k_c32_l2,float32,"{""E"": 2048, ""C"": 32, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1001,S-float32-aligned-l2
+cg_channelwise_tensor_product,2,cg_m_8k_c64_l2,float32,"{""E"": 8192, ""C"": 64, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1002,M-float32-aligned-l2
+cg_channelwise_tensor_product,3,cg_l_16k_c64_l3,float32,"{""E"": 16384, ""C"": 64, ""lmax_in"": 3, ""lmax_sh"": 3, ""lmax_out"": 3, ""parity_even_only"": true}","[-1.0, 1.0]",1003,L-float32-aligned-l3
+cg_channelwise_tensor_product,4,cg_l_8k_c64_l4,float32,"{""E"": 8192, ""C"": 64, ""lmax_in"": 4, ""lmax_sh"": 4, ""lmax_out"": 4, ""parity_even_only"": true}","[-1.0, 1.0]",1004,L-float32-aligned-l4
+cg_channelwise_tensor_product,5,cg_xl_32k_c128_l2,float32,"{""E"": 32768, ""C"": 128, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1005,XL-float32-aligned-l2
+cg_channelwise_tensor_product,6,unaligned_prime_l2,float32,"{""E"": 4099, ""C"": 31, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1006,S-float32-prime-l2
+cg_channelwise_tensor_product,7,unaligned_2k_plus1_l3,float32,"{""E"": 8193, ""C"": 65, ""lmax_in"": 3, ""lmax_sh"": 3, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1007,M-float32-2k+1-l3to2
+cg_channelwise_tensor_product,8,unaligned_prime_l3_all,float32,"{""E"": 4093, ""C"": 47, ""lmax_in"": 3, ""lmax_sh"": 2, ""lmax_out"": 3, ""parity_even_only"": false}","[-1.0, 1.0]",1008,M-float32-prime-all-parity
+cg_channelwise_tensor_product,9,unaligned_prime_l4,float32,"{""E"": 2053, ""C"": 53, ""lmax_in"": 4, ""lmax_sh"": 3, ""lmax_out"": 3, ""parity_even_only"": true}","[-1.0, 1.0]",1009,M-float32-prime-l4x3
+cg_channelwise_tensor_product,10,unaligned_asym_l0_to_3,float32,"{""E"": 10007, ""C"": 63, ""lmax_in"": 0, ""lmax_sh"": 3, ""lmax_out"": 3, ""parity_even_only"": true}","[-1.0, 1.0]",1010,M-float32-first-layer-l0x3
+cg_channelwise_tensor_product,11,vr_tiny,float32,"{""E"": 2048, ""C"": 32, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-0.05, 0.05]",1011,S-float32-tiny-range
+cg_channelwise_tensor_product,12,vr_wide,float32,"{""E"": 2048, ""C"": 32, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-8.0, 8.0]",1012,S-float32-wide-range
+cg_channelwise_tensor_product,13,vr_zero,float32,"{""E"": 1024, ""C"": 32, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[0.0, 0.0]",1013,S-float32-all-zero
+cg_channelwise_tensor_product,14,vr_asym,float32,"{""E"": 4096, ""C"": 48, ""lmax_in"": 2, ""lmax_sh"": 3, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 3.0]",1014,M-float32-asym-range
+cg_channelwise_tensor_product,15,dtype_bf16_l2,bfloat16,"{""E"": 8192, ""C"": 64, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-1.0, 1.0]",1015,M-bfloat16-l2
+cg_channelwise_tensor_product,16,dtype_fp16_l2,float16,"{""E"": 8192, ""C"": 64, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": true}","[-0.8, 0.8]",1016,M-float16-l2
+cg_channelwise_tensor_product,17,dtype_bf16_l3,bfloat16,"{""E"": 8192, ""C"": 64, ""lmax_in"": 3, ""lmax_sh"": 3, ""lmax_out"": 3, ""parity_even_only"": true}","[-1.0, 1.0]",1017,M-bfloat16-l3
+cg_channelwise_tensor_product,18,attr_all_parity_l2,float32,"{""E"": 4096, ""C"": 64, ""lmax_in"": 2, ""lmax_sh"": 2, ""lmax_out"": 2, ""parity_even_only"": false}","[-1.0, 1.0]",1018,M-float32-so3-all-parity
+cg_channelwise_tensor_product,19,attr_scalar_out_l3,float32,"{""E"": 16384, ""C"": 64, ""lmax_in"": 3, ""lmax_sh"": 3, ""lmax_out"": 0, ""parity_even_only"": true}","[-1.0, 1.0]",1019,M-float32-invariant-lout0
+cg_channelwise_tensor_product,20,attr_l1_cross_all,float32,"{""E"": 8192, ""C"": 64, ""lmax_in"": 1, ""lmax_sh"": 1, ""lmax_out"": 2, ""parity_even_only"": false}","[-1.0, 1.0]",1020,M-float32-1x1to012

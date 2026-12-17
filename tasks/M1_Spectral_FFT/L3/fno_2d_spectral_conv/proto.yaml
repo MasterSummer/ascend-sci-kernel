@@ -1,0 +1,39 @@
+operator:
+  name: Fno2dSpectralConv
+  op_id: M1-L3-04
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    X = rfft2(x, dim=(-2, -1), norm="ortho")
+    Y[:, :, :M1, :M2]  = sum_i X[:, i, :M1, :M2]  *_C W1[i, :, :M1, :M2]
+    Y[:, :, -M1:, :M2] = sum_i X[:, i, -M1:, :M2] *_C W2[i, :, :M1, :M2]
+    out = irfft2(Y, s=(H, W), dim=(-2, -1), norm="ortho")
+  description: 2D 傅里叶神经算子（FNO）谱卷积：2D RFFT + 低频截断复数 CGEMM + 2D IRFFT 融合
+  shape_support: "x [B, C_in, H, W], w1/w2 [C_in, C_out, M1, M2, 2], out [B, C_out, H, W]"
+  precision_thresholds:
+    float32: 0.001
+  attrs: []
+  inputs:
+  - name: x
+    description: 2D 实数空间场输入
+    dtype:
+    - float32
+    shape: "[B, C_in, H, W]"
+  - name: w1
+    description: 正频率（上角）实虚打包复数权重
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, 2]"
+  - name: w2
+    description: 负频率（下角）实虚打包复数权重
+    dtype:
+    - float32
+    shape: "[C_in, C_out, M1, M2, 2]"
+  outputs:
+  - name: out
+    description: 2D 谱卷积实数空间场输出
+    dtype:
+    - float32
+    shape: "[B, C_out, H, W]"
+  schema: fno_2d_spectral_conv(Tensor x, Tensor w1, Tensor w2) -> Tensor out

@@ -1,0 +1,109 @@
+operator:
+  name: InversePinnParamIdentificationStep
+  op_id: M2-L4-03
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    r_pde = du/dt + alpha * u * sum_d (du/dx_d) - nu * sum_d (d^2u/dx_d^2)
+    r_obs = u(xt_obs) - u_obs
+    total_loss = lambda_pde * mean(r_pde^2) + lambda_obs * mean(r_obs^2)
+    grad_phys = d(total_loss)/d(phys_params), grad_w_out = d(total_loss)/d(w_out)
+  description: 反问题 PINN 物理参数辨识联合步（PDE 残差 + 稀疏观测损失 + 物理参数与网络权重耦合梯度）
+  shape_support: "xt_col [N_col, D+1], xt_obs [N_obs, D+1], u_obs [N_obs, 1], phys_params [2], packed MLP weights -> pde_residual [N_col, 1], obs_residual [N_obs, 1], total_loss [1], grad_phys [2], grad_w_out [1, H]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: lambda_pde
+    type: float
+    description: PDE 物理残差损失权重
+    default: 1.0
+    required: false
+  - name: lambda_obs
+    type: float
+    description: 稀疏观测数据损失权重
+    default: 1.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: xt_col
+    description: PDE 内部时空配点坐标 [x_0, ..., x_{D-1}, t]
+    dtype:
+    - float32
+    shape: "[N_col, D+1]"
+  - name: xt_obs
+    description: 稀疏观测点时空坐标
+    dtype:
+    - float32
+    shape: "[N_obs, D+1]"
+  - name: u_obs
+    description: 稀疏观测物理量真值
+    dtype:
+    - float32
+    shape: "[N_obs, 1]"
+  - name: phys_params
+    description: 待辨识物理参数 [alpha, nu]
+    dtype:
+    - float32
+    shape: "[2]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D+1]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: pde_residual
+    description: 配点处 PDE 残差
+    dtype:
+    - float32
+    shape: "[N_col, 1]"
+  - name: obs_residual
+    description: 观测点拟合残差 u(xt_obs) - u_obs
+    dtype:
+    - float32
+    shape: "[N_obs, 1]"
+  - name: total_loss
+    description: 联合 PDE + 观测总损失标量
+    dtype:
+    - float32
+    shape: "[1]"
+  - name: grad_phys
+    description: 总损失关于物理参数 [alpha, nu] 的梯度
+    dtype:
+    - float32
+    shape: "[2]"
+  - name: grad_w_out
+    description: 总损失关于输出层权重 w_out 的耦合梯度
+    dtype:
+    - float32
+    shape: "[1, H]"
+  schema: inverse_pinn_param_identification_step(Tensor xt_col, Tensor xt_obs, Tensor u_obs, Tensor phys_params, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float lambda_pde=1.0, float lambda_obs=1.0, string activation="tanh") -> (Tensor pde_residual, Tensor obs_residual, Tensor total_loss, Tensor grad_phys, Tensor grad_w_out)

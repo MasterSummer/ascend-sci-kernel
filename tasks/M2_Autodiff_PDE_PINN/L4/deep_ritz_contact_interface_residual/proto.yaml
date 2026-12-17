@@ -1,0 +1,129 @@
+operator:
+  name: DeepRitzContactInterfaceResidual
+  op_id: M2-L4-02
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    e_ritz(x_dom) = 0.5 * kappa_dom * ||grad u(x_dom)||^2 - f_dom * u(x_dom)
+    r_contact(x_con) = relu(g_obstacle - u(x_con))
+    r_if(x_if) = [u(x_if) - u_if_target, grad u(x_if) . n_if - q_if_target]
+    total_loss = mean(e_ritz) + 0.5*beta_contact*mean(r_contact^2) + 0.5*beta_if*mean(r_if_0^2 + r_if_1^2)
+  description: Deep Ritz 变分能量泛函 + Signorini 单边接触不等式 + 界面通量跳跃融合残差算子
+  shape_support: "x_dom [N_dom, D], x_contact [N_con, D], x_if [N_if, D], packed MLP weights -> energy_density [N_dom, 1], contact_residual [N_con, 1], interface_residual [N_if, 2], total_loss [1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: beta_contact
+    type: float
+    description: 单边接触不等式惩罚系数
+    default: 10.0
+    required: false
+  - name: beta_if
+    type: float
+    description: 界面值与法向通量跳跃惩罚系数
+    default: 10.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x_dom
+    description: 内部区域积分采样点坐标
+    dtype:
+    - float32
+    shape: "[N_dom, D]"
+  - name: f_dom
+    description: 内部区域源项/外载荷
+    dtype:
+    - float32
+    shape: "[N_dom, 1]"
+  - name: kappa_dom
+    description: 内部区域局部刚度/扩散系数（> 0）
+    dtype:
+    - float32
+    shape: "[N_dom, 1]"
+  - name: x_contact
+    description: 接触边界采样点坐标
+    dtype:
+    - float32
+    shape: "[N_con, D]"
+  - name: g_obstacle
+    description: 单边障碍物下界约束值
+    dtype:
+    - float32
+    shape: "[N_con, 1]"
+  - name: x_if
+    description: 界面采样点坐标
+    dtype:
+    - float32
+    shape: "[N_if, D]"
+  - name: n_if
+    description: 界面单位法向量
+    dtype:
+    - float32
+    shape: "[N_if, D]"
+  - name: u_if_target
+    description: 界面目标场值
+    dtype:
+    - float32
+    shape: "[N_if, 1]"
+  - name: q_if_target
+    description: 界面目标法向通量
+    dtype:
+    - float32
+    shape: "[N_if, 1]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: energy_density
+    description: 内部区域逐点 Deep Ritz 能量密度
+    dtype:
+    - float32
+    shape: "[N_dom, 1]"
+  - name: contact_residual
+    description: 接触边界逐点单边违反量
+    dtype:
+    - float32
+    shape: "[N_con, 1]"
+  - name: interface_residual
+    description: 界面逐点值跳跃与法向通量跳跃 [val_jump, flux_jump]
+    dtype:
+    - float32
+    shape: "[N_if, 2]"
+  - name: total_loss
+    description: 联合变分能量与惩罚总目标标量
+    dtype:
+    - float32
+    shape: "[1]"
+  schema: deep_ritz_contact_interface_residual(Tensor x_dom, Tensor f_dom, Tensor kappa_dom, Tensor x_contact, Tensor g_obstacle, Tensor x_if, Tensor n_if, Tensor u_if_target, Tensor q_if_target, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float beta_contact=10.0, float beta_if=10.0, string activation="tanh") -> (Tensor energy_density, Tensor contact_residual, Tensor interface_residual, Tensor total_loss)

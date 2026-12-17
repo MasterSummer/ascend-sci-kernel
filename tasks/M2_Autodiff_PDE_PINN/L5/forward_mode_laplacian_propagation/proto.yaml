@@ -1,0 +1,73 @@
+operator:
+  name: ForwardModeLaplacianPropagation
+  op_id: M2-L5-01
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L5
+  formula: |
+    Linear:     z = h W^T + b, J_z = W J_h, lap_z = lap_h W^T
+    Activation: y = sigma(z), J_y = sigma'(z) * J_z, lap_y = sigma'(z) * lap_z + sigma''(z) * sum_d (J_z[:, :, d]^2)
+    Output:     u [B, 1], grad_u [B, D_in], lap_u [B, 1]
+  description: 高维神经网络前向模式拉普拉斯三元组 (f, grad f, lap f) 单 Pass 精确传播算子（Forward Laplacian / folx）
+  shape_support: "x [B, D_in], w_in [H, D_in], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [1, H], b_out [1] -> u [B, 1], grad_u [B, D_in], lap_u [B, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 光滑激活函数类型（tanh | sin | silu）
+    default: tanh
+    required: false
+  inputs:
+  - name: x
+    description: 批量高维空间坐标（支持 D_in=2~128）
+    dtype:
+    - float32
+    shape: "[B, D_in]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D_in]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: u
+    description: 标量场前向输出
+    dtype:
+    - float32
+    shape: "[B, 1]"
+  - name: grad_u
+    description: 前向模式传播得到的一阶空间梯度
+    dtype:
+    - float32
+    shape: "[B, D_in]"
+  - name: lap_u
+    description: 前向模式传播得到的精确二阶拉普拉斯（Hessian 迹）
+    dtype:
+    - float32
+    shape: "[B, 1]"
+  schema: forward_mode_laplacian_propagation(Tensor x, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, string activation="tanh") -> (Tensor u, Tensor grad_u, Tensor lap_u)

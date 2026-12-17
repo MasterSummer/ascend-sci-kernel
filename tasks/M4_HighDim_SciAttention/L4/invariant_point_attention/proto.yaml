@@ -1,0 +1,105 @@
+operator:
+  name: InvariantPointAttention
+  op_id: M4-L4-03
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L4
+  formula: |
+    q_g = R_i @ q_pts_i + t_i; k_g = R_j @ k_pts_j + t_j; v_g = R_j @ v_pts_j + t_j
+    L = sqrt(1/3) * (<q_s, k_s>/sqrt(D_s) + pair_bias - 0.5*softplus(head_w)*sqrt(2/(9*P_q))*sum_p ||q_g - k_g||^2)
+    A = safe_masked_softmax(L, mask, dim=-1)
+    o_pair = A @ pair_repr; o_scalar = A @ v_s
+    o_pts = R_i^T @ ((A @ v_g) - t_i); o_norm = sqrt(||o_pts||^2 + eps)
+    out = mask * concat(o_pair, o_scalar, o_pts, o_norm)
+  description: AlphaFold 2 / RFdiffusion SE(3) 不变刚体 3D 点距离-标量-残基对三分支融合注意力（IPA）
+  shape_support: "q/k/v_scalar [B, N, H, D_s], q/k_pts [B, N, H, P_q, 3], v_pts [B, N, H, P_v, 3], pair_bias [B, N, N, H], pair_repr [B, N, N, C_z], rot [B, N, 3, 3], trans [B, N, 3], head_weights [H], mask [B, N], out [B, N, H*(C_z+D_s+4*P_v)]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+  attrs:
+  - name: eps
+    type: float
+    description: 3D 点输出模长平方根稳定项
+    default: 1.0e-08
+    required: false
+  inputs:
+  - name: q_scalar
+    description: 标量查询特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, D_s]"
+  - name: k_scalar
+    description: 标量键特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, D_s]"
+  - name: v_scalar
+    description: 标量值特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, D_s]"
+  - name: q_pts
+    description: 局部坐标系 3D 查询点
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, P_q, 3]"
+  - name: k_pts
+    description: 局部坐标系 3D 键点
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, P_q, 3]"
+  - name: v_pts
+    description: 局部坐标系 3D 值点
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H, P_v, 3]"
+  - name: pair_bias
+    description: 2D 残基对注意力偏置
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, N, H]"
+  - name: pair_repr
+    description: 2D 残基对表征（用于 Pair 分支加权聚合）
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, N, C_z]"
+  - name: rot
+    description: 残基刚体帧旋转矩阵 R in SO(3)
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, 3, 3]"
+  - name: trans
+    description: 残基刚体帧平移向量 t
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, 3]"
+  - name: head_weights
+    description: 每头可学习点距离原始权重（经 softplus 映射）
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[H]"
+  - name: mask
+    description: 二值残基有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N]"
+  outputs:
+  - name: out
+    description: SE(3) 不变 IPA 三分支拼接输出特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, N, H*(C_z+D_s+4*P_v)]"
+  schema: invariant_point_attention(Tensor q_scalar, Tensor k_scalar, Tensor v_scalar, Tensor q_pts, Tensor k_pts, Tensor v_pts, Tensor pair_bias, Tensor pair_repr, Tensor rot, Tensor trans, Tensor head_weights, Tensor mask, float eps=1e-8) -> Tensor out

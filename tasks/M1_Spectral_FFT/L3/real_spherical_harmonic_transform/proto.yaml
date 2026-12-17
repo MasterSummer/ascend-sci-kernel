@@ -1,0 +1,46 @@
+operator:
+  name: RealSphericalHarmonicTransform
+  op_id: M1-L3-05
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L3
+  formula: |
+    # Forward SHT (inverse=False):
+    x_ft = 2*pi * view_as_real(rfft(x, dim=-1, norm="forward")[..., :M])
+    out  = einsum("bcjmr,lmj->bclmr", x_ft, leg_weights)
+    # Inverse ISHT (inverse=True):
+    g_ft = einsum("bclmr,lmj->bcjmr", x, leg_weights)
+    out  = irfft(zero_pad_to(g_ft, nlon//2 + 1), n=nlon, dim=-1, norm="forward")
+  description: 实数标量球面谐波正逆变换（Real SHT / ISHT）：经度方向 RFFT/IRFFT + 纬度方向 Legendre 正交缩并
+  shape_support: "fwd: x [B,C,Lat,Lon], leg_weights [L,M,Lat] -> out [B,C,L,M,2]; inv: x [B,C,L,M,2], leg_weights [L,M,Lat] -> out [B,C,Lat,Lon]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: inverse
+    type: bool
+    description: 是否执行逆变换（False=正向 SHT，True=逆向 ISHT）
+    default: false
+    required: false
+  - name: nlon
+    type: int
+    description: 逆变换时输出经度网格数 Lon（0 表示默认 2*(M - 1)）
+    default: 0
+    required: false
+  inputs:
+  - name: x
+    description: 球面标量物理场（fwd）或实虚打包球谐系数（inv）
+    dtype:
+    - float32
+    shape: "[B, C, Lat, Lon] or [B, C, L, M, 2]"
+  - name: leg_weights
+    description: 预计算正交归一化连带 Legendre 多项式表（fwd 含求积权重 w_j，inv 无权重）
+    dtype:
+    - float32
+    shape: "[L, M, Lat]"
+  outputs:
+  - name: out
+    description: 实虚打包球谐系数（fwd）或重构球面标量场（inv）
+    dtype:
+    - float32
+    shape: "[B, C, L, M, 2] or [B, C, Lat, Lon]"
+  schema: real_spherical_harmonic_transform(Tensor x, Tensor leg_weights, bool inverse=false, int nlon=0) -> Tensor out

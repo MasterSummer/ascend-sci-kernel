@@ -1,0 +1,54 @@
+operator:
+  name: FlashFftLongConv
+  op_id: M1-L4-01
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    N_fft = next_pow2(L + L_k - 1) if fft_size == 0 else fft_size
+    U = rfft(u, n=N_fft, dim=-1);  K = rfft(k, n=N_fft, dim=-1)
+    Y[..., :M_f] = U[..., :M_f] *_C K[..., :M_f];  Y[..., M_f:] = 0
+    out = irfft(Y, n=N_fft, dim=-1)[..., :L] + d_skip[None, :, None] * u
+  description: 超长序列因果深度可分离 FFT 卷积（FlashFFTConv / Evo 2 / Hyena）：融合零填充 FFT、频域稀疏乘、因果裁剪与跳跃连接
+  shape_support: "u [B, D, L], k [D, L_k], d_skip [D] -> out [B, D, L] (L_k <= L)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+  attrs:
+  - name: fft_size
+    type: int
+    description: 显式指定的 FFT 长度（0 表示自动取 >= L + L_k - 1 的最小 2 幂次）
+    default: 0
+    required: false
+  - name: freq_keep_ratio
+    type: float
+    description: 频域稀疏保留比例（0 < r <= 1.0，1.0 表示完整精确因果卷积）
+    default: 1.0
+    required: false
+  inputs:
+  - name: u
+    description: 输入一维长序列
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, D, L]"
+  - name: k
+    description: 逐通道因果卷积核
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[D, L_k]"
+  - name: d_skip
+    description: 逐通道直通跳跃系数
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[D]"
+  outputs:
+  - name: out
+    description: 因果长卷积输出序列
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, D, L]"
+  schema: flash_fft_long_conv(Tensor u, Tensor k, Tensor d_skip, int fft_size=0, float freq_keep_ratio=1.0) -> Tensor out

@@ -1,0 +1,59 @@
+operator:
+  name: So2EquivariantConv
+  op_id: M3-L4-04
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L4
+  formula: |
+    m=0:   Y[e, l', 0, c] = (1/sqrt(L+1)) * sum_l W0[e, l', l, c] * X[e, l, 0, c]
+    m>=1:  Y[e, l', +m, c] = (1/sqrt(2*n_m)) * sum_{l>=m} (W_re * X[+m] - W_im * X[-m])
+           Y[e, l', -m, c] = (1/sqrt(2*n_m)) * sum_{l>=m} (W_im * X[+m] + W_re * X[-m])
+    Fused with separable activation: none | gated_silu | s2_silu
+  description: SO(2) 降阶 O(L^3) 等变卷积与可分离 S2/门控激活融合算子（eSCN / EquiformerV2 / UMA）
+  shape_support: "x_rot [E, (lmax+1)^2, C], so2_weights [E, K_so2, C], gate_bias [lmax+1, C], out [E, (lmax+1)^2, C] (1 <= lmax <= 6)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax
+    type: int
+    description: 最大角动量阶数 (1 <= lmax <= 6)
+    default: 4
+    required: false
+  - name: activation
+    type: string
+    description: 融合可分离激活类型（gated_silu | s2_silu | none）
+    default: gated_silu
+    required: false
+  inputs:
+  - name: x_rot
+    description: 已旋转对齐至边局部 z 轴的球张量特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax + 1)^2, C]"
+  - name: so2_weights
+    description: 按 |m|=0..lmax 打包的边条件 SO(2) 卷积权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, K_so2, C]"
+  - name: gate_bias
+    description: 各角动量阶数的标量/门控偏置参数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[lmax + 1, C]"
+  outputs:
+  - name: out
+    description: SO(2) 等变卷积及激活后的局部球张量特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax + 1)^2, C]"
+  schema: so2_equivariant_conv(Tensor x_rot, Tensor so2_weights, Tensor gate_bias, int lmax=4, string activation="gated_silu") -> Tensor out

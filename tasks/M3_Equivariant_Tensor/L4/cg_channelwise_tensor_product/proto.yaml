@@ -1,0 +1,66 @@
+operator:
+  name: CgChannelwiseTensorProduct
+  op_id: M3-L4-01
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L4
+  formula: |
+    out^(l3)[e, m3, c] = sum_{p=(l1,l2,l3)} alpha_p * weights[e, p, c] * sum_{m1,m2} C^(l1,l2,l3)[m1,m2,m3] * x^(l1)[e, m1, c] * y^(l2)[e, m2]
+  description: SO(3)/O(3) 不可约表示稀疏 Clebsch-Gordan 通道逐对（uvu）张量积算子
+  shape_support: "x [E, (lmax_in+1)^2, C], y [E, (lmax_sh+1)^2], weights [E, P, C], out [E, (lmax_out+1)^2, C]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax_in
+    type: int
+    description: 输入特征 x 的最大角动量阶数 (0 <= lmax_in <= 4)
+    default: 2
+    required: false
+  - name: lmax_sh
+    type: int
+    description: 边球谐特征 y 的最大角动量阶数 (0 <= lmax_sh <= 4)
+    default: 2
+    required: false
+  - name: lmax_out
+    type: int
+    description: 输出特征最大角动量阶数 (0 <= lmax_out <= 4)
+    default: 2
+    required: false
+  - name: parity_even_only
+    type: bool
+    description: 是否仅保留宇称守恒路径 (l1 + l2 + l3) % 2 == 0
+    default: true
+    required: false
+  inputs:
+  - name: x
+    description: 源节点等变特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax_in + 1)^2, C]"
+  - name: y
+    description: 边实球谐特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax_sh + 1)^2]"
+  - name: weights
+    description: 每条边、每条有效 CG 路径及每通道的径向权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, P, C]"
+  outputs:
+  - name: out
+    description: Clebsch-Gordan 通道张量积输出特征（ir_mul 布局）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax_out + 1)^2, C]"
+  schema: cg_channelwise_tensor_product(Tensor x, Tensor y, Tensor weights, int lmax_in=2, int lmax_sh=2, int lmax_out=2, bool parity_even_only=True) -> Tensor out

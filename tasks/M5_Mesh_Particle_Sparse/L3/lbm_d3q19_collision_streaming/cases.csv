@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+lbm_d3q19_collision_streaming,1,aligned_s_16,float32,"{""B"": 1, ""Nx"": 16, ""Ny"": 16, ""Nz"": 16, ""omega"": 1.0}","[-0.1, 0.1]",1001,S-float32-aligned-16^3
+lbm_d3q19_collision_streaming,2,aligned_s_32,float32,"{""B"": 1, ""Nx"": 32, ""Ny"": 32, ""Nz"": 32, ""omega"": 1.2}","[-0.1, 0.1]",1002,S-float32-aligned-32^3
+lbm_d3q19_collision_streaming,3,aligned_m_48,float32,"{""B"": 1, ""Nx"": 48, ""Ny"": 48, ""Nz"": 48, ""omega"": 1.4}","[-0.12, 0.12]",1003,M-float32-aligned-48^3
+lbm_d3q19_collision_streaming,4,aligned_l_64,float32,"{""B"": 1, ""Nx"": 64, ""Ny"": 64, ""Nz"": 64, ""omega"": 1.5}","[-0.1, 0.1]",1004,L-float32-aligned-64^3
+lbm_d3q19_collision_streaming,5,aligned_xl_80,float32,"{""B"": 1, ""Nx"": 80, ""Ny"": 80, ""Nz"": 80, ""omega"": 1.6}","[-0.1, 0.1]",1005,XL-float32-aligned-80^3
+lbm_d3q19_collision_streaming,6,unaligned_prime_17,float32,"{""B"": 2, ""Nx"": 17, ""Ny"": 19, ""Nz"": 23, ""omega"": 1.1}","[-0.1, 0.1]",1006,S-float32-prime-grid
+lbm_d3q19_collision_streaming,7,unaligned_2k_plus1,float32,"{""B"": 1, ""Nx"": 33, ""Ny"": 31, ""Nz"": 35, ""omega"": 1.3}","[-0.1, 0.1]",1007,M-float32-2k+-1
+lbm_d3q19_collision_streaming,8,unaligned_channel_pipe,float32,"{""B"": 1, ""Nx"": 96, ""Ny"": 24, ""Nz"": 24, ""omega"": 1.5}","[-0.1, 0.1]",1008,M-float32-channel-96x24x24
+lbm_d3q19_collision_streaming,9,unaligned_prime_47,float32,"{""B"": 1, ""Nx"": 47, ""Ny"": 43, ""Nz"": 41, ""omega"": 1.25}","[-0.1, 0.1]",1009,M-float32-prime-47x43x41
+lbm_d3q19_collision_streaming,10,unaligned_b3_odd,float32,"{""B"": 3, ""Nx"": 25, ""Ny"": 27, ""Nz"": 29, ""omega"": 1.35}","[-0.1, 0.1]",1010,M-float32-B3-odd
+lbm_d3q19_collision_streaming,11,vr_tiny_mach,float32,"{""B"": 1, ""Nx"": 24, ""Ny"": 24, ""Nz"": 24, ""omega"": 1.2}","[-0.005, 0.005]",1011,S-float32-very-low-Mach
+lbm_d3q19_collision_streaming,12,vr_asym_flow,float32,"{""B"": 1, ""Nx"": 32, ""Ny"": 24, ""Nz"": 24, ""omega"": 1.4}","[0.02, 0.12]",1012,S-float32-mean-drift-flow
+lbm_d3q19_collision_streaming,13,vr_zero_vel,float32,"{""B"": 1, ""Nx"": 24, ""Ny"": 24, ""Nz"": 24, ""omega"": 1.0}","[0.0, 0.0]",1013,S-float32-quiescent-fluid
+lbm_d3q19_collision_streaming,14,vr_high_mach,float32,"{""B"": 1, ""Nx"": 32, ""Ny"": 32, ""Nz"": 32, ""omega"": 1.2}","[-0.15, 0.15]",1014,S-float32-near-Mach-limit
+lbm_d3q19_collision_streaming,15,vr_neg_drift,float32,"{""B"": 1, ""Nx"": 24, ""Ny"": 24, ""Nz"": 24, ""omega"": 1.3}","[-0.12, -0.02]",1015,S-float32-negative-drift
+lbm_d3q19_collision_streaming,16,attr_omega_0p6,float32,"{""B"": 1, ""Nx"": 32, ""Ny"": 32, ""Nz"": 32, ""omega"": 0.6}","[-0.1, 0.1]",1016,S-float32-high-viscosity-om0.6
+lbm_d3q19_collision_streaming,17,attr_omega_1p0,float32,"{""B"": 2, ""Nx"": 32, ""Ny"": 32, ""Nz"": 32, ""omega"": 1.0}","[-0.1, 0.1]",1017,M-float32-unit-relax-om1.0
+lbm_d3q19_collision_streaming,18,attr_omega_1p85,float32,"{""B"": 1, ""Nx"": 48, ""Ny"": 48, ""Nz"": 48, ""omega"": 1.85}","[-0.08, 0.08]",1018,M-float32-low-viscosity-om1.85
+lbm_d3q19_collision_streaming,19,attr_b4_s32,float32,"{""B"": 4, ""Nx"": 32, ""Ny"": 32, ""Nz"": 32, ""omega"": 1.4}","[-0.1, 0.1]",1019,M-float32-B4-32^3
+lbm_d3q19_collision_streaming,20,attr_slab_128x32,float32,"{""B"": 1, ""Nx"": 128, ""Ny"": 32, ""Nz"": 32, ""omega"": 1.5}","[-0.1, 0.1]",1020,M-float32-slab-128x32x32

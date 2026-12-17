@@ -1,0 +1,79 @@
+operator:
+  name: SymmetricGradientMatrixDivergence
+  op_id: M2-L3-04
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x) = MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    strain = 0.5 * (grad(u) + grad(u)^T)
+    sigma = lam * tr(strain) * I + 2 * mu * strain
+    div_sigma_i = sum_j d sigma_{ij} / d x_j
+  description: 连续介质力学对称应变张量 eps=0.5*(grad u + grad u^T) 与应力张量散度 div(sigma) 融合算子
+  shape_support: "x [N, D], w_in [H, D], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [D, H], b_out [D] -> strain [N, D, D], div_sigma [N, D]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: lam
+    type: float
+    description: 第一拉梅常数 lambda
+    default: 1.0
+    required: false
+  - name: mu
+    type: float
+    description: 剪切模量 mu（第二拉梅常数）
+    default: 1.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间配点坐标
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[D, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[D]"
+  outputs:
+  - name: strain
+    description: 对称应变张量 0.5*(grad u + grad u^T)
+    dtype:
+    - float32
+    shape: "[N, D, D]"
+  - name: div_sigma
+    description: 应力张量散度 div(sigma)
+    dtype:
+    - float32
+    shape: "[N, D]"
+  schema: symmetric_gradient_matrix_divergence(Tensor x, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float lam=1.0, float mu=1.0, string activation="tanh") -> (Tensor strain, Tensor div_sigma)

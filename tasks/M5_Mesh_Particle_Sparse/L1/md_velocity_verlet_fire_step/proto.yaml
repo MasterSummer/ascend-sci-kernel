@@ -1,0 +1,69 @@
+operator:
+  name: MdVelocityVerletFireStep
+  op_id: M5-L1-02
+  math_category: M5_Mesh_Particle_Sparse
+  category: ParticleIntegrator
+  difficulty: L1
+  formula: |
+    verlet:      v_new = v + 0.5*dt*F*inv_m; r_new = wrap(r + dt*v_new)
+    verlet_kick: v_new = v + 0.5*dt*F*inv_m; r_new = r
+    fire:        if P=F.v > 0: v_mix=(1-a)*v + a*(|v|/|F|)*F, v_new=v_mix+dt*F*inv_m, r_new=wrap(r+dt*v_new)
+                 else:         v_new=0.5*dt*F*inv_m, r_new=wrap(r+0.5*dt*v_new)
+  description: 分子动力学 Velocity Verlet 辛积分步与 FIRE 几何弛豫优化融合更新核
+  shape_support: "pos/vel/forces [N, 3], inv_mass [N] -> pos_new [N, 3], vel_new [N, 3]"
+  precision_thresholds:
+    float32: 0.0005
+  attrs:
+  - name: dt
+    type: float
+    description: 时间步长 dt (> 0)
+    default: 0.002
+    required: false
+  - name: alpha
+    type: float
+    description: FIRE 速度混合系数 alpha in [0, 1)（仅 fire 模式使用）
+    default: 0.1
+    required: false
+  - name: mode
+    type: string
+    description: 更新模式（verlet | verlet_kick | fire）
+    default: verlet
+    required: false
+  - name: box_len
+    type: float
+    description: 立方周期盒边长（<= 0 表示非周期开放边界）
+    default: 0.0
+    required: false
+  inputs:
+  - name: pos
+    description: 当前原子三维坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: vel
+    description: 当前原子三维速度
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: forces
+    description: 当前原子所受三维力
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: inv_mass
+    description: 每原子质量倒数 1/m_i (> 0)
+    dtype:
+    - float32
+    shape: "[N]"
+  outputs:
+  - name: pos_new
+    description: 更新后原子三维坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: vel_new
+    description: 更新后原子三维速度
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  schema: md_velocity_verlet_fire_step(Tensor pos, Tensor vel, Tensor forces, Tensor inv_mass, float dt=0.002, float alpha=0.1, string mode="verlet", float box_len=0.0) -> (Tensor pos_new, Tensor vel_new)

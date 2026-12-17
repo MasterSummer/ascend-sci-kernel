@@ -1,0 +1,43 @@
+operator:
+  name: SphericalHarmonics3D
+  op_id: M3-L2-01
+  math_category: M3_Equivariant_Tensor
+  category: Elementwise
+  difficulty: L2
+  formula: |
+    u = vec / ||vec||_2
+    Y_l^m(u) = s_l * N_l^|m| * P_bar_l^|m|(u_z) * {sqrt(2)*S_|m|(u_x,u_y) if m<0; 1 if m=0; sqrt(2)*C_m(u_x,u_y) if m>0}
+  description: 3D 方向矢量到最高 Lmax=6 的无极点实球谐函数基投影算子
+  shape_support: "vec [E, 3], sh [E, (lmax + 1)^2] (0 <= lmax <= 6)"
+  precision_thresholds:
+    float32: 0.0005
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax
+    type: int
+    description: 最大角动量阶数 (0 <= lmax <= 6)
+    default: 4
+    required: false
+  - name: normalization
+    type: string
+    description: 归一化约定（integral | component | norm）
+    default: integral
+    required: false
+  inputs:
+  - name: vec
+    description: 3D 边方向矢量张量 (x, y, z)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, 3]"
+  outputs:
+  - name: sh
+    description: 实球谐基输出张量，按 l=0..lmax, m=-l..+l 拼接
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax + 1)^2]"
+  schema: spherical_harmonics_3d(Tensor vec, int lmax=4, string normalization="integral") -> Tensor sh

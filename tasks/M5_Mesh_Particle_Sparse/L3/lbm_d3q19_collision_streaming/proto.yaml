@@ -1,0 +1,44 @@
+operator:
+  name: LbmD3q19CollisionStreaming
+  op_id: M5-L3-03
+  math_category: M5_Mesh_Particle_Sparse
+  category: Stencil
+  difficulty: L3
+  formula: |
+    rho = sum_q f_q, u = (sum_q f_q * c_q) / rho
+    f_eq_q = w_q * rho * (1 + 3*(c_q.u) + 4.5*(c_q.u)^2 - 1.5*|u|^2)
+    f_star_q = (1 - omega) * f_q + omega * f_eq_q
+    f_next_q(x) = f_star_q((x - c_q) mod N)
+  description: 格子玻尔兹曼 D3Q19 BGK 碰撞与周期拉取迁移融合算子（SoA 布局）
+  shape_support: "f [B, 19, Nx, Ny, Nz] -> f_next [B, 19, Nx, Ny, Nz], rho [B, Nx, Ny, Nz], u [B, 3, Nx, Ny, Nz]"
+  precision_thresholds:
+    float32: 0.0005
+  attrs:
+  - name: omega
+    type: float
+    description: BGK 碰撞松弛频率 omega = 1/tau in (0, 2)
+    default: 1.0
+    required: false
+  inputs:
+  - name: f
+    description: 碰撞前 D3Q19 粒子分布函数（SoA 布局）
+    dtype:
+    - float32
+    shape: "[B, 19, Nx, Ny, Nz]"
+  outputs:
+  - name: f_next
+    description: 碰撞并迁移后的下一时间步 D3Q19 分布函数
+    dtype:
+    - float32
+    shape: "[B, 19, Nx, Ny, Nz]"
+  - name: rho
+    description: 碰撞前宏观流体密度场
+    dtype:
+    - float32
+    shape: "[B, Nx, Ny, Nz]"
+  - name: u
+    description: 碰撞前宏观三维速度场 (ux, uy, uz)
+    dtype:
+    - float32
+    shape: "[B, 3, Nx, Ny, Nz]"
+  schema: lbm_d3q19_collision_streaming(Tensor f, float omega=1.0) -> (Tensor f_next, Tensor rho, Tensor u)

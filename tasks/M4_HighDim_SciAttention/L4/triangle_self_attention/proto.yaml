@@ -1,0 +1,80 @@
+operator:
+  name: TriangleSelfAttention
+  op_id: M4-L4-02
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L4
+  formula: |
+    starting: S[b,i,h,j,k] = scale * <Q[b,i,j,h], K[b,i,k,h]> + pair_bias[b,h,j,k]
+    ending:   S[b,j,h,i,k] = scale * <Q[b,i,j,h], K[b,k,j,h]> + pair_bias[b,h,k,i]
+    P = safe_masked_softmax(S, mask)   # zero weight & zero grad on all-masked rows/cols
+    out = mask * sigmoid(gate) * (P @ V)
+  description: AlphaFold 2/3 / Protenix 起始与终止节点 2D 三角自注意力（覆盖非对齐 N 与全掩码行零 NaN 稳定性）
+  shape_support: "q/k/v/gate [B, N, N, H, D], pair_bias [B, H, N, N], mask [B, N, N], out [B, N, N, H, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: mode
+    type: string
+    description: 三角注意力模式（starting | ending）
+    default: starting
+    required: false
+  - name: scale
+    type: float
+    description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 2D 对网格查询张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, H, D]"
+  - name: k
+    description: 2D 对网格键张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, H, D]"
+  - name: v
+    description: 2D 对网格值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, H, D]"
+  - name: pair_bias
+    description: 共享 2D 三角注意力偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, N, N]"
+  - name: mask
+    description: 2D 二值有效掩码（支持全零行/列）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N]"
+  - name: gate
+    description: 输出 Sigmoid 门控张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, H, D]"
+  outputs:
+  - name: out
+    description: 三角自注意力输出张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, N, H, D]"
+  schema: triangle_self_attention(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, string mode="starting", float scale=0.0) -> Tensor out

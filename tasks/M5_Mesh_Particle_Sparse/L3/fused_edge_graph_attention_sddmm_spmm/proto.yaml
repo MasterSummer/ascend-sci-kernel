@@ -1,0 +1,64 @@
+operator:
+  name: FusedEdgeGraphAttentionSddmmSpmm
+  op_id: M5-L3-02
+  math_category: M5_Mesh_Particle_Sparse
+  category: SparseGraph
+  difficulty: L3
+  formula: |
+    z[e, h] = scale * dot(q[dst(e), h], k[col_idx[e], h]) + edge_bias[e, h]
+    alpha[e, h] = segmented_softmax_{e in N_in(i)}(z[e, h])
+    out[i, h, :] = sum_{e in N_in(i)} alpha[e, h] * v[col_idx[e], h, :]
+  description: 不规则/二十面体网格上的融合边图注意力算子（SDDMM + 分段 Edge Softmax + SpMM）
+  shape_support: "q/k/v [V, H, D], edge_bias [E, H], row_ptr [V + 1], col_idx [E] -> out [V, H, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+  attrs:
+  - name: scale
+    type: float
+    description: 点积缩放因子（<= 0 时自动取 1 / sqrt(D)）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 目标节点 Query 特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[V, H, D]"
+  - name: k
+    description: 源节点 Key 特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[V, H, D]"
+  - name: v
+    description: 源节点 Value 特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[V, H, D]"
+  - name: edge_bias
+    description: 边几何注意力偏置
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[E, H]"
+  - name: row_ptr
+    description: 按目标节点分组的 CSR 行偏移数组
+    dtype:
+    - int32
+    shape: "[V + 1]"
+  - name: col_idx
+    description: 每条入边对应的源节点索引
+    dtype:
+    - int32
+    shape: "[E]"
+  outputs:
+  - name: out
+    description: 注意力加权聚合后的节点特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[V, H, D]"
+  schema: fused_edge_graph_attention_sddmm_spmm(Tensor q, Tensor k, Tensor v, Tensor edge_bias, Tensor row_ptr, Tensor col_idx, float scale=0.0) -> Tensor out

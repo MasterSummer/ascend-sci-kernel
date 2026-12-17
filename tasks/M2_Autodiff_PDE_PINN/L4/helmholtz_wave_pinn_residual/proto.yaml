@@ -1,0 +1,88 @@
+operator:
+  name: HelmholtzWavePinnResidual
+  op_id: M2-L4-04
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    [u_r, u_i] = SIREN_MLP(x; w_in, b_in, w_hid, b_hid, w_out, b_out, omega0, activation)
+    r_r = laplacian(u_r) + wavenumber^2 * u_r - damping * u_i - source_r
+    r_i = laplacian(u_i) + wavenumber^2 * u_i + damping * u_r - source_i
+  description: 高波数复数耦合 Helmholtz 波动方程 SIREN-PINN 残差算子（实/虚双通道拉普拉斯耦合）
+  shape_support: "x [N, D], source [N, 2], w_in [H, D], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [2, H], b_out [2] -> u [N, 2], residual [N, 2]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: wavenumber
+    type: float
+    description: 波动方程波数 k
+    default: 10.0
+    required: false
+  - name: damping
+    type: float
+    description: 复阻尼/衰减系数 gamma
+    default: 0.0
+    required: false
+  - name: omega0
+    type: float
+    description: SIREN 首层频率缩放因子（仅 sin 激活生效）
+    default: 10.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（sin | tanh）
+    default: sin
+    required: false
+  inputs:
+  - name: x
+    description: 批量空间配点坐标
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: source
+    description: 复波场源项 [f_r, f_i]
+    dtype:
+    - float32
+    shape: "[N, 2]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重（输出实部/虚部双通道）
+    dtype:
+    - float32
+    shape: "[2, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[2]"
+  outputs:
+  - name: u
+    description: 复波场实虚双通道输出 [u_r, u_i]
+    dtype:
+    - float32
+    shape: "[N, 2]"
+  - name: residual
+    description: 复 Helmholtz 方程实虚双通道 PDE 残差 [r_r, r_i]
+    dtype:
+    - float32
+    shape: "[N, 2]"
+  schema: helmholtz_wave_pinn_residual(Tensor x, Tensor source, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float wavenumber=10.0, float damping=0.0, float omega0=10.0, string activation="sin") -> (Tensor u, Tensor residual)

@@ -1,0 +1,51 @@
+operator:
+  name: WignerDRotation
+  op_id: M3-L2-02
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L2
+  formula: |
+    R = R_z(alpha) R_y(beta) R_z(gamma)
+    D^(l)(R) = D_z^(l)(alpha) J^(l) D_z^(l)(beta) (J^(l))^T D_z^(l)(gamma)
+    out[e, l, m, c] = sum_{m'} D^(l)(R_eff[e])[m, m'] * x[e, l, m', c]   (R_eff = R^T if inverse else R)
+  description: 动态边对齐实 Wigner-D 旋转矩阵生成与高阶球张量特征旋转算子
+  shape_support: "x [E, (lmax + 1)^2, C], rot_mat [E, 3, 3], out [E, (lmax + 1)^2, C] (1 <= lmax <= 6)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: lmax
+    type: int
+    description: 最大角动量阶数 (1 <= lmax <= 6)
+    default: 4
+    required: false
+  - name: inverse
+    type: bool
+    description: 是否执行逆旋转 D(R)^T = D(R^T)
+    default: false
+    required: false
+  inputs:
+  - name: x
+    description: 球张量特征（ir_mul 布局，按 l=0..lmax, m=-l..+l 排列）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax + 1)^2, C]"
+  - name: rot_mat
+    description: 每条边的 3x3 SO(3) 旋转矩阵
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, 3, 3]"
+  outputs:
+  - name: out
+    description: 旋转后的球张量特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, (lmax + 1)^2, C]"
+  schema: wigner_d_rotation(Tensor x, Tensor rot_mat, int lmax=4, bool inverse=False) -> Tensor out

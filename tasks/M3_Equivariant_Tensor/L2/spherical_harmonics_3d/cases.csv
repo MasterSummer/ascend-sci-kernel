@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+spherical_harmonics_3d,1,sh_s_4k_l2,float32,"{""E"": 4096, ""lmax"": 2, ""normalization"": ""integral""}","[-2.0, 2.0]",1001,S-float32-aligned-l2
+spherical_harmonics_3d,2,sh_m_32k_l3,float32,"{""E"": 32768, ""lmax"": 3, ""normalization"": ""component""}","[-3.0, 3.0]",1002,M-float32-aligned-l3-comp
+spherical_harmonics_3d,3,sh_l_128k_l4,float32,"{""E"": 131072, ""lmax"": 4, ""normalization"": ""integral""}","[-5.0, 5.0]",1003,L-float32-aligned-l4
+spherical_harmonics_3d,4,sh_l_64k_l6,float32,"{""E"": 65536, ""lmax"": 6, ""normalization"": ""norm""}","[-2.0, 2.0]",1004,L-float32-aligned-l6-norm
+spherical_harmonics_3d,5,sh_xl_256k_l4,float32,"{""E"": 262144, ""lmax"": 4, ""normalization"": ""component""}","[-4.0, 4.0]",1005,XL-float32-aligned-l4
+spherical_harmonics_3d,6,unaligned_prime_l3,float32,"{""E"": 10007, ""lmax"": 3, ""normalization"": ""integral""}","[-2.0, 2.0]",1006,S-float32-prime-l3
+spherical_harmonics_3d,7,unaligned_2k_plus1_l4,float32,"{""E"": 65537, ""lmax"": 4, ""normalization"": ""component""}","[-3.0, 3.0]",1007,M-float32-2k+1-l4
+spherical_harmonics_3d,8,unaligned_prime_l5,float32,"{""E"": 32771, ""lmax"": 5, ""normalization"": ""norm""}","[-2.0, 2.0]",1008,M-float32-prime-l5
+spherical_harmonics_3d,9,unaligned_prime_l6,float32,"{""E"": 50021, ""lmax"": 6, ""normalization"": ""integral""}","[-1.5, 1.5]",1009,L-float32-prime-l6
+spherical_harmonics_3d,10,unaligned_100003_l2,float32,"{""E"": 100003, ""lmax"": 2, ""normalization"": ""component""}","[-2.0, 2.0]",1010,L-float32-100003-l2
+spherical_harmonics_3d,11,vr_tiny,float32,"{""E"": 8192, ""lmax"": 4, ""normalization"": ""integral""}","[-0.05, 0.05]",1011,S-float32-tiny-range
+spherical_harmonics_3d,12,vr_wide,float32,"{""E"": 16384, ""lmax"": 4, ""normalization"": ""component""}","[-50.0, 50.0]",1012,M-float32-wide-range
+spherical_harmonics_3d,13,vr_zero,float32,"{""E"": 4096, ""lmax"": 3, ""normalization"": ""integral""}","[0.0, 0.0]",1013,S-float32-all-zero
+spherical_harmonics_3d,14,vr_positive_octant,float32,"{""E"": 16384, ""lmax"": 5, ""normalization"": ""integral""}","[0.2, 4.0]",1014,M-float32-positive-octant
+spherical_harmonics_3d,15,vr_asym,float32,"{""E"": 16384, ""lmax"": 4, ""normalization"": ""norm""}","[-1.0, 5.0]",1015,M-float32-asym-range
+spherical_harmonics_3d,16,dtype_bf16_l3,bfloat16,"{""E"": 32768, ""lmax"": 3, ""normalization"": ""component""}","[-2.0, 2.0]",1016,M-bfloat16-l3
+spherical_harmonics_3d,17,dtype_fp16_l3,float16,"{""E"": 32768, ""lmax"": 3, ""normalization"": ""integral""}","[-2.0, 2.0]",1017,M-float16-l3
+spherical_harmonics_3d,18,dtype_bf16_l6,bfloat16,"{""E"": 16384, ""lmax"": 6, ""normalization"": ""norm""}","[-2.0, 2.0]",1018,M-bfloat16-l6
+spherical_harmonics_3d,19,attr_lmax0,float32,"{""E"": 8192, ""lmax"": 0, ""normalization"": ""integral""}","[-2.0, 2.0]",1019,S-float32-lmax0-scalar
+spherical_harmonics_3d,20,attr_lmax1_comp,float32,"{""E"": 32768, ""lmax"": 1, ""normalization"": ""component""}","[-2.0, 2.0]",1020,M-float32-lmax1-vector

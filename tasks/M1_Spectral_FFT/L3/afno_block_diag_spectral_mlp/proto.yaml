@@ -1,0 +1,78 @@
+operator:
+  name: AfnoBlockDiagSpectralMlp
+  op_id: M1-L3-06
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    X = reshape(rfft2(x, dim=(1,2), norm="ortho"), [B, H, W_f, K, D_b, 2])
+    H1 = CReLU(block_cmul(X[:, :, :M_w], w1) + b1)
+    Y  = softshrink(block_cmul(H1, w2) + b2, lambd=sparsity_threshold)
+    out = irfft2(reshape(Y_full, [B, H, W_f, C]), s=(H, W), dim=(1,2), norm="ortho") + (x if residual else 0)
+  description: AFNO-2D（FourCastNet）核心层：2D RFFT + 块对角复数 MLP（CReLU）+ 软阈值收缩 + 2D IRFFT + 残差融合
+  shape_support: "x [B,H,W,C], w1 [K,D_b,D_h,2], b1 [K,D_h,2], w2 [K,D_h,D_b,2], b2 [K,D_b,2] (C=K*D_b) -> out [B,H,W,C]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: sparsity_threshold
+    type: float
+    description: 频域软阈值收缩系数 lambda (>= 0)
+    default: 0.01
+    required: false
+  - name: hard_thresholding_fraction
+    type: float
+    description: 末维频率保留比例（0 < f <= 1.0）
+    default: 1.0
+    required: false
+  - name: residual
+    type: bool
+    description: 是否叠加输入残差连接
+    default: true
+    required: false
+  inputs:
+  - name: x
+    description: 2D 空间特征场（channel-last）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, W, C]"
+  - name: w1
+    description: 第一层块对角复数 MLP 权重（实虚打包）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[K, D_b, D_h, 2]"
+  - name: b1
+    description: 第一层块对角复数偏置（实虚打包）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[K, D_h, 2]"
+  - name: w2
+    description: 第二层块对角复数 MLP 权重（实虚打包）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[K, D_h, D_b, 2]"
+  - name: b2
+    description: 第二层块对角复数偏置（实虚打包）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[K, D_b, 2]"
+  outputs:
+  - name: out
+    description: AFNO-2D 频域混合输出场
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, W, C]"
+  schema: afno_block_diag_spectral_mlp(Tensor x, Tensor w1, Tensor b1, Tensor w2, Tensor b2, float sparsity_threshold=0.01, float hard_thresholding_fraction=1.0, bool residual=true) -> Tensor out

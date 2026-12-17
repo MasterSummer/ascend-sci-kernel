@@ -1,0 +1,74 @@
+operator:
+  name: TransolverPhysicsAttention
+  op_id: M4-L3-05
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L3
+  formula: |
+    W = softmax(slice_logits / temperature, dim=-1)                  # [B, N, H, G]
+    Z = einsum('bnhg,bnhd->bhgd', W, x) / (W.sum(dim=1).T + eps)     # [B, H, G, D]
+    Q, K, V = Z @ w_q, Z @ w_k, Z @ w_v
+    Z_hat = softmax(Q @ K^T / sqrt(D), dim=-1) @ V                   # [B, H, G, D]
+    out = einsum('bnhg,bhgd->bnhd', W, Z_hat)                        # [B, N, H, D]
+  description: Transolver 非规则物理网格软切片-隐空间物理状态多头注意力-反切片融合算子
+  shape_support: "x [B, N, H, D], slice_logits [B, N, H, G], w_q/w_k/w_v [H, D, D], out [B, N, H, D]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: temperature
+    type: float
+    description: 物理切片 Softmax 温度参数 tau > 0
+    default: 0.5
+    required: false
+  - name: eps
+    type: float
+    description: 切片归一化分母稳定项
+    default: 1.0e-05
+    required: false
+  inputs:
+  - name: x
+    description: 网格点多头特征张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, H, D]"
+  - name: slice_logits
+    description: 网格点到 G 个物理切片的原始分配 logits
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, H, G]"
+  - name: w_q
+    description: 物理切片 Token 查询投影权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H, D, D]"
+  - name: w_k
+    description: 物理切片 Token 键投影权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H, D, D]"
+  - name: w_v
+    description: 物理切片 Token 值投影权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H, D, D]"
+  outputs:
+  - name: out
+    description: 反切片回投至网格点的物理注意力输出
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, H, D]"
+  schema: transolver_physics_attention(Tensor x, Tensor slice_logits, Tensor w_q, Tensor w_k, Tensor w_v, float temperature=0.5, float eps=1e-5) -> Tensor out

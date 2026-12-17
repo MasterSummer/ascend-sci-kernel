@@ -1,0 +1,94 @@
+operator:
+  name: NeuralOdeAdjointRk4Step
+  op_id: M2-L5-02
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L5
+  formula: |
+    Forward RK4 (steps, dt): dz/dt = f_theta(z) = W2 * sigma(W1 * z + b1) + b2 -> z1
+    Adjoint RK4 (reverse time s in [0, steps*dt], O(1) memory):
+      dz/ds = -f_theta(z), da/ds = a^T (df/dz), dg_theta/ds = a^T (df/dtheta)
+      -> grad_z0, grad_w1, grad_b1, grad_w2, grad_b2
+  description: 神经常微分方程（Neural ODE）融合 RK4 前向积分与 O(1) 显存连续伴随法反向敏感度算子
+  shape_support: "z0 [B, D], grad_z1 [B, D], w1 [H, D], b1 [H], w2 [D, H], b2 [D] -> z1 [B, D], grad_z0 [B, D], grad_w1 [H, D], grad_b1 [H], grad_w2 [D, H], grad_b2 [D]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: dt
+    type: float
+    description: RK4 单步积分步长
+    default: 0.05
+    required: false
+  - name: steps
+    type: int
+    description: RK4 积分总步数
+    default: 10
+    required: false
+  - name: activation
+    type: string
+    description: 动力学向量场激活函数类型（tanh | silu | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: z0
+    description: 初始状态张量 z(t0)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  - name: grad_z1
+    description: 终端状态上游伴随梯度 dL/dz(t1)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  - name: w1
+    description: 向量场第一层权重
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: b1
+    description: 向量场第一层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w2
+    description: 向量场第二层权重
+    dtype:
+    - float32
+    shape: "[D, H]"
+  - name: b2
+    description: 向量场第二层偏置
+    dtype:
+    - float32
+    shape: "[D]"
+  outputs:
+  - name: z1
+    description: RK4 前向积分终端状态 z(t1)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  - name: grad_z0
+    description: 连续伴随法反传初态梯度 dL/dz(t0)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  - name: grad_w1
+    description: 连续伴随法参数梯度 dL/dw1
+    dtype:
+    - float32
+    shape: "[H, D]"
+  - name: grad_b1
+    description: 连续伴随法参数梯度 dL/db1
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: grad_w2
+    description: 连续伴随法参数梯度 dL/dw2
+    dtype:
+    - float32
+    shape: "[D, H]"
+  - name: grad_b2
+    description: 连续伴随法参数梯度 dL/db2
+    dtype:
+    - float32
+    shape: "[D]"
+  schema: neural_ode_adjoint_rk4_step(Tensor z0, Tensor grad_z1, Tensor w1, Tensor b1, Tensor w2, Tensor b2, float dt=0.05, int steps=10, string activation="tanh") -> (Tensor z1, Tensor grad_z0, Tensor grad_w1, Tensor grad_b1, Tensor grad_w2, Tensor grad_b2)

@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+forward_mode_laplacian_propagation,1,fwdlap_d8_s_64,float32,"{""B"": 64, ""D_in"": 8, ""H"": 32, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1001,S-D8-B64
+forward_mode_laplacian_propagation,2,fwdlap_d16_s_256,float32,"{""B"": 256, ""D_in"": 16, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1002,S-D16-B256
+forward_mode_laplacian_propagation,3,fwdlap_d32_m_512,float32,"{""B"": 512, ""D_in"": 32, ""H"": 128, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1003,M-D32-B512
+forward_mode_laplacian_propagation,4,fwdlap_d64_l_1024,float32,"{""B"": 1024, ""D_in"": 64, ""H"": 128, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1004,L-D64-B1024
+forward_mode_laplacian_propagation,5,fwdlap_d128_xl_1024,float32,"{""B"": 1024, ""D_in"": 128, ""H"": 256, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1005,XL-D128-FermiNet
+forward_mode_laplacian_propagation,6,unaligned_d15_prime,float32,"{""B"": 127, ""D_in"": 15, ""H"": 63, ""num_hidden"": 2, ""activation"": ""tanh""}","[-1.0, 1.0]",1006,S-prime-D15
+forward_mode_laplacian_propagation,7,unaligned_d31_silu,float32,"{""B"": 257, ""D_in"": 31, ""H"": 97, ""num_hidden"": 3, ""activation"": ""silu""}","[-1.0, 1.0]",1007,M-D31-SiLU
+forward_mode_laplacian_propagation,8,unaligned_d47_sin,float32,"{""B"": 389, ""D_in"": 47, ""H"": 95, ""num_hidden"": 2, ""activation"": ""sin""}","[-1.0, 1.0]",1008,M-D47-SIREN
+forward_mode_laplacian_propagation,9,unaligned_d65_tanh,float32,"{""B"": 509, ""D_in"": 65, ""H"": 127, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1009,M-D65-2k+1
+forward_mode_laplacian_propagation,10,unaligned_d97_silu,float32,"{""B"": 521, ""D_in"": 97, ""H"": 129, ""num_hidden"": 2, ""activation"": ""silu""}","[-1.0, 1.0]",1010,L-D97-SiLU
+forward_mode_laplacian_propagation,11,vr_tiny_domain,float32,"{""B"": 256, ""D_in"": 16, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-0.05, 0.05]",1011,S-tiny-coords
+forward_mode_laplacian_propagation,12,vr_large_domain,float32,"{""B"": 256, ""D_in"": 16, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[-4.0, 4.0]",1012,S-large-coords
+forward_mode_laplacian_propagation,13,vr_unit_box,float32,"{""B"": 512, ""D_in"": 32, ""H"": 64, ""num_hidden"": 2, ""activation"": ""silu""}","[0.0, 1.0]",1013,M-unit-box-SiLU
+forward_mode_laplacian_propagation,14,vr_zero_origin,float32,"{""B"": 128, ""D_in"": 32, ""H"": 64, ""num_hidden"": 2, ""activation"": ""tanh""}","[0.0, 0.0]",1014,S-zero-origin
+forward_mode_laplacian_propagation,15,vr_pi_siren,float32,"{""B"": 256, ""D_in"": 32, ""H"": 128, ""num_hidden"": 2, ""activation"": ""sin""}","[-3.14159, 3.14159]",1015,M-pi-SIREN
+forward_mode_laplacian_propagation,16,act_silu_d64_512,float32,"{""B"": 512, ""D_in"": 64, ""H"": 128, ""num_hidden"": 3, ""activation"": ""silu""}","[-1.0, 1.0]",1016,L-SiLU-D64
+forward_mode_laplacian_propagation,17,act_sin_d64_512,float32,"{""B"": 512, ""D_in"": 64, ""H"": 128, ""num_hidden"": 3, ""activation"": ""sin""}","[-1.0, 1.0]",1017,L-sin-D64
+forward_mode_laplacian_propagation,18,shallow_1_hidden,float32,"{""B"": 512, ""D_in"": 64, ""H"": 256, ""num_hidden"": 1, ""activation"": ""tanh""}","[-1.0, 1.0]",1018,M-shallow-wide
+forward_mode_laplacian_propagation,19,deep_5_hidden,float32,"{""B"": 256, ""D_in"": 24, ""H"": 64, ""num_hidden"": 5, ""activation"": ""silu""}","[-1.0, 1.0]",1019,M-deep-5layers
+forward_mode_laplacian_propagation,20,large_batch_2k_d32,float32,"{""B"": 2048, ""D_in"": 32, ""H"": 128, ""num_hidden"": 3, ""activation"": ""tanh""}","[-1.0, 1.0]",1020,XL-B2048-D32

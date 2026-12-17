@@ -1,0 +1,27 @@
+operator:
+  name: BatchedFft1dMixedRadix
+  op_id: M1-L2-01
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L2
+  formula: |
+    Y_c = rfft(x, dim=-1, norm="ortho")
+    out = view_as_real(Y_c)   # shape [B, N//2 + 1, 2]
+  description: 1D 批量混合基（2^a * 3^b * 5^c * 7^d）实数正交 FFT，输出实虚打包张量
+  shape_support: "x [B, N], out [B, N//2 + 1, 2]"
+  precision_thresholds:
+    float32: 0.001
+  attrs: []
+  inputs:
+  - name: x
+    description: 1D 批量实数输入信号
+    dtype:
+    - float32
+    shape: "[B, N]"
+  outputs:
+  - name: out
+    description: 半谱复数输出（实虚部打包在最后一维 2）
+    dtype:
+    - float32
+    shape: "[B, N//2 + 1, 2]"
+  schema: batched_fft_1d_mixed_radix(Tensor x) -> Tensor out

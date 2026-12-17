@@ -1,0 +1,48 @@
+operator:
+  name: VectorSphericalHarmonicTransform
+  op_id: M1-L4-04
+  math_category: M1_Spectral_FFT
+  category: Transform
+  difficulty: L4
+  formula: |
+    # Forward VSHT (inverse=False):
+    V = 2*pi * rfft(x, dim=-1, norm="forward")[..., :M]        # [B, C, 2, Lat, M]
+    S = sum_j (D[l,m,j] * V_theta[j,m] - i * C[l,m,j] * V_phi[j,m])
+    T = sum_j (i * C[l,m,j] * V_theta[j,m] + D[l,m,j] * V_phi[j,m])
+    # Inverse IVSHT (inverse=True):
+    V_theta = sum_l (D[l,m,j] * S[l,m] - i * C[l,m,j] * T[l,m])
+    V_phi   = sum_l (i * C[l,m,j] * S[l,m] + D[l,m,j] * T[l,m])
+    out = irfft(zero_pad(V, nlon//2 + 1), n=nlon, dim=-1, norm="forward")
+  description: 球面切向矢量场（经向/纬向风）正逆矢量球面谐波变换（VSHT / IVSHT）：耦合双通道球型/环型 Legendre 变换 + 经度 FFT
+  shape_support: "fwd: x [B,C,2,Lat,Lon], v_leg_weights [2,L,M,Lat] -> out [B,C,2,L,M,2]; inv: x [B,C,2,L,M,2], v_leg_weights [2,L,M,Lat] -> out [B,C,2,Lat,Lon]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: inverse
+    type: bool
+    description: 是否执行逆变换（False=正向 VSHT，True=逆向 IVSHT）
+    default: false
+    required: false
+  - name: nlon
+    type: int
+    description: 逆变换时输出经度网格数 Lon（0 表示默认 2*(M - 1)）
+    default: 0
+    required: false
+  inputs:
+  - name: x
+    description: 球面切向矢量场 [v_theta, v_phi]（fwd）或实虚打包 [S, T] 矢量谱系数（inv）
+    dtype:
+    - float32
+    shape: "[B, C, 2, Lat, Lon] or [B, C, 2, L, M, 2]"
+  - name: v_leg_weights
+    description: 预计算矢量 Legendre 导数与方位基表 [D_lm, C_lm]（fwd 含求积权重 w_j，inv 无权重）
+    dtype:
+    - float32
+    shape: "[2, L, M, Lat]"
+  outputs:
+  - name: out
+    description: 实虚打包 [S, T] 矢量球谐系数（fwd）或重构切向矢量场 [v_theta, v_phi]（inv）
+    dtype:
+    - float32
+    shape: "[B, C, 2, L, M, 2] or [B, C, 2, Lat, Lon]"
+  schema: vector_spherical_harmonic_transform(Tensor x, Tensor v_leg_weights, bool inverse=false, int nlon=0) -> Tensor out

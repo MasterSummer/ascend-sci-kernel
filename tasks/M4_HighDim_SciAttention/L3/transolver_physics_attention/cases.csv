@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+transolver_physics_attention,1,aligned_s_128,float32,"{""B"": 1, ""N"": 128, ""H"": 4, ""G"": 16, ""D"": 16, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1001,S-float32-aligned-128
+transolver_physics_attention,2,aligned_s_512,float32,"{""B"": 2, ""N"": 512, ""H"": 4, ""G"": 32, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1002,S-float32-aligned-512
+transolver_physics_attention,3,aligned_m_2048,float32,"{""B"": 2, ""N"": 2048, ""H"": 8, ""G"": 32, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.5, 1.5]",1003,M-float32-aligned-2048
+transolver_physics_attention,4,aligned_l_4096,bfloat16,"{""B"": 2, ""N"": 4096, ""H"": 8, ""G"": 64, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1004,L-bfloat16-aligned-4096
+transolver_physics_attention,5,aligned_xl_8192,float32,"{""B"": 2, ""N"": 8192, ""H"": 8, ""G"": 64, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1005,XL-float32-aligned-8192
+transolver_physics_attention,6,unaligned_prime_251,float32,"{""B"": 3, ""N"": 251, ""H"": 5, ""G"": 19, ""D"": 23, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1006,S-float32-prime-251
+transolver_physics_attention,7,unaligned_2k_plus1,float32,"{""B"": 2, ""N"": 1025, ""H"": 7, ""G"": 33, ""D"": 31, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1007,M-float32-2k+1-1025
+transolver_physics_attention,8,unaligned_2k_minus1,bfloat16,"{""B"": 2, ""N"": 2047, ""H"": 6, ""G"": 31, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1008,M-bfloat16-2k-1-2047
+transolver_physics_attention,9,unaligned_prime_3571,float32,"{""B"": 1, ""N"": 3571, ""H"": 8, ""G"": 47, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1009,M-float32-prime-3571
+transolver_physics_attention,10,unaligned_cfd_mesh,float32,"{""B"": 2, ""N"": 1777, ""H"": 4, ""G"": 41, ""D"": 40, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1010,M-float32-unstructured-1777
+transolver_physics_attention,11,vr_tiny,float32,"{""B"": 2, ""N"": 256, ""H"": 4, ""G"": 16, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-0.01, 0.01]",1011,S-float32-tiny-range
+transolver_physics_attention,12,vr_asym,float32,"{""B"": 2, ""N"": 512, ""H"": 4, ""G"": 32, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 5.0]",1012,M-float32-asym-range
+transolver_physics_attention,13,vr_zero,float32,"{""B"": 2, ""N"": 128, ""H"": 4, ""G"": 16, ""D"": 16, ""temperature"": 0.5, ""eps"": 1e-05}","[0.0, 0.0]",1013,S-float32-all-zero
+transolver_physics_attention,14,vr_wide,float32,"{""B"": 2, ""N"": 512, ""H"": 4, ""G"": 32, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-10.0, 10.0]",1014,M-float32-wide-range
+transolver_physics_attention,15,vr_fp16_safe,float16,"{""B"": 2, ""N"": 1024, ""H"": 8, ""G"": 32, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1015,M-float16-standard
+transolver_physics_attention,16,attr_sharp_temp,float32,"{""B"": 2, ""N"": 512, ""H"": 4, ""G"": 32, ""D"": 32, ""temperature"": 0.2, ""eps"": 1e-05}","[-1.0, 1.0]",1016,S-float32-sharp-tau-0.2
+transolver_physics_attention,17,attr_smooth_temp,float32,"{""B"": 2, ""N"": 512, ""H"": 4, ""G"": 32, ""D"": 32, ""temperature"": 2.0, ""eps"": 1e-05}","[-1.0, 1.0]",1017,S-float32-smooth-tau-2.0
+transolver_physics_attention,18,edge_g1_global,float32,"{""B"": 2, ""N"": 256, ""H"": 4, ""G"": 1, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.0, 1.0]",1018,S-float32-single-slice-G=1
+transolver_physics_attention,19,edge_large_g_bf16,bfloat16,"{""B"": 1, ""N"": 2048, ""H"": 4, ""G"": 128, ""D"": 32, ""temperature"": 0.5, ""eps"": 1e-05}","[-1.2, 1.2]",1019,M-bfloat16-128-slices
+transolver_physics_attention,20,edge_fp16_unaligned,float16,"{""B"": 2, ""N"": 1531, ""H"": 6, ""G"": 37, ""D"": 32, ""temperature"": 0.75, ""eps"": 0.0001}","[-1.0, 1.0]",1020,M-float16-unaligned-1531

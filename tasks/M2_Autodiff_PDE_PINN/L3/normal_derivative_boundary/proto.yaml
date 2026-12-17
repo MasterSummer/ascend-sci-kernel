@@ -1,0 +1,77 @@
+operator:
+  name: NormalDerivativeBoundary
+  op_id: M2-L3-10
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    u(x_bc) = MLP(x_bc; w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
+    du_dn = grad_x u(x_bc) . normals + robin_alpha * u(x_bc)
+  description: Neumann/Robin 物理边值问题法向导数（grad u · n + alpha * u）单 Pass Forward JVP 融合算子
+  shape_support: "x_bc [N, D_in], normals [N, D_in], w_in [H, D_in], b_in [H], w_hid [L_hid, H, H], b_hid [L_hid, H], w_out [1, H], b_out [1] -> u [N, 1], du_dn [N, 1]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: robin_alpha
+    type: float
+    description: Robin 边界条件系数（0.0=纯 Neumann 法向导数，>0=Robin 混合边界）
+    default: 0.0
+    required: false
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x_bc
+    description: 边界配点空间坐标
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: normals
+    description: 边界外法向单位矢量
+    dtype:
+    - float32
+    shape: "[N, D_in]"
+  - name: w_in
+    description: 输入层权重
+    dtype:
+    - float32
+    shape: "[H, D_in]"
+  - name: b_in
+    description: 输入层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w_hid
+    description: 隐藏层堆叠权重（L_hid = num_hidden - 1，可为 0）
+    dtype:
+    - float32
+    shape: "[L_hid, H, H]"
+  - name: b_hid
+    description: 隐藏层堆叠偏置
+    dtype:
+    - float32
+    shape: "[L_hid, H]"
+  - name: w_out
+    description: 输出层权重
+    dtype:
+    - float32
+    shape: "[1, H]"
+  - name: b_out
+    description: 输出层偏置
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: u
+    description: 边界场前向预测值
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  - name: du_dn
+    description: 法向导数 / Robin 边界值
+    dtype:
+    - float32
+    shape: "[N, 1]"
+  schema: normal_derivative_boundary(Tensor x_bc, Tensor normals, Tensor w_in, Tensor b_in, Tensor w_hid, Tensor b_hid, Tensor w_out, Tensor b_out, float robin_alpha=0.0, string activation="tanh") -> (Tensor u, Tensor du_dn)

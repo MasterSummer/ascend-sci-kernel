@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+bi_directional_ssm_scan_genomics,1,aligned_s_32,float32,"{""B"": 1, ""L"": 32, ""D"": 16, ""N"": 8, ""rc_equivariant"": true}","[-1.0, 1.0]",1001,S-float32-aligned-32
+bi_directional_ssm_scan_genomics,2,aligned_s_128,float32,"{""B"": 2, ""L"": 128, ""D"": 32, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 1.0]",1002,S-float32-aligned-128
+bi_directional_ssm_scan_genomics,3,aligned_m_512,float32,"{""B"": 2, ""L"": 512, ""D"": 64, ""N"": 16, ""rc_equivariant"": true}","[-1.2, 1.2]",1003,M-float32-aligned-512
+bi_directional_ssm_scan_genomics,4,aligned_l_1024,bfloat16,"{""B"": 2, ""L"": 1024, ""D"": 64, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 1.0]",1004,L-bfloat16-aligned-1024
+bi_directional_ssm_scan_genomics,5,aligned_xl_2048,float32,"{""B"": 2, ""L"": 2048, ""D"": 64, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 1.0]",1005,XL-float32-aligned-2048
+bi_directional_ssm_scan_genomics,6,unaligned_prime_67,float32,"{""B"": 3, ""L"": 67, ""D"": 31, ""N"": 11, ""rc_equivariant"": true}","[-1.0, 1.0]",1006,S-float32-prime-67
+bi_directional_ssm_scan_genomics,7,unaligned_2k_plus1,float32,"{""B"": 2, ""L"": 257, ""D"": 49, ""N"": 17, ""rc_equivariant"": true}","[-1.0, 1.0]",1007,M-float32-2k+1-257
+bi_directional_ssm_scan_genomics,8,unaligned_2k_minus1,bfloat16,"{""B"": 2, ""L"": 511, ""D"": 48, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 1.0]",1008,M-bfloat16-2k-1-511
+bi_directional_ssm_scan_genomics,9,unaligned_prime_997,float32,"{""B"": 1, ""L"": 997, ""D"": 64, ""N"": 13, ""rc_equivariant"": true}","[-1.0, 1.0]",1009,M-float32-prime-997
+bi_directional_ssm_scan_genomics,10,unaligned_dna_1531,float32,"{""B"": 2, ""L"": 1531, ""D"": 48, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 1.0]",1010,M-float32-DNA-1531
+bi_directional_ssm_scan_genomics,11,vr_tiny,float32,"{""B"": 2, ""L"": 128, ""D"": 32, ""N"": 8, ""rc_equivariant"": true}","[-0.02, 0.02]",1011,S-float32-tiny-range
+bi_directional_ssm_scan_genomics,12,vr_asym,float32,"{""B"": 2, ""L"": 256, ""D"": 32, ""N"": 16, ""rc_equivariant"": true}","[-1.0, 3.0]",1012,M-float32-asym-range
+bi_directional_ssm_scan_genomics,13,vr_zero,float32,"{""B"": 2, ""L"": 64, ""D"": 16, ""N"": 8, ""rc_equivariant"": true}","[0.0, 0.0]",1013,S-float32-all-zero
+bi_directional_ssm_scan_genomics,14,vr_wide,float32,"{""B"": 2, ""L"": 256, ""D"": 32, ""N"": 16, ""rc_equivariant"": true}","[-5.0, 5.0]",1014,M-float32-wide-range
+bi_directional_ssm_scan_genomics,15,vr_fp16_safe,float16,"{""B"": 2, ""L"": 512, ""D"": 64, ""N"": 16, ""rc_equivariant"": true}","[-0.8, 0.8]",1015,M-float16-standard
+bi_directional_ssm_scan_genomics,16,attr_non_rc_bidir,float32,"{""B"": 2, ""L"": 256, ""D"": 32, ""N"": 16, ""rc_equivariant"": false}","[-1.0, 1.0]",1016,S-float32-non-RC-bidir
+bi_directional_ssm_scan_genomics,17,attr_non_rc_bf16,bfloat16,"{""B"": 2, ""L"": 512, ""D"": 64, ""N"": 16, ""rc_equivariant"": false}","[-1.0, 1.0]",1017,M-bfloat16-non-RC-bidir
+bi_directional_ssm_scan_genomics,18,edge_l1_single_bp,float32,"{""B"": 2, ""L"": 1, ""D"": 32, ""N"": 8, ""rc_equivariant"": true}","[-1.0, 1.0]",1018,S-float32-single-base
+bi_directional_ssm_scan_genomics,19,edge_n1_scalar_state,float32,"{""B"": 2, ""L"": 256, ""D"": 32, ""N"": 1, ""rc_equivariant"": true}","[-1.0, 1.0]",1019,S-float32-scalar-state-N=1
+bi_directional_ssm_scan_genomics,20,edge_fp16_unaligned,float16,"{""B"": 2, ""L"": 383, ""D"": 48, ""N"": 12, ""rc_equivariant"": true}","[-0.8, 0.8]",1020,M-float16-unaligned-383

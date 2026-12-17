@@ -1,0 +1,79 @@
+operator:
+  name: FapeRigidFrameLoss
+  op_id: M4-L3-04
+  math_category: M4_HighDim_SciAttention
+  category: Loss
+  difficulty: L3
+  formula: |
+    x_pred_ij = pred_rot_i^T @ (pred_pos_j - pred_trans_i)
+    x_true_ij = true_rot_i^T @ (true_pos_j - true_trans_i)
+    e_ij = clamp(sqrt(||x_pred_ij - x_true_ij||^2 + eps), max=clamp_distance) / length_scale
+    loss[b] = sum_{i,j}(frame_mask_i * pos_mask_j * e_ij) / (sum_{i,j}(frame_mask_i * pos_mask_j) + 1e-8)
+  description: AlphaFold 2 / MindSPONGE SE(3) 不变刚体帧对齐点误差损失（FAPE）
+  shape_support: "pred/true_rot [B, N_f, 3, 3], pred/true_trans [B, N_f, 3], pred/true_pos [B, N_p, 3], frame_mask [B, N_f], pos_mask [B, N_p], loss [B]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: clamp_distance
+    type: float
+    description: 帧局部坐标欧氏误差上限截断距离（Å）
+    default: 10.0
+    required: false
+  - name: length_scale
+    type: float
+    description: 损失归一化长度尺度 Z（Å）
+    default: 10.0
+    required: false
+  - name: eps
+    type: float
+    description: 平方根内部平滑稳定项
+    default: 0.0001
+    required: false
+  inputs:
+  - name: pred_rot
+    description: 预测刚体帧旋转矩阵 R in SO(3)
+    dtype:
+    - float32
+    shape: "[B, N_f, 3, 3]"
+  - name: pred_trans
+    description: 预测刚体帧平移向量 t
+    dtype:
+    - float32
+    shape: "[B, N_f, 3]"
+  - name: pred_pos
+    description: 预测 3D 原子/残基点坐标
+    dtype:
+    - float32
+    shape: "[B, N_p, 3]"
+  - name: true_rot
+    description: 真实刚体帧旋转矩阵 R_true in SO(3)
+    dtype:
+    - float32
+    shape: "[B, N_f, 3, 3]"
+  - name: true_trans
+    description: 真实刚体帧平移向量 t_true
+    dtype:
+    - float32
+    shape: "[B, N_f, 3]"
+  - name: true_pos
+    description: 真实 3D 原子/残基点坐标
+    dtype:
+    - float32
+    shape: "[B, N_p, 3]"
+  - name: frame_mask
+    description: 刚体帧有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    shape: "[B, N_f]"
+  - name: pos_mask
+    description: 目标点有效掩码 (1.0 有效, 0.0 填充)
+    dtype:
+    - float32
+    shape: "[B, N_p]"
+  outputs:
+  - name: loss
+    description: 按 batch 聚合的 SE(3) 不变 FAPE 损失
+    dtype:
+    - float32
+    shape: "[B]"
+  schema: fape_rigid_frame_loss(Tensor pred_rot, Tensor pred_trans, Tensor pred_pos, Tensor true_rot, Tensor true_trans, Tensor true_pos, Tensor frame_mask, Tensor pos_mask, float clamp_distance=10.0, float length_scale=10.0, float eps=0.0001) -> Tensor loss

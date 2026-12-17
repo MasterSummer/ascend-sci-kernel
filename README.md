@@ -39,8 +39,11 @@ ascend-sci-kernel/
 │   ├── flagship_m1_fft.md           # ★ 旗舰主线 1：FFT & 谱变换 L1-L5 全阶梯设计与优化要点
 │   └── flagship_m2_pinn.md          # ★ 旗舰主线 2：PINN / ODE / PDE L1-L5 全阶梯设计
 ├── scripts/
-│   └── verify_goldens.py            # CPU 端 Golden 自测与 cases.yaml/cases.csv 一致性校验脚本
-├── tasks/                           # 算子任务目录（已落地 6 道首批种子题，每题 20 Public + 30 Hidden = 50 例）
-│   └── README.md                    # 任务目录与 CANN Bench / NPUKernelBench 双轨测例约定说明
+│   ├── cann_precision.py            # 华为 CANN Bench 官方三分区精度判定（MERE/MARE + 小值/相消回退）
+│   ├── verify_goldens.py            # 64 题全量自测、AST 纯 Torch 检查、5 件套契约与 cases.csv 校验
+│   ├── eval_candidate.py            # 官方口径 CPU/CUDA/Ascend NPU 评测器（三分区精度 + L2 flush + 事件计时）
+│   └── export_cann_bench_suite.py   # 一键导出标准 CANN Bench 目录（level1..5 + suite_manifest.json），直连 SEAM
+├── tasks/                           # 已落地全部 64 道昇腾原生主线题（每题 5 件套 + 20 Public + 30 Hidden = 3,200 测例）
+│   └── README.md                    # 64 题清单、CANN Bench 5 件套契约与 SEAM 导出命令说明
 └── research/                        # v1 早期调研归档（历史记录）
 ```

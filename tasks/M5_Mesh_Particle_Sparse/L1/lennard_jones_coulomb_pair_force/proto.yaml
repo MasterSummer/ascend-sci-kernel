@@ -1,0 +1,67 @@
+operator:
+  name: LennardJonesCoulombPairForce
+  op_id: M5-L1-01
+  math_category: M5_Mesh_Particle_Sparse
+  category: ParticleForce
+  difficulty: L1
+  formula: |
+    E_i = 0.5 * sum_{j in N(i), r < r_cut} (u_LJ_sf(r) + u_C_sf(r))
+    F_i = -sum_{j in N(i), r < r_cut} (du_LJ_sf/dr + du_C_sf/dr) * (r_ij / r)
+  description: 截断力移位 Lennard-Jones 12-6 与库仑短程非键相互作用势能及解析保守力核
+  shape_support: "pos [N, 3], sigma/epsilon/charge [N], nbr_idx [N, M] -> forces [N, 3], energy [N]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: r_cut
+    type: float
+    description: 短程相互作用截断半径
+    default: 2.5
+    required: false
+  - name: k_coulomb
+    type: float
+    description: 库仑静电常数 k_e
+    default: 1.0
+    required: false
+  - name: box_len
+    type: float
+    description: 立方周期盒边长（<= 0 表示非周期开放边界）
+    default: 0.0
+    required: false
+  inputs:
+  - name: pos
+    description: 原子三维坐标
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: sigma
+    description: 每原子 LJ 直径参数 sigma_i (> 0)
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: epsilon
+    description: 每原子 LJ 势阱深度参数 epsilon_i (>= 0)
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: charge
+    description: 每原子部分电荷 q_i
+    dtype:
+    - float32
+    shape: "[N]"
+  - name: nbr_idx
+    description: 对称填充邻居索引表（无效槽位为 -1）
+    dtype:
+    - int32
+    shape: "[N, M]"
+  outputs:
+  - name: forces
+    description: 每原子所受解析保守合力
+    dtype:
+    - float32
+    shape: "[N, 3]"
+  - name: energy
+    description: 每原子分配势能（总势能为 sum(energy)）
+    dtype:
+    - float32
+    shape: "[N]"
+  schema: lennard_jones_coulomb_pair_force(Tensor pos, Tensor sigma, Tensor epsilon, Tensor charge, Tensor nbr_idx, float r_cut=2.5, float k_coulomb=1.0, float box_len=0.0) -> (Tensor forces, Tensor energy)
