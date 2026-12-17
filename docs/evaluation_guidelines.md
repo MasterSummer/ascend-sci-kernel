@@ -10,9 +10,20 @@
 | 评测维度 | 建议策略（优先复用华为官方底座） | AI4Sci 场景可选补充建议 |
 | :--- | :--- | :--- |
 | **编译与运行隔离** | 直接复用 `CANN Bench` 子进程隔离与编译检查 | CUDA 阶段调试时建议额外选配 `compute-sanitizer`（`memcheck` + `racecheck`），防范 NVIDIA *Correct-but-Unsafe* 报告揭示的 ~5.9% 隐蔽越界/数据竞争问题 |
-| **测例切分** | 直接复用 `cases.yaml`（Public 调试 + Hidden 隐藏泛化测例） | Hidden 测例建议刻意引入科学计算真实边界（如非 2 幂次网格尺寸 `96/120/720`、非对齐蛋白序列长度、动态图变长邻域） |
-| **精度校验** | 直接复用 Golden 比对 + ULP / `atol` / `rtol` | 按科学任务分级设置容差（BF16/FP32/FP64/Complex），并可选叠加领域物理守恒校验（见下节） |
+| **测例切分** | 直接复用 `CANN Bench` 的 `cases.yaml` + `cases.csv` 协议（Public + Hidden 分离，且**不写入硬件性能锚点**） | 采用 **20 Public（`CANN Bench` 正交压力矩阵）+ 30 Hidden（`NPUKernelBench` 宽谱泛化矩阵）= 50 例/算子**，覆盖非 2 幂次科学网格、极端 `value_range` 与轻到重任意 shape |
+| **精度校验** | 直接复用 Golden 比对 + ULP / `atol` / `rtol` | Host CPU 采用 FP64 计算参考真值，NPU/GPU 侧按每例 `dtype`（FP32/BF16/FP16）运行；并可选叠加领域物理守恒校验（见下节） |
 | **性能评分** | 直接复用 `CANN Bench` **HAP（硬件锚定性能）** 与 Roofline | 同时记录相对 `PyTorch Eager`、`torch.compile` 与行业标杆库（如 `cuEquivariance` / `cuFFT` / `CANN ops-fft`）的加速比，避免参考实现过慢造成加速比虚高 |
+
+### 1.1 测例设计规范建议（20 Public + 30 Hidden = 50 例/算子）
+
+综合华为官方 `CANN Bench` 与 `NPUKernelBench` 的测例工程经验，本仓库首批单题采用以下双轨测例切分方案（未来接入官方底座时可直接对齐或按需扩充）：
+
+| 划分 | 数量 | 对标参考 | 核心设计逻辑 | 存储形式 |
+| :--- | :---: | :--- | :--- | :--- |
+| **`public_cases`** | **20 例/题** | 华为 `CANN Bench` | 四维正交压力矩阵：① **S→M→L→XL 对齐梯度**（5 例）；② **`2^k±1` / 质数 / 科学非对齐网格**（5 例）；③ **极端 `value_range` 数值域**（极小值、非对称、全零、宽动态范围、低精度安全域，5 例）；④ **属性与多精度组合**（`float32`/`bfloat16`/`float16`、模式/激活/核配置组合，5 例） | `cases.yaml` 的 `public_cases` + 严格同步的 `cases.csv`（含 `operator, case_id, name, dtype, params, value_range, seed, note`） |
+| **`hidden_cases`** | **30 例/题** | 华为 `NPUKernelBench` | **由轻到重（light-to-heavy）宽谱泛化分布**：从极小退化角点（如 `B=1` 极小尺寸）过渡到任意非对齐 batch/维度，再到重负载生产规模，附全局唯一 `uuid`，用于防止 agent 硬编码 shape 或过拟合公开测例 | `cases.yaml` 的 `hidden_cases`（正式评测时可由服务端隔离下发） |
+
+> **关键约束**：严格遵循 `CANN Bench` 规范，**`cases.yaml` 与 `cases.csv` 中严禁写入硬件实测时间或 HAP 锚点**（`baseline_perf_us` / `t_hw_us` 应解耦存放于硬件独立的 `metadata/<hardware>.json`）。
 
 ---
 

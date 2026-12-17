@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+time_dependent_burgers_heat_residual,1,burgers_s_2k_32,float32,"{""N"": 2048, ""H"": 32, ""num_hidden"": 2, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1001,S-float32-Burgers-2k
+time_dependent_burgers_heat_residual,2,burgers_s_8k_64,float32,"{""N"": 8192, ""H"": 64, ""num_hidden"": 3, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1002,S-float32-Burgers-8k
+time_dependent_burgers_heat_residual,3,heat_m_16k_128,float32,"{""N"": 16384, ""H"": 128, ""num_hidden"": 3, ""nu"": 0.05, ""alpha"": 0.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1003,M-float32-Heat-16k
+time_dependent_burgers_heat_residual,4,burgers_l_32k_128,float32,"{""N"": 32768, ""H"": 128, ""num_hidden"": 4, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1004,L-float32-Burgers-32k
+time_dependent_burgers_heat_residual,5,burgers_xl_64k_256,float32,"{""N"": 65536, ""H"": 256, ""num_hidden"": 4, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1005,XL-float32-Burgers-64k-256
+time_dependent_burgers_heat_residual,6,unaligned_prime_burgers,float32,"{""N"": 4099, ""H"": 63, ""num_hidden"": 3, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1006,S-float32-prime-unaligned
+time_dependent_burgers_heat_residual,7,unaligned_2k_plus1_heat,float32,"{""N"": 8193, ""H"": 97, ""num_hidden"": 3, ""nu"": 0.1, ""alpha"": 0.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1007,M-float32-2k+1-Heat
+time_dependent_burgers_heat_residual,8,unaligned_siren_10007,float32,"{""N"": 10007, ""H"": 127, ""num_hidden"": 3, ""nu"": 0.01, ""alpha"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1008,M-float32-prime-SIREN
+time_dependent_burgers_heat_residual,9,unaligned_16385_129,float32,"{""N"": 16385, ""H"": 129, ""num_hidden"": 2, ""nu"": 0.02, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1009,M-float32-2k+1
+time_dependent_burgers_heat_residual,10,unaligned_32771_193,float32,"{""N"": 32771, ""H"": 193, ""num_hidden"": 3, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1010,L-float32-prime-SIREN
+time_dependent_burgers_heat_residual,11,vr_tiny_domain,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 3, ""nu"": 0.01, ""alpha"": 1.0, ""activation"": ""tanh""}","[-0.05, 0.05]",1011,S-float32-tiny-x-domain
+time_dependent_burgers_heat_residual,12,vr_wide_domain,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 3, ""nu"": 0.01, ""alpha"": 1.0, ""activation"": ""tanh""}","[-5.0, 5.0]",1012,S-float32-wide-x-domain
+time_dependent_burgers_heat_residual,13,vr_pos_domain_0_2pi,float32,"{""N"": 8192, ""H"": 64, ""num_hidden"": 3, ""nu"": 0.05, ""alpha"": 1.0, ""activation"": ""sin""}","[0.0, 6.28318]",1013,S-float32-0-to-2pi-SIREN
+time_dependent_burgers_heat_residual,14,vr_zero_x,float32,"{""N"": 2048, ""H"": 64, ""num_hidden"": 2, ""nu"": 0.01, ""alpha"": 1.0, ""activation"": ""tanh""}","[0.0, 0.0]",1014,S-float32-zero-x
+time_dependent_burgers_heat_residual,15,vr_asym_domain,float32,"{""N"": 8192, ""H"": 128, ""num_hidden"": 3, ""nu"": 0.02, ""alpha"": 0.5, ""activation"": ""tanh""}","[-2.0, 4.0]",1015,M-float32-asym-domain
+time_dependent_burgers_heat_residual,16,inviscid_burgers_nu0,float32,"{""N"": 8192, ""H"": 64, ""num_hidden"": 3, ""nu"": 0.0, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1016,S-float32-inviscid-nu=0
+time_dependent_burgers_heat_residual,17,high_diffusion_nu1,float32,"{""N"": 8192, ""H"": 64, ""num_hidden"": 3, ""nu"": 1.0, ""alpha"": 0.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1017,S-float32-high-diffusion
+time_dependent_burgers_heat_residual,18,shallow_1_hidden,float32,"{""N"": 16384, ""H"": 256, ""num_hidden"": 1, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1018,M-float32-shallow-wide
+time_dependent_burgers_heat_residual,19,deep_6_hidden,float32,"{""N"": 4096, ""H"": 64, ""num_hidden"": 6, ""nu"": 0.0031830989, ""alpha"": 1.0, ""activation"": ""tanh""}","[-1.0, 1.0]",1019,M-float32-deep-6layers
+time_dependent_burgers_heat_residual,20,siren_burgers_32k_256,float32,"{""N"": 32768, ""H"": 256, ""num_hidden"": 4, ""nu"": 0.01, ""alpha"": 1.0, ""activation"": ""sin""}","[-1.0, 1.0]",1020,XL-float32-SIREN-32k-256

@@ -14,13 +14,20 @@ import torch
 def get_inputs(
     case_cfg: dict[str, Any],
     device: str | torch.device = "cpu",
-    dtype: torch.dtype = torch.float32,
+    dtype: torch.dtype | None = None,
 ) -> dict[str, torch.Tensor]:
     g = torch.Generator(device="cpu").manual_seed(int(case_cfg.get("seed", 0)))
+    if dtype is None:
+        dtype = getattr(torch, str(case_cfg.get("dtype", "float32")))
     B = int(case_cfg["B"])
     N = int(case_cfg["N"])
-    x = torch.randn((B, N), generator=g, dtype=torch.float64).to(device=device, dtype=dtype)
-    return {"x": x}
+    vr = case_cfg.get("value_range")
+    if vr is not None:
+        lo, hi = float(vr[0]), float(vr[1])
+        x = torch.rand((B, N), generator=g, dtype=torch.float64) * (hi - lo) + lo
+    else:
+        x = torch.randn((B, N), generator=g, dtype=torch.float64)
+    return {"x": x.to(device=device, dtype=dtype)}
 
 
 def golden_forward(

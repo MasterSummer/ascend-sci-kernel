@@ -15,16 +15,20 @@ import torch.nn.functional as F
 def get_inputs(
     case_cfg: dict[str, Any],
     device: str | torch.device = "cpu",
-    dtype: torch.dtype = torch.float32,
+    dtype: torch.dtype | None = None,
 ) -> dict[str, Any]:
     g = torch.Generator(device="cpu").manual_seed(int(case_cfg.get("seed", 0)))
+    if dtype is None:
+        dtype = getattr(torch, str(case_cfg.get("dtype", "float32")))
     N = int(case_cfg["N"])
     D_in = int(case_cfg["D_in"])
     H = int(case_cfg["H"])
     num_hidden = int(case_cfg.get("num_hidden", 2))
     activation = str(case_cfg.get("activation", "tanh"))
+    vr = case_cfg.get("value_range", [-1.0, 1.0])
+    lo, hi = float(vr[0]), float(vr[1])
 
-    x = (torch.rand((N, D_in), generator=g, dtype=torch.float64) * 2.0 - 1.0).to(device=device, dtype=dtype)
+    x = (torch.rand((N, D_in), generator=g, dtype=torch.float64) * (hi - lo) + lo).to(device=device, dtype=dtype)
     dims = [D_in] + [H] * num_hidden + [1]
     weights: list[torch.Tensor] = []
     biases: list[torch.Tensor] = []

@@ -1,40 +1,642 @@
 op_id: M2-L1-01
 op_name: pinn_activation_deriv_fused
 dtype: float32
+public_design: 'cann-bench style (20 orthogonal cases: S/M/L aligned, 2^k+-1 & prime unaligned, extreme value_range, attr/dtype
+  combos)'
+hidden_design: 'npu-kernelbench style (30 wide-spectrum cases: tiny corner -> arbitrary unaligned batch/dims -> heavy production,
+  light-to-heavy)'
 tolerance:
-  atol: 1.0e-5
-  rtol: 1.0e-5
-
+  atol: 1.0e-05
+  rtol: 1.0e-05
 public_cases:
-  - name: tanh_64k_128
-    N: 65536
-    H: 128
-    activation: tanh
-    omega0: 1.0
-    seed: 101
-  - name: siren_sin_64k_128
-    N: 65536
-    H: 128
-    activation: sin
-    omega0: 30.0
-    seed: 102
-  - name: silu_32k_256
-    N: 32768
-    H: 256
-    activation: silu
-    omega0: 1.0
-    seed: 103
-
+- name: tanh_s_4k_64
+  N: 4096
+  H: 64
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: S-float32-aligned-tanh
+  case_id: 1
+  seed: 1001
+- name: tanh_m_32k_128
+  N: 32768
+  H: 128
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: M-float32-aligned-tanh
+  case_id: 2
+  seed: 1002
+- name: sin_m_64k_128
+  N: 65536
+  H: 128
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -1.0
+  - 1.0
+  note: M-float32-aligned-SIREN-w30
+  case_id: 3
+  seed: 1003
+- name: silu_l_128k_256
+  N: 131072
+  H: 256
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: L-float32-aligned-silu
+  case_id: 4
+  seed: 1004
+- name: tanh_xl_256k_256
+  N: 262144
+  H: 256
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: XL-float32-aligned-67M
+  case_id: 5
+  seed: 1005
+- name: unaligned_prime_tanh
+  N: 10007
+  H: 63
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: S-float32-prime-unaligned
+  case_id: 6
+  seed: 1006
+- name: unaligned_2k_plus1_sin
+  N: 65537
+  H: 129
+  activation: sin
+  omega0: 15.0
+  dtype: float32
+  value_range:
+  - -1.0
+  - 1.0
+  note: M-float32-2k+1-SIREN
+  case_id: 7
+  seed: 1007
+- name: unaligned_prime_silu
+  N: 32771
+  H: 97
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: M-float32-prime-silu
+  case_id: 8
+  seed: 1008
+- name: unaligned_100003_96
+  N: 100003
+  H: 96
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -1.0
+  - 1.0
+  note: M-float32-100003-nonaligned
+  case_id: 9
+  seed: 1009
+- name: unaligned_255_511
+  N: 16385
+  H: 255
+  activation: tanh
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-bfloat16-2k+-1
+  case_id: 10
+  seed: 1010
+- name: vr_tiny_tanh
+  N: 16384
+  H: 128
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -0.01
+  - 0.01
+  note: S-float32-tiny-range
+  case_id: 11
+  seed: 1011
+- name: vr_sat_tanh
+  N: 16384
+  H: 128
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -10.0
+  - 10.0
+  note: S-float32-tanh-saturation
+  case_id: 12
+  seed: 1012
+- name: vr_highfreq_sin
+  N: 16384
+  H: 128
+  activation: sin
+  omega0: 60.0
+  dtype: float32
+  value_range:
+  - -3.0
+  - 3.0
+  note: S-float32-highfreq-sin-w60
+  case_id: 13
+  seed: 1013
+- name: vr_zero_silu
+  N: 8192
+  H: 64
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - 0.0
+  - 0.0
+  note: S-float32-all-zero
+  case_id: 14
+  seed: 1014
+- name: vr_asym_silu
+  N: 32768
+  H: 128
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -12.0
+  - 4.0
+  note: M-float32-asymmetric-silu
+  case_id: 15
+  seed: 1015
+- name: bf16_tanh_64k
+  N: 65536
+  H: 128
+  activation: tanh
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -2.0
+  - 2.0
+  note: M-bfloat16-tanh
+  case_id: 16
+  seed: 1016
+- name: fp16_silu_64k
+  N: 65536
+  H: 128
+  activation: silu
+  omega0: 1.0
+  dtype: float16
+  value_range:
+  - -2.0
+  - 2.0
+  note: M-float16-silu
+  case_id: 17
+  seed: 1017
+- name: sin_w1_narrow_h1
+  N: 131072
+  H: 1
+  activation: sin
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -3.14
+  - 3.14
+  note: S-float32-narrow-H1
+  case_id: 18
+  seed: 1018
+- name: tanh_wide_h1024
+  N: 4096
+  H: 1024
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: M-float32-wide-H1024
+  case_id: 19
+  seed: 1019
+- name: silu_bf16_prime
+  N: 49999
+  H: 193
+  activation: silu
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -3.0
+  - 3.0
+  note: M-bfloat16-prime-silu
+  case_id: 20
+  seed: 1020
 hidden_cases:
-  - name: tanh_256k_256
-    N: 262144
-    H: 256
-    activation: tanh
-    omega0: 1.0
-    seed: 201
-  - name: siren_non_aligned_100003_96
-    N: 100003
-    H: 96
-    activation: sin
-    omega0: 15.0
-    seed: 202
+- name: nkb_h01_tanh_1x1
+  N: 1
+  H: 1
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 101
+  uuid: M2-L1-01-H001
+  seed: 2001
+- name: nkb_h02_sin_1x7
+  N: 1
+  H: 7
+  activation: sin
+  omega0: 10.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 102
+  uuid: M2-L1-01-H002
+  seed: 2002
+- name: nkb_h03_silu_3x5
+  N: 3
+  H: 5
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 103
+  uuid: M2-L1-01-H003
+  seed: 2003
+- name: nkb_h04_tanh_16x13
+  N: 16
+  H: 13
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 104
+  uuid: M2-L1-01-H004
+  seed: 2004
+- name: nkb_h05_sin_37x29
+  N: 37
+  H: 29
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 105
+  uuid: M2-L1-01-H005
+  seed: 2005
+- name: nkb_h06_silu_64x32
+  N: 64
+  H: 32
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 106
+  uuid: M2-L1-01-H006
+  seed: 2006
+- name: nkb_h07_tanh_127x47
+  N: 127
+  H: 47
+  activation: tanh
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-bfloat16
+  case_id: 107
+  uuid: M2-L1-01-H007
+  seed: 2007
+- name: nkb_h08_sin_257x63
+  N: 257
+  H: 63
+  activation: sin
+  omega0: 15.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 108
+  uuid: M2-L1-01-H008
+  seed: 2008
+- name: nkb_h09_silu_513x64
+  N: 513
+  H: 64
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 109
+  uuid: M2-L1-01-H009
+  seed: 2009
+- name: nkb_h10_tanh_1021x79
+  N: 1021
+  H: 79
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 110
+  uuid: M2-L1-01-H010
+  seed: 2010
+- name: nkb_h11_sin_2049x96
+  N: 2049
+  H: 96
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 111
+  uuid: M2-L1-01-H011
+  seed: 2011
+- name: nkb_h12_silu_3331x113
+  N: 3331
+  H: 113
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 112
+  uuid: M2-L1-01-H012
+  seed: 2012
+- name: nkb_h13_tanh_4097x127
+  N: 4097
+  H: 127
+  activation: tanh
+  omega0: 1.0
+  dtype: float16
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float16
+  case_id: 113
+  uuid: M2-L1-01-H013
+  seed: 2013
+- name: nkb_h14_sin_6143x128
+  N: 6143
+  H: 128
+  activation: sin
+  omega0: 20.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 114
+  uuid: M2-L1-01-H014
+  seed: 2014
+- name: nkb_h15_silu_8191x160
+  N: 8191
+  H: 160
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 115
+  uuid: M2-L1-01-H015
+  seed: 2015
+- name: nkb_h16_tanh_12289x192
+  N: 12289
+  H: 192
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 116
+  uuid: M2-L1-01-H016
+  seed: 2016
+- name: nkb_h17_sin_16383x224
+  N: 16383
+  H: 224
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 117
+  uuid: M2-L1-01-H017
+  seed: 2017
+- name: nkb_h18_silu_24577x193
+  N: 24577
+  H: 193
+  activation: silu
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-bfloat16
+  case_id: 118
+  uuid: M2-L1-01-H018
+  seed: 2018
+- name: nkb_h19_tanh_32767x255
+  N: 32767
+  H: 255
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 119
+  uuid: M2-L1-01-H019
+  seed: 2019
+- name: nkb_h20_sin_49153x256
+  N: 49153
+  H: 256
+  activation: sin
+  omega0: 12.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 120
+  uuid: M2-L1-01-H020
+  seed: 2020
+- name: nkb_h21_silu_65535x257
+  N: 65535
+  H: 257
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 121
+  uuid: M2-L1-01-H021
+  seed: 2021
+- name: nkb_h22_tanh_81919x320
+  N: 81919
+  H: 320
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 122
+  uuid: M2-L1-01-H022
+  seed: 2022
+- name: nkb_h23_sin_98303x384
+  N: 98303
+  H: 384
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 123
+  uuid: M2-L1-01-H023
+  seed: 2023
+- name: nkb_h24_silu_131071x319
+  N: 131071
+  H: 319
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 124
+  uuid: M2-L1-01-H024
+  seed: 2024
+- name: nkb_h25_tanh_163841x256
+  N: 163841
+  H: 256
+  activation: tanh
+  omega0: 1.0
+  dtype: bfloat16
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-bfloat16
+  case_id: 125
+  uuid: M2-L1-01-H025
+  seed: 2025
+- name: nkb_h26_sin_196607x384
+  N: 196607
+  H: 384
+  activation: sin
+  omega0: 15.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 126
+  uuid: M2-L1-01-H026
+  seed: 2026
+- name: nkb_h27_silu_229379x512
+  N: 229379
+  H: 512
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 127
+  uuid: M2-L1-01-H027
+  seed: 2027
+- name: nkb_h28_tanh_262143x511
+  N: 262143
+  H: 511
+  activation: tanh
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-tanh-float32
+  case_id: 128
+  uuid: M2-L1-01-H028
+  seed: 2028
+- name: nkb_h29_sin_393217x256
+  N: 393217
+  H: 256
+  activation: sin
+  omega0: 30.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-sin-float32
+  case_id: 129
+  uuid: M2-L1-01-H029
+  seed: 2029
+- name: nkb_h30_silu_524287x512
+  N: 524287
+  H: 512
+  activation: silu
+  omega0: 1.0
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-silu-float32
+  case_id: 130
+  uuid: M2-L1-01-H030
+  seed: 2030

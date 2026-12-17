@@ -15,18 +15,22 @@ import torch.nn.functional as F
 def get_inputs(
     case_cfg: dict[str, Any],
     device: str | torch.device = "cpu",
-    dtype: torch.dtype = torch.float32,
+    dtype: torch.dtype | None = None,
 ) -> dict[str, Any]:
     g = torch.Generator(device="cpu").manual_seed(int(case_cfg.get("seed", 0)))
+    if dtype is None:
+        dtype = getattr(torch, str(case_cfg.get("dtype", "float32")))
     N = int(case_cfg["N"])
     H = int(case_cfg["H"])
     num_hidden = int(case_cfg.get("num_hidden", 3))
     nu = float(case_cfg.get("nu", 0.01 / math.pi))
     alpha = float(case_cfg.get("alpha", 1.0))
     activation = str(case_cfg.get("activation", "tanh"))
+    vr = case_cfg.get("value_range", [-1.0, 1.0])
+    lo, hi = float(vr[0]), float(vr[1])
 
-    # x in [-1, 1], t in [0, 1]
-    x_coord = torch.rand((N, 1), generator=g, dtype=torch.float64) * 2.0 - 1.0
+    # x in [lo, hi], t in [0, 1]
+    x_coord = torch.rand((N, 1), generator=g, dtype=torch.float64) * (hi - lo) + lo
     t_coord = torch.rand((N, 1), generator=g, dtype=torch.float64)
     xt = torch.cat((x_coord, t_coord), dim=1).to(device=device, dtype=dtype)
 

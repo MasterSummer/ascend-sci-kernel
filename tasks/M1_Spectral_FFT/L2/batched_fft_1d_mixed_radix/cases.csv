@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+batched_fft_1d_mixed_radix,1,pme_s_96,float32,"{""B"": 64, ""N"": 96}","[-1.0, 1.0]",1001,S-float32-PME-96(2^5*3)
+batched_fft_1d_mixed_radix,2,pme_s_120,float32,"{""B"": 256, ""N"": 120}","[-1.0, 1.0]",1002,S-float32-PME-120(2^3*3*5)
+batched_fft_1d_mixed_radix,3,weather_m_360,float32,"{""B"": 512, ""N"": 360}","[-1.0, 1.0]",1003,M-float32-weather-360(2^3*3^2*5)
+batched_fft_1d_mixed_radix,4,weather_l_720,float32,"{""B"": 1024, ""N"": 720}","[-2.0, 2.0]",1004,L-float32-weather-720(2^4*3^2*5)
+batched_fft_1d_mixed_radix,5,era5_xl_1440,float32,"{""B"": 1024, ""N"": 1440}","[-1.0, 1.0]",1005,XL-float32-ERA5-1440(2^5*3^2*5)
+batched_fft_1d_mixed_radix,6,odd_105_b17,float32,"{""B"": 17, ""N"": 105}","[-1.0, 1.0]",1006,S-float32-odd-105(3*5*7)-primeB
+batched_fft_1d_mixed_radix,7,radix7_210_b63,float32,"{""B"": 63, ""N"": 210}","[-1.0, 1.0]",1007,S-float32-radix7-210(2*3*5*7)-unalignedB
+batched_fft_1d_mixed_radix,8,odd_225_b127,float32,"{""B"": 127, ""N"": 225}","[-1.0, 1.0]",1008,S-float32-odd-225(3^2*5^2)-primeB
+batched_fft_1d_mixed_radix,9,radix7_420_b255,float32,"{""B"": 255, ""N"": 420}","[-1.0, 1.0]",1009,M-float32-radix7-420-unalignedB
+batched_fft_1d_mixed_radix,10,radix57_1050_b513,float32,"{""B"": 513, ""N"": 1050}","[-1.0, 1.0]",1010,M-float32-mixed-1050-unalignedB
+batched_fft_1d_mixed_radix,11,vr_tiny_144,float32,"{""B"": 256, ""N"": 144}","[-0.01, 0.01]",1011,S-float32-tiny-range
+batched_fft_1d_mixed_radix,12,vr_asym_180,float32,"{""B"": 256, ""N"": 180}","[-2.0, 10.0]",1012,S-float32-asymmetric-DC-heavy
+batched_fft_1d_mixed_radix,13,vr_zero_120,float32,"{""B"": 128, ""N"": 120}","[0.0, 0.0]",1013,S-float32-all-zero
+batched_fft_1d_mixed_radix,14,vr_wide_360,float32,"{""B"": 256, ""N"": 360}","[-100.0, 100.0]",1014,M-float32-wide-range
+batched_fft_1d_mixed_radix,15,vr_pos_only_240,float32,"{""B"": 512, ""N"": 240}","[0.5, 5.0]",1015,M-float32-positive-only
+batched_fft_1d_mixed_radix,16,single_b1_720,float32,"{""B"": 1, ""N"": 720}","[-1.0, 1.0]",1016,S-float32-B1-single-row
+batched_fft_1d_mixed_radix,17,pure_radix3_243,float32,"{""B"": 512, ""N"": 243}","[-1.0, 1.0]",1017,M-float32-pure-3^5
+batched_fft_1d_mixed_radix,18,pure_radix5_625,float32,"{""B"": 512, ""N"": 625}","[-1.0, 1.0]",1018,M-float32-pure-5^4
+batched_fft_1d_mixed_radix,19,pure_radix7_343,float32,"{""B"": 512, ""N"": 343}","[-1.0, 1.0]",1019,M-float32-pure-7^3
+batched_fft_1d_mixed_radix,20,large_2880_b1024,float32,"{""B"": 1024, ""N"": 2880}","[-1.0, 1.0]",1020,XL-float32-highres-2880

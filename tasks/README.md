@@ -1,6 +1,6 @@
-# `tasks/` 任务目录约定（草案，暂未定死）
+# `tasks/` 任务目录约定
 
-未来正式落地单题时，计划采用 **“目录对齐数学范式 + 协议对齐华为 `CANN Bench` + 文档吸收 `NPUKernelBench`”** 的混合约定：
+本目录采用 **“目录对齐数学范式 + Public 测例对标华为 `CANN Bench` + Hidden 测例对标华为 `NPUKernelBench`”** 的混合结构，且不与特定评测执行框架强绑定（评分规则仅作为建议记录于 [`docs/evaluation_guidelines.md`](../docs/evaluation_guidelines.md)）。
 
 ```text
 tasks/
@@ -8,10 +8,32 @@ tasks/
     └── <cann_level>/                # L1 ~ L5
         └── <op_name>/               # 与 catalog/operators_v2.csv 中的 op_name 严格一致
             ├── api_desc.md          # 数学公式、物理约定（相位/边界条件/单位）与输入输出契约
-            ├── spec.yaml            # 元信息（op_id, science_domains, dtypes, 误差容差 ULP/atol/rtol）
-            ├── cases.yaml           # Public 调试测例 + Hidden 泛化测例（防过拟合与作弊）
-            ├── golden.py            # 纯 PyTorch 参考实现（兼容 CPU/CUDA/torch_npu）
-            └── checks.py            # 可选：物理守恒律 / 对称性 / 实现诚实度（防偷调 autograd）校验
+            ├── spec.yaml            # 元信息（op_id, science_domains, dtypes, 误差容差 atol/rtol）
+            ├── cases.yaml           # 20 Public（CANN Bench 正交矩阵）+ 30 Hidden（NPUKernelBench 宽谱泛化）= 50 例
+            ├── cases.csv            # 与 cases.yaml 中 20 条 public_cases 严格同步的扁平表格视图
+            ├── golden.py            # 纯 PyTorch 参考实现（Host CPU FP64 真值，兼容 CPU/CUDA/torch_npu）
+            └── checks.py            # 可选：物理守恒律 / 对称性 / 实现诚实度校验
 ```
 
-> 当前阶段仍处于**算子收集与筛选期**，各数学范式子目录仅保留占位，待确认首批落地算子清单后再冻结单题 Schema 并编写自动化评测框架。
+## 当前已落地的 6 道种子题（共 300 条测例：120 Public + 180 Hidden）
+
+| 数学范式 | 级别 | 算子名 (`op_name`) | `op_id` | 测例规模 |
+| :--- | :---: | :--- | :--- | :---: |
+| `M1_Spectral_FFT` | L1 | `complex_spectral_trunc_mul` | `M1-L1-01` | 20 Public + 30 Hidden |
+| `M1_Spectral_FFT` | L2 | `batched_fft_1d_mixed_radix` | `M1-L2-01` | 20 Public + 30 Hidden |
+| `M1_Spectral_FFT` | L3 | `fno_2d_spectral_conv` | `M1-L3-04` | 20 Public + 30 Hidden |
+| `M2_Autodiff_PDE_PINN` | L1 | `pinn_activation_deriv_fused` | `M2-L1-01` | 20 Public + 30 Hidden |
+| `M2_Autodiff_PDE_PINN` | L3 | `batched_laplacian_autodiff` | `M2-L3-01` | 20 Public + 30 Hidden |
+| `M2_Autodiff_PDE_PINN` | L3 | `time_dependent_burgers_heat_residual` | `M2-L3-07` | 20 Public + 30 Hidden |
+
+## 本地 Golden 与测例一致性校验
+
+```bash
+# 快速校验（全部 6 题 self_test + 20P/30H schema 与 cases.csv 一致性 + 非 XL 测例运行）
+python3 scripts/verify_goldens.py
+
+# 全量校验（在 CPU 上执行全部 300 条 Public + Hidden 测例）
+python3 scripts/verify_goldens.py --full
+```
+
+> 其余数学范式子目录（`M3`–`M6`）目前保留占位，待首批旗舰主线算子在 Ascend NPU 端完成闭环验证后逐步扩展；9 个 FP64 主导算子已在 `catalog/operators_v2.csv` 中标记为 `Extended_FP64_Deferred` 暂缓落地。

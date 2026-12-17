@@ -11,12 +11,30 @@ from typing import Any
 import torch
 
 
+def _sample_tensor(
+    shape: tuple[int, ...],
+    g: torch.Generator,
+    value_range: list[float] | None,
+    device: str | torch.device,
+    dtype: torch.dtype,
+    scale: float = 1.0,
+) -> torch.Tensor:
+    if value_range is not None:
+        lo, hi = float(value_range[0]), float(value_range[1])
+        t = torch.rand(shape, generator=g, dtype=torch.float64) * (hi - lo) + lo
+    else:
+        t = torch.randn(shape, generator=g, dtype=torch.float64) * scale
+    return t.to(device=device, dtype=dtype)
+
+
 def get_inputs(
     case_cfg: dict[str, Any],
     device: str | torch.device = "cpu",
-    dtype: torch.dtype = torch.float32,
+    dtype: torch.dtype | None = None,
 ) -> dict[str, torch.Tensor]:
     g = torch.Generator(device="cpu").manual_seed(int(case_cfg.get("seed", 0)))
+    if dtype is None:
+        dtype = getattr(torch, str(case_cfg.get("dtype", "float32")))
     B = int(case_cfg["B"])
     C_in = int(case_cfg["C_in"])
     C_out = int(case_cfg["C_out"])
@@ -26,14 +44,12 @@ def get_inputs(
     M2 = int(case_cfg["M2"])
     assert 2 * M1 <= H and M2 <= W_f, "Invalid mode truncation bounds"
 
+    vr = case_cfg.get("value_range")
     scale = 1.0 / math.sqrt(C_in)
-    x = torch.randn((B, C_in, H, W_f, 2), generator=g, dtype=torch.float64).to(device=device, dtype=dtype)
-    w1 = (torch.randn((C_in, C_out, M1, M2, 2), generator=g, dtype=torch.float64) * scale).to(
-        device=device, dtype=dtype
-    )
-    w2 = (torch.randn((C_in, C_out, M1, M2, 2), generator=g, dtype=torch.float64) * scale).to(
-        device=device, dtype=dtype
-    )
+    x = _sample_tensor((B, C_in, H, W_f, 2), g, vr, device, dtype, scale=1.0)
+    w_vr = [vr[0] * scale, vr[1] * scale] if vr is not None else None
+    w1 = _sample_tensor((C_in, C_out, M1, M2, 2), g, w_vr, device, dtype, scale=scale)
+    w2 = _sample_tensor((C_in, C_out, M1, M2, 2), g, w_vr, device, dtype, scale=scale)
     return {"x": x, "w1": w1, "w2": w2}
 
 
