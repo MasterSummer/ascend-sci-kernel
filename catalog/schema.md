@@ -1,6 +1,6 @@
 # `operators_v2.csv` 字段字典与枚举规范
 
-本文件定义了 [`operators_v2.csv`](./operators_v2.csv) 的 20 个标准字段，用于将**底层计算数学范式**、**上层科学应用域**、**知名工作溯源**与**华为 CANN Bench / MindScience 适配属性**彻底解耦。
+本文件定义了 [`operators_v2.csv`](./operators_v2.csv) 的 21 个标准字段，用于将**底层计算数学范式**、**上层科学应用域**、**知名工作溯源**与**华为 CANN Bench / MindScience 适配属性**彻底解耦。
 
 | # | 字段名 | 类型 / 枚举约定 | 说明 |
 | :-: | :--- | :--- | :--- |
@@ -15,12 +15,13 @@
 | 9 | `application_scenarios` | 中文场景描述 | 该算子可落地的具体跨学科科研与工业应用场景。 |
 | 10 | `mindscience_suites` | 分号 `;` 分隔多标签 | 对应的华为生态落点：`CANN_ops-fft`, `MindFlow`, `MindElec`, `MindEarth`, `MindSPONGE`, `MindChemistry`, `MindQuantum`, `General_AI4Sci`。 |
 | 11 | `ascend_batch` | `Batch1_NPU_Friendly` \| `Batch2_NPU_Challenge` | 面向华为 `CANN Bench` 的分批合入建议：`Batch1` 规则/融合友好、易出亮眼加速比；`Batch2` 稀疏/动态/高阶导/FP64 硬骨头、用于牵引 CANN 演进。 |
-| 12 | `compute_pattern` | `Cube_Bound` \| `Vector_Bound` \| `Memory_Bound` \| `Launch_Bound` \| `Irregular_Sparse` \| `Hybrid_Cube_Vector` | 底层硬件执行特征，指导 CUDA Shared Memory / Tensor Core 与 Ascend UB / Cube 优化方向。 |
-| 13 | `grad_requirement` | `Forward_Only` \| `Fwd_Bwd` \| `2nd_Order_Autodiff` \| `Implicit_Adjoint` | 自动微分/反向要求；其中 `2nd_Order_Autodiff` 需配合诚实度审计，禁止回退 `torch.autograd.grad`。 |
-| 14 | `dtypes` | 精度列表 | 典型数值精度（如 `FP16/BF16`, `FP32`, `FP64`, `Complex64`, `Complex128`），重点标识科学计算刚需的 FP64/复数。 |
-| 15 | `typical_shapes` | 规模描述 | 真实模型的典型张量尺度，后续直接用于编写 `cases.yaml` 的 Public 与 Hidden 测例。 |
-| 16 | `source_models` | 逗号分隔 | 真实开源 AI4Sci 标杆模型溯源。 |
-| 17 | `landmark_work` | 论文/系统 + 顶刊/顶会年份 + 用途 | 最具代表性的知名工作（如 `AlphaFold 3 (Nature 2024)`、`Pangu-Weather (Nature 2023)`、`TurboFNO (SC 2025)`、`Forward Laplacian (NMI 2024)` 等）。 |
-| 18 | `reference_libs_issues` | 逗号分隔 | 已有大厂/社区定制加速库、已有 Benchmark 或真实 GitHub Issue 证据。 |
-| 19 | `math_core` | 一句话公式/算法 | 算子的数学定义与核心计算流程。 |
-| 20 | `selection_rationale` | 中文说明 | 选择理由、查重结论及与通用 Benchmark 的差异化价值。 |
+| 12 | `golden_mode` | `Mode_A` \| `Mode_A_CacheLarge` \| `Mode_B` | 金标准获取方式：`Mode_A` 纯 PyTorch/SciPy 宿主机 CPU 现算；`Mode_A_CacheLarge` 中小测例走 Mode A、超大 Hidden 测例可选缓存 `.pt`；`Mode_B` 离线由权威 C++/CUDA 库固化 Golden 数据包。 |
+| 13 | `compute_pattern` | `Cube_Bound` \| `Vector_Bound` \| `Memory_Bound` \| `Launch_Bound` \| `Irregular_Sparse` \| `Hybrid_Cube_Vector` | 底层硬件执行特征，指导 CUDA Shared Memory / Tensor Core 与 Ascend UB / Cube 优化方向。 |
+| 14 | `grad_requirement` | `Forward_Only` \| `Fwd_Bwd` \| `2nd_Order_Autodiff` \| `Implicit_Adjoint` | 自动微分/反向要求；其中 `2nd_Order_Autodiff` 需配合诚实度审计，禁止回退 `torch.autograd.grad`。 |
+| 15 | `dtypes` | 精度列表 | 典型数值精度（如 `FP16/BF16`, `FP32`, `FP64`, `Complex64`, `Complex128`），重点标识科学计算刚需的 FP64/复数。 |
+| 16 | `typical_shapes` | 规模描述 | 真实模型的典型张量尺度，后续直接用于编写 `cases.yaml` 的 Public 与 Hidden 测例。 |
+| 17 | `source_models` | 逗号分隔 | 真实开源 AI4Sci 标杆模型溯源。 |
+| 18 | `landmark_work` | 论文/系统 + 顶刊/顶会年份 + 用途 | 最具代表性的知名工作（如 `AlphaFold 3 (Nature 2024)`、`Pangu-Weather (Nature 2023)`、`TurboFNO (SC 2025)`、`Forward Laplacian (NMI 2024)` 等）。 |
+| 19 | `reference_libs_issues` | 逗号分隔 | 已有大厂/社区定制加速库、已有 Benchmark 或真实 GitHub Issue 证据。 |
+| 20 | `math_core` | 一句话公式/算法 | 算子的数学定义与核心计算流程。 |
+| 21 | `selection_rationale` | 中文说明 | 选择理由、查重结论及与通用 Benchmark 的差异化价值。 |
