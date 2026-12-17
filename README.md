@@ -31,6 +31,7 @@ ascend-sci-kernel/
 │   ├── operators_backlog_non_pytorch.csv   # 10 个仅含 C/C++/CUDA 上游库的库存备用算子（不列入主基准，确保 100% 兼容 CANN Bench）
 │   └── schema.md                           # CSV 字段字典与枚举值规范
 ├── docs/
+│   ├── ask_overview.md              # ★ ASK（ascend-sci-kernel）一页式精简总览（Task / Case / Golden）
 │   ├── design_report_v2.md          # ★ 综合设计总报告（遴选标准、来源查重、分类体系、纯 PyTorch 金标准方案）
 │   ├── taxonomy_v2.md               # v2 分类总纲、查重审计与华为 CANN Bench 分批合入路线图
 │   ├── operator_domains_and_works.md# 69 个主基准算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
