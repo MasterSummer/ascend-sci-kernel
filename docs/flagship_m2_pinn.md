@@ -5,15 +5,11 @@
 
 ---
 
-## 1. L1 $\rightarrow$ L5 进阶脉络（共 19 题，7 个 P0 + 10 个 P1 + 2 个 P2）
+## 1. L1 $\rightarrow$ L5 进阶脉络（共 19 题，7 个 P0 + 10 个 P1 + 2 个 P2；按 `CANN Bench` 硬件口径：纯 Vector 激活导数归 L1，凡内嵌 MLP/投影矩阵乘 Cube 的算子统一归 L3–L5）
 
 | 级别 | `op_id` | 算子名 | 细分族 | 优先级 | 硬件优化核心考察点 |
 | :-: | :--- | :--- | :--- | :-: | :--- |
-| **L1** | `M2-L1-01` | `pinn_activation_deriv_fused` | PINN_Primitive | **P0** | 单次访存在寄存器同步算出光滑激活（`tanh`/`sin`/`SiLU`）的 $(y, y', y'')$ |
-| **L1** | `M2-L1-02` | `fourier_feature_encoding_deriv` | PINN_Primitive | P1 | 随机傅里叶特征 $[\cos(Bx),\sin(Bx)]$ 及其解析一/二阶导融合（现代多尺度 PINN 标配） |
-| **L2** | `M2-L2-01` | `batched_spatial_gradient_jvp` | 1st_Order_Deriv | **P0** | MLP 前向 + 一阶空间梯度 $\nabla_x u$ 解析/前向融合，消除 Autograd 建图 |
-| **L2** | `M2-L2-02` | `normal_derivative_boundary` | 1st_Order_Deriv | P1 | Neumann/Robin 物理边界法向导数 $\nabla u\cdot\mathbf{n}(x)$ 单次前向 JVP 融合 |
-| **L2** | `M2-L2-03` | `stiff_ode_chemical_kinetics_residual` | Variational_Inverse_ODE | P1 | 刚性多组分化学/生物 ODE 残差 $\frac{d\mathbf{y}}{dt}-f(\mathbf{y},t)$ + 质量守恒（需 FP64） |
+| **L1** | `M2-L1-01` | `pinn_activation_deriv_fused` | PINN_Primitive | **P0** | 纯 Vector 单次访存在寄存器同步算出光滑激活（`tanh`/`sin`/`SiLU`）的 $(y, y', y'')$ |
 | **L3** | `M2-L3-01` | `batched_laplacian_autodiff` | 2nd_Order_Deriv | **P0** | 标量场二阶拉普拉斯 $\nabla^2 u$ 融合核（支持 MLP / SIREN），直击 `pytorch#91469` |
 | **L3** | `M2-L3-02` | `batched_jacobian_autodiff` | 1st_Order_Deriv | P1 | 矢量场完整 Jacobian $\mathbf{J}_{ij}=\partial u_i/\partial x_j$ 单 Pass 融合，直击 `pytorch#176077` |
 | **L3** | `M2-L3-03` | `vector_convection_divergence` | 1st_Order_Deriv | P1 | 流体散度 $\nabla\cdot\mathbf{u}$ + 非线性对流项 $(\mathbf{u}\cdot\nabla)\mathbf{u}$ 共享导数融合 |
@@ -21,6 +17,10 @@
 | **L3** | `M2-L3-05` | `vector_curl_maxwell_residual` | PDE_Residual_Strong | **P0** | 3D 电磁旋度 $\nabla\times\mathbf{E}$ 与 Maxwell 方程残差融合（**直连华为 `MindElec`**） |
 | **L3** | `M2-L3-06` | `mesh_cotangent_laplacian_gradient` | 2nd_Order_Deriv | P2 | 非结构化三角/四面体网格离散余切拉普拉斯与梯度（`PhysicsNeMo-Mesh`） |
 | **L3** | `M2-L3-07` | `time_dependent_burgers_heat_residual` | PDE_Residual_Strong | **P0** | 时变 Burgers/热传导轻量时空混合残差（$\partial_t u + u\partial_x u - \nu\partial_{xx}u$），衔接原语与 NS |
+| **L3** | `M2-L3-08` | `fourier_feature_encoding_deriv` | PINN_Primitive | P1 | 随机傅里叶特征投影 $Bx$（Cube）+ $[\cos(Bx),\sin(Bx)]$ 解析一/二阶导融合（Vector） |
+| **L3** | `M2-L3-09` | `batched_spatial_gradient_jvp` | 1st_Order_Deriv | **P0** | MLP 前向（Cube）+ 一阶空间梯度 $\nabla_x u$ 解析/前向融合（Vector），消除 Autograd 建图 |
+| **L3** | `M2-L3-10` | `normal_derivative_boundary` | 1st_Order_Deriv | P1 | MLP 前向（Cube）+ Neumann/Robin 物理边界法向导数 $\nabla u\cdot\mathbf{n}(x)$ 单次前向 JVP 融合 |
+| **L3** | `M2-L3-11` | `stiff_ode_chemical_kinetics_residual` | Variational_Inverse_ODE | P1 | 刚性多组分化学/生物 ODE 残差 $\frac{d\mathbf{y}}{dt}-f(\mathbf{y},t)$ + 质量守恒（FP64 拓展，暂不做） |
 | **L4** | `M2-L4-01` | `pinn_navier_stokes_residual` | PDE_Residual_Strong | **P0** | 端到端 2D/3D Navier-Stokes PINN 残差（MLP/SIREN + 1/2 阶导 + 动量/连续性方程 + 参数反向梯度，**直连 `MindFlow`**） |
 | **L4** | `M2-L4-02` | `deep_ritz_contact_interface_residual` | Variational_Inverse_ODE | P1 | Deep Ritz 变分能量泛函、接触力学不等式与不连续界面跳跃残差 |
 | **L4** | `M2-L4-03` | `inverse_pinn_param_identification_step` | Variational_Inverse_ODE | P1 | 反问题 PINN：同步计算 PDE 残差 + 稀疏观测损失对网络权重和未知物理参数（$\nu, c(x)$）的耦合梯度 |

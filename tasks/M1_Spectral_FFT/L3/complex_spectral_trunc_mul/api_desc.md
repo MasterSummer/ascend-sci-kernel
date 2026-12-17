@@ -1,6 +1,6 @@
-# `M1-L1-01`: `complex_spectral_trunc_mul`
+# `M1-L3-08`: `complex_spectral_trunc_mul`
 
-- **主分类 / 级别**：`M1_Spectral_FFT` / `L1`（P0，昇腾高适配 Batch1）
+- **主分类 / 级别**：`M1_Spectral_FFT` / `L3`（P0，昇腾高适配 Batch1）
 - **来源模型与代表工作**：FNO (*ICLR 2021*)、TurboFNO (*SC 2025*)、AFNO (*ICLR 2022*)
 
 ## 数学定义

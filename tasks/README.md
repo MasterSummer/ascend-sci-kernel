@@ -19,9 +19,9 @@ tasks/
 
 | 数学范式 | 级别 | 算子名 (`op_name`) | `op_id` | 测例规模 |
 | :--- | :---: | :--- | :--- | :---: |
-| `M1_Spectral_FFT` | L1 | `complex_spectral_trunc_mul` | `M1-L1-01` | 20 Public + 30 Hidden |
 | `M1_Spectral_FFT` | L2 | `batched_fft_1d_mixed_radix` | `M1-L2-01` | 20 Public + 30 Hidden |
 | `M1_Spectral_FFT` | L3 | `fno_2d_spectral_conv` | `M1-L3-04` | 20 Public + 30 Hidden |
+| `M1_Spectral_FFT` | L3 | `complex_spectral_trunc_mul` | `M1-L3-08` | 20 Public + 30 Hidden |
 | `M2_Autodiff_PDE_PINN` | L1 | `pinn_activation_deriv_fused` | `M2-L1-01` | 20 Public + 30 Hidden |
 | `M2_Autodiff_PDE_PINN` | L3 | `batched_laplacian_autodiff` | `M2-L3-01` | 20 Public + 30 Hidden |
 | `M2_Autodiff_PDE_PINN` | L3 | `time_dependent_burgers_heat_residual` | `M2-L3-07` | 20 Public + 30 Hidden |

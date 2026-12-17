@@ -1,4 +1,4 @@
-"""Golden reference for M1-L1-01: complex_spectral_trunc_mul.
+"""Golden reference for M1-L3-08: complex_spectral_trunc_mul.
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -110,7 +110,7 @@ def self_test() -> None:
         eps=1e-6,
         atol=1e-6,
     )
-    print("[PASS] M1-L1-01 complex_spectral_trunc_mul self_test")
+    print("[PASS] M1-L3-08 complex_spectral_trunc_mul self_test")
 
 
 if __name__ == "__main__":

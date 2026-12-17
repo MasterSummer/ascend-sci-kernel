@@ -6,9 +6,8 @@
 
 | 编号 | 算子名 | 级别 | 优先级 | 金标准模式 | 精度 | 适用科学领域与具体场景 | 知名代表工作（顶刊/顶会/年份）及用途 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- | :--- |
-| `M1-L1-01` | `complex_spectral_trunc_mul` | L1 | **P0** | `Mode_A` | `FP32/Complex64` | 流体/气象神经算子、基因组长卷积、分子长程静电、地震波频域滤波 | FNO (Li et al., ICLR 2021) / TurboFNO (SC 2025) — 在频域对低频模式做截断与复数权重乘法 |
-| `M1-L1-02` | `batched_fft_1d_small_shared` | L1 | **P0** | `Mode_A` | `FP32/Complex64` | 所有多维 FFT 底座、音频/雷达/地震波信号处理、电磁频谱分析、气象经度变换 | cuFFT / 华为 CANN ops-fft (Stockham NPU FFT) — 片上小尺寸 1D 蝶形变换构成多维谱方法基石 |
 | `M1-L2-01` | `batched_fft_1d_mixed_radix` | L2 | **P0** | `Mode_A` | `FP32/Complex64` | 全球气象网格(720×1440)、分子模拟 PME 网格(96/120/144)、射电天文与医疗成像 | FourCastNet (Pathak et al., 2022) / OpenMM & MindSPONGE PME — 非 2 幂次真实物理网格的混合基数 FFT |
+| `M1-L2-03` | `batched_fft_1d_small_shared` | L2 | **P0** | `Mode_A` | `FP32/Complex64` | 所有多维 FFT 底座、音频/雷达/地震波信号处理、电磁频谱分析、气象经度变换 | cuFFT / 华为 CANN ops-fft (Stockham NPU FFT) — 片上小尺寸 1D 蝶形变换构成多维谱方法基石 |
 | `M1-L3-01` | `batched_rfft_irfft_2d_3d_mixed_radix` | L3 | **P0** | `Mode_A` | `FP32/Complex64` | 3D 湍流仿真、分子动力学长程静电(PME)、量子化学 DFT、地震波正演与医学成像 | Metal-Sci (ICML DL4Code) / FNO (ICLR 2021) / gpu4pyscf (JCTC 2025) — 2D/3D 科学网格通用正逆实数 FFT |
 | `M1-L3-02` | `stockham_matrix_fft_tensorcore` | L3 | **P0** | `Mode_A` | `FP16/BF16/FP32` | 超长基因组序列、高分辨率气象/流体谱求解器、昇腾 NPU/GPU 矩阵核加速信号处理 | FlashFFTConv (Fu et al., ICLR 2024) & 华为 CANN ops-fft — 用 Bailey 四步法/Stockham 矩阵分解把 FFT 搬上 Tensor Core/Cube |
 | `M1-L3-03` | `dct_dst_fast_poisson_solver` | L3 | **P0** | `Mode_A` | `FP32` | 不可压缩流体 CFD 压力投影、芯片热/静电场泊松求解、图像处理无缝融合 | 不可压缩 Navier-Stokes 投影法求解器 / MindFlow — 在 Neumann/Dirichlet 壁面边界下 O(N log N) 解泊松方程 |
@@ -16,6 +15,7 @@
 | `M1-L3-05` | `real_spherical_harmonic_transform` | L3 | **P0** | `Mode_A` | `FP32` | 全球中短期气象预报、气候长期模拟、天体物理宇宙微波背景(CMB)与行星大气仿真 | SFNO / FourCastNet v2 (Bonev et al., ICML 2023, NVIDIA torch-harmonics) — 用球面谐波解决全球经纬网格两极奇点 |
 | `M1-L3-06` | `afno_block_diag_spectral_mlp` | L3 | P1 | `Mode_A` | `FP16/FP32/Complex64` | 全球高分辨率气象预报、多通道视觉/遥感科学图像、大规模物理场时空预测 | AFNO (Guibas et al., ICLR 2022) & FourCastNet (2022) — 频域块对角 MLP + 软阈值实现全球 0.25° 气象预报 |
 | `M1-L3-07` | `wavelet_2d_3d_dwt_wno` | L3 | P1 | `Mode_A` | `FP32` | 含激波/裂纹/不连续介质的流体与固体 PDE、地震勘探反演、天文图像去噪 | Wavelet Neural Operator / WNO (Tripura & Chakraborty, 2022) & WDNO (ICLR 2025) — 用局部化小波克服 FNO 周期性缺陷 |
+| `M1-L3-08` | `complex_spectral_trunc_mul` | L3 | **P0** | `Mode_A` | `FP32/Complex64` | 流体/气象神经算子、基因组长卷积、分子长程静电、地震波频域滤波 | FNO (Li et al., ICLR 2021) / TurboFNO (SC 2025) — 在频域对低频模式做截断与复数通道 CGEMM 权重乘法 |
 | `M1-L4-01` | `flash_fft_long_conv` | L4 | **P0** | `Mode_A_CacheLarge` | `BF16/FP32` | 全基因组 DNA 建模(百万碱基上下文)、长周期气象/天文时序、长音频与生物信号 | Evo 2 (Arc Institute / NVIDIA, Nature 2026) & FlashFFTConv (ICLR 2024) — 支撑 1M–4M 碱基单核苷酸分辨率基因组大模型 |
 | `M1-L4-02` | `nufft_2d_3d_kaiser_bessel` | L4 | **P0** | `Mode_B` | `FP32/Complex64` | 冷冻电镜(Cryo-EM)三维蛋白重构、非笛卡尔 MRI 快速重建、射电天文干涉成像(VLBI) | CryoDRGN (Zhong et al., Nature Methods 2021) & cuFINUFFT (Shih et al., IPDPSW 2021 Best Paper) — 非均匀采样点的可微频域重建 |
 | `M1-L4-03` | `fno_3d_spectral_conv` | L4 | P1 | `Mode_A_CacheLarge` | `FP32/Complex64` | 3D 湍流演化解算、航空航天 3D 流场代理模型、3D 弹性波/地震传播预测 | 3D-FNO (Li et al., ICLR 2021) / NVIDIA PhysicsNeMo — 直接在 3D 时空体积场学习全局频域算子映射 |
@@ -28,9 +28,6 @@
 | 编号 | 算子名 | 级别 | 优先级 | 金标准模式 | 精度 | 适用科学领域与具体场景 | 知名代表工作（顶刊/顶会/年份）及用途 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- | :--- |
 | `M2-L1-01` | `pinn_activation_deriv_fused` | L1 | **P0** | `Mode_A` | `FP32` | 所有 PINN 物理场网络、隐式神经表示(INR)、高频波场(声学/电磁/地震波)拟合 | SIREN (Sitzmann et al., NeurIPS 2020) & PINNs (Raissi et al., JCP 2019) — 光滑激活及一二阶导是 PINN 精度基石 |
-| `M2-L1-02` | `fourier_feature_encoding_deriv` | L1 | P1 | `Mode_A` | `FP32` | 多尺度湍流/传热、高频电磁散射、高频地质波场与复杂几何物理场建模 | Fourier Features (Tancik et al., NeurIPS 2020) & Wang et al. (CMAME 2021) — 克服 PINN 低频谱偏差(Spectral Bias) |
-| `M2-L2-01` | `batched_spatial_gradient_jvp` | L2 | **P0** | `Mode_A` | `FP32` | 热传导通量计算、一阶平流/输运方程、势能场求保守力、所有物理场梯度提取 | PINNs (Raissi et al., JCP 2019) & SciKernelBench (AI4Physics@ICML 2026) — 最基础的一阶空间物理导数算子 |
-| `M2-L2-02` | `normal_derivative_boundary` | L2 | P1 | `Mode_A` | `FP32` | 散热片/发动机热流边界(Neumann)、固体力学表面载荷、声学硬壁面反射条件 | TorchPhysics / SciKernelBench (AI4Physics@ICML 2026) — 物理边值问题法向导数约束的标准原语 |
 | `M2-L3-01` | `batched_laplacian_autodiff` | L3 | **P0** | `Mode_A` | `FP32` | 热传导、泊松/静电场、流体粘性扩散项、量子薛定谔方程与几乎所有二阶椭圆/抛物 PDE | PINNs (Raissi et al., JCP 2019) & SciKernelBench (ICML 2026 Workshop) — 二阶 PDE 最核心算子，也是 torch.compile 最大盲区 |
 | `M2-L3-02` | `batched_jacobian_autodiff` | L3 | P1 | `Mode_A` | `FP32` | 连续介质力学变形梯度、多变量耦合流体/等离子体方程、动力学系统稳定性分析 | DeepXDE (Lu et al., SIAM Review 2021) & SciKernelBench (ICML 2026 Workshop) — 矢量物理场全 Jacobian 计算 |
 | `M2-L3-03` | `vector_convection_divergence` | L3 | P1 | `Mode_A` | `FP32` | 不可压缩流体质量守恒、气动外形绕流、大气对流与激波 Burgers 方程 | MindFlow (华为昇思流体套件) & SciKernelBench (ICML 2026 Workshop) — Navier-Stokes 非线性对流与散度项 |
@@ -38,6 +35,9 @@
 | `M2-L3-05` | `vector_curl_maxwell_residual` | L3 | **P0** | `Mode_A` | `FP32` | 芯片封装电磁兼容(EMC)、5G/6G 天线辐射、光子晶体与超表面电磁波仿真 | 华为 MindElec (昇思电磁仿真套件) & MaxwellNet — 3D 电磁场旋度与时谐/时域 Maxwell 方程残差 |
 | `M2-L3-06` | `mesh_cotangent_laplacian_gradient` | L3 | P2 | `Mode_A` | `FP32` | CAD 复杂曲面流体/热仿真、计算机图形学几何处理、心脏电生理曲面 PDE | NVIDIA PhysicsNeMo-Mesh (原 Modulus) — 直接在三角/四面体网格上定义离散微分算子 |
 | `M2-L3-07` | `time_dependent_burgers_heat_residual` | L3 | **P0** | `Mode_A` | `FP32` | 瞬态热传导演化、1D/2D 粘性激波 Burgers 方程、对流-扩散瞬态输运问题 | PINNs (Raissi et al., JCP 2019) & SciKernelBench (AI4Physics@ICML 2026) — 空间二阶导与时间一阶导耦合的轻量化时变 PDE 标杆 |
+| `M2-L3-08` | `fourier_feature_encoding_deriv` | L3 | P1 | `Mode_A` | `FP32` | 多尺度湍流/传热、高频电磁散射、高频地质波场与复杂几何物理场建模 | Fourier Features (Tancik et al., NeurIPS 2020) & Wang et al. (CMAME 2021) — 克服 PINN 低频谱偏差(Spectral Bias) |
+| `M2-L3-09` | `batched_spatial_gradient_jvp` | L3 | **P0** | `Mode_A` | `FP32` | 热传导通量计算、一阶平流/输运方程、势能场求保守力、所有物理场梯度提取 | PINNs (Raissi et al., JCP 2019) & SciKernelBench (AI4Physics@ICML 2026) — 最基础的一阶空间物理导数算子 |
+| `M2-L3-10` | `normal_derivative_boundary` | L3 | P1 | `Mode_A` | `FP32` | 散热片/发动机热流边界(Neumann)、固体力学表面载荷、声学硬壁面反射条件 | TorchPhysics / SciKernelBench (AI4Physics@ICML 2026) — 物理边值问题法向导数约束的标准原语 |
 | `M2-L4-01` | `pinn_navier_stokes_residual` | L4 | **P0** | `Mode_A` | `FP32` | 工业管道/机翼/汽车流场重建、心血管血流仿真、涡激振动流体预测 | PINNs (Raissi et al., JCP 2019) & 华为 MindFlow / SciKernelBench (ICML 2026) — 流体力学最具代表性的完整 PINN 残差 |
 | `M2-L4-02` | `deep_ritz_contact_interface_residual` | L4 | P1 | `Mode_A` | `FP32` | 材料相场演化、齿轮/轴承接触力学、多相流与复合材料不连续界面 PDE | Deep Ritz Method (Weinan E & Yu, Commun. Math. Stat. 2018) & SciKernelBench (ICML 2026) — 变分能量最小化与界面/接触约束 |
 | `M2-L4-03` | `inverse_pinn_param_identification_step` | L4 | P1 | `Mode_A` | `FP32` | 地震波地下介质波速反演、无损探伤缺陷识别、流体粘性系数与边界热源反推 | Hidden Fluid Mechanics (Raissi et al., Science 2020) — 仅靠少量浓度观测反演完整 3D 速度与压力场 |
@@ -53,8 +53,8 @@
 | `M3-L1-01` | `radial_bessel_cutoff_basis` | L1 | **P0** | `Mode_A` | `FP32` | 固态电池/催化剂/合金材料势函数、有机小分子构象能量预测、分子对接 | DimeNet (Gasteiger et al., ICLR 2020) & MACE (NeurIPS 2022) — 用贝塞尔径向基与平滑截断编码原子间距 |
 | `M3-L2-01` | `spherical_harmonics_3d` | L2 | **P0** | `Mode_A` | `FP32` | 所有 3D 旋转等变分子/材料 GNN、蛋白质 3D 结构表征、点云 3D 几何感知 | Tensor Field Networks (Thomas et al., 2018) & NVIDIA cuEquivariance — 将 3D 方向矢量投影到 SO(3) 球谐基 |
 | `M3-L2-02` | `wigner_d_rotation` | L2 | P1 | `Mode_A` | `FP32` | 大规模异相催化材料筛选(OC20/OC22)、通用原子基础模型、高阶角动量分子力场 | eSCN (Passaro & Zitnick, ICML 2023) & EquiformerV2 (ICLR 2024) — 动态旋转特征以将 SO(3) 卷积降阶为 SO(2) |
-| `M3-L2-03` | `irreps_layout_transpose_linear` | L2 | P1 | `Mode_A` | `BF16/FP32` | 高通量材料计算、大规模分子动力学 MLIP 推理加速 | NVIDIA cuEquivariance (2024–2025) — 改变不可约表示内存排布(ir_mul)以释放 GPU 合并访存带宽 |
 | `M3-L3-01` | `deepmd_tabulate_descriptor` | L3 | P1 | `Mode_B` | `FP32` | 亿级原子大规模分子动力学(水相变、合金凝固、核材料辐照损伤模拟) | DeePMD-kit (Lu et al., Gordon Bell Prize 2020 / CPC 2021) — 多项式查表压缩核支撑破纪录的亿原子第一性原理精度 MD |
+| `M3-L3-02` | `irreps_layout_transpose_linear` | L3 | P1 | `Mode_A` | `BF16/FP32` | 高通量材料计算、大规模分子动力学 MLIP 推理加速 | NVIDIA cuEquivariance (2024–2025) — 改变不可约表示内存排布(ir_mul)以释放 GPU 合并访存带宽 |
 | `M3-L4-01` | `cg_channelwise_tensor_product` | L4 | **P0** | `Mode_A_CacheLarge` | `FP32` | 通用机器学习力场(电池/催化/MOF/药物分子)、分子对接与 3D 分子生成 | NequIP (Batzner et al., Nature Communications 2022) & OpenEquivariance (SIAM ACDA 2025) — 等变 GNN 核心算子，占时常超 50% |
 | `M3-L4-02` | `cg_fully_connected_tp_conv` | L4 | P1 | `Mode_A_CacheLarge` | `FP32` | 蛋白质-小分子盲对接、多体催化剂力场、3D 等变扩散生成模型 | DiffDock (Corso et al., ICLR 2023) & NVIDIA cuEquivariance — 融合全连接 CG 张量积与边聚合以防显存溢出 |
 | `M3-L4-03` | `mace_symmetric_contraction` | L4 | **P0** | `Mode_A_CacheLarge` | `FP32` | 跨元素周期表通用原子势(MACE-MP-0)、有机分子力场(MACE-OFF)、极化材料模拟 | MACE (Batatia et al., NeurIPS 2022) — 通过高阶对称张量缩并仅用两层消息传递即可达到超高力场精度 |
@@ -103,7 +103,7 @@
 | :--- | :--- | :--- | :-: | :-: | :--- | :--- | :--- |
 | `M1-L2-02` | `chebyshev_spectral_diff_transform` | `M1_Spectral_FFT` | L2 | `Mode_A` | `FP64/FP32` | 壁面湍流边界层、流体管道仿真、固体力学高精度非周期 PDE 谱元法(SEM) | Dedalus / Shen 等 Chebyshev 伪谱法框架 — 在非周期边界利用 Chebyshev-Gauss-Lobatto 点实现指数级收敛 |
 | `M1-L5-02` | `batched_fft_3d_fp64_high_precision` | `M1_Spectral_FFT` | L5 | `Mode_A_CacheLarge` | `FP64/Complex128` | 量子化学周期性 DFT 密度拟合、流体直接数值模拟(DNS)、高精度天体物理谱仿真 | gpu4pyscf (JCTC 2025) FFTDF 模块 — 周期体系电子密度与库仑势变换刚需 FP64 3D FFT |
-| `M2-L2-03` | `stiff_ode_chemical_kinetics_residual` | `M2_Autodiff_PDE_PINN` | L2 | `Mode_A` | `FP64/FP32` | 航空燃烧化学反应动力学、大气化学演化、药代动力学与细胞代谢网络(刚性 ODE) | Stiff-PINN (Ji et al., JPCA 2021) — 解决多组分化学反应时间尺度跨越数个量级的刚性 ODE 求解 |
+| `M2-L3-11` | `stiff_ode_chemical_kinetics_residual` | `M2_Autodiff_PDE_PINN` | L3 | `Mode_A` | `FP64/FP32` | 航空燃烧化学反应动力学、大气化学演化、药代动力学与细胞代谢网络(刚性 ODE) | Stiff-PINN (Ji et al., JPCA 2021) — 解决多组分化学反应时间尺度跨越数个量级的刚性 ODE 求解 |
 | `M3-L4-05` | `tensor_network_hyper_contraction` | `M3_Equivariant_Tensor` | L4 | `Mode_B` | `FP64/Complex128/FP32` | 量子多体凝聚态物理(磁性/超导)、大规模量子电路张量模拟、高维物理场压缩 | NVIDIA cuQuantum / cuTensorNet (2023–2025) — 支撑超算级随机量子电路与二维量子自旋系统模拟 |
 | `M5-L4-02` | `matrix_free_pcg_spmv_step` | `M5_Mesh_Particle_Sparse` | L4 | `Mode_A` | `FP64/FP32` | 隐式非线性有限元(FEM)结构力学、大型不可压缩 CFD 压力泊松与拓扑优化 | NVIDIA AmgX / Warp & 隐式可微物理求解器 — 无矩阵 SpMV + 伴随隐式微分实现 O(1) 显存反向传播 |
 | `M6-L3-01` | `batched_slater_logdet_inverse` | `M6_SciLinAlg_Quantum` | L3 | `Mode_A` | `FP64/FP32` | 原子/小分子电子基态与激发态第一性原理精确求解、键断裂化学反应能垒计算 | FermiNet (Pfau et al., PRR 2020, DeepMind) & Psiformer (ICLR 2023) — 神经网络量子蒙特卡洛 Slater 行列式核心算子 |

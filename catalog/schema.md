@@ -9,7 +9,7 @@
 | 3 | `math_category` | `M1_Spectral_FFT` \| `M2_Autodiff_PDE_PINN` \| `M3_Equivariant_Tensor` \| `M4_HighDim_SciAttention` \| `M5_Mesh_Particle_Sparse` \| `M6_SciLinAlg_Quantum` | **主分类（单选）**：按计算数学与硬件优化范式归类，确保各算子归属唯一、无交叉打架。 |
 | 4 | `sub_family` | 细分族标签 | 各主分类下的二级归组（例如 M1 下分 `Core_FFT`、`NonUniform_Orthogonal`、`Neural_Spectral_Fusion`、`Physics_FFT_Coupled`；M2 下分 `PINN_Primitive`、`1st_Order_Deriv`、`2nd_Order_Deriv`、`PDE_Residual_Strong`、`Variational_Inverse_ODE`）。 |
 | 5 | `track` | `Flagship_FFT` \| `Flagship_PINN` \| `Ecosystem_Core` | 项目路线角色：区分两大重点深挖旗舰线与其他生态广度核心。 |
-| 6 | `cann_level` | `L1` \| `L2` \| `L3` \| `L4` \| `L5` | 对齐华为官方 `CANN Bench` 五级难度体系（L1 基础原语 → L4 复杂融合 → L5 前沿挑战）。 |
+| 6 | `cann_level` | `L1` \| `L2` \| `L3` \| `L4` \| `L5` | 严格对齐华为 `CANN Bench` 硬件计算单元五级体系：L1 纯 Vector 单原语、L2 纯 Vector 复合（严禁矩阵乘 Cube）、L3 Cube+Vector/复杂多维 Tiling、L4 Cube–Vector 深度融合流水线、L5 有状态递推/动态稀疏/多阶段强耦合/数据驱动控制流。 |
 | 7 | `priority` | `P0` \| `P1` \| `P2` | 研发排期：`P0` 首批核心必做，`P1` 第二批高价值扩展，`P2` 前沿观察池。 |
 | 8 | `scope_status` | `Core_NPU_Native` \| `Extended_FP64_Deferred` | 当前执行范围：`Core_NPU_Native`（70 题）为昇腾原生精度主线；`Extended_FP64_Deferred`（9 题）为强依赖 FP64 拓展题，**当前暂不做**。 |
 | 9 | `science_domains` | 分号 `;` 分隔多标签 | 覆盖的科学应用领域：`Fluid`, `Weather`, `Materials`, `Chemistry`, `MD`, `StructuralBio`, `BioImaging`, `Genomics`, `Electromagnetics`, `SolidMechanics`, `Heat`, `Quantum`, `Astronomy`, `GeneralPDE`。 |

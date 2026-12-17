@@ -5,14 +5,13 @@
 
 ---
 
-## 1. L1 $\rightarrow$ L5 进阶脉络（共 18 题，11 个 P0 + 7 个 P1）
+## 1. L2 $\rightarrow$ L5 进阶脉络（共 18 题，11 个 P0 + 7 个 P1；按 `CANN Bench` 硬件口径：L2 纯 Vector 蝶形，L3 起引入 Cube 矩阵乘/多维 Tiling）
 
 | 级别 | `op_id` | 算子名 | 细分族 | 优先级 | 硬件优化核心考察点 |
 | :-: | :--- | :--- | :--- | :-: | :--- |
-| **L1** | `M1-L1-01` | `complex_spectral_trunc_mul` | Core_FFT | **P0** | 复数实虚部打包布局、频域低频截断掩码 + 权乘融合（消除 HBM 反复读写） |
-| **L1** | `M1-L1-02` | `batched_fft_1d_small_shared` | Core_FFT | **P0** | $N\le 1024$ 片上单 Pass（Shared Memory / UB）Radix-2/4 Stockham 蝶形与 Bank Conflict 消除 |
-| **L2** | `M1-L2-01` | `batched_fft_1d_mixed_radix` | Core_FFT | **P0** | 科学网格非 2 幂次尺寸（`96/120/144/360/720/1440`）$2^a3^b5^c7^d$ 混合基数分解 |
-| **L2** | `M1-L2-02` | `chebyshev_spectral_diff_transform` | NonUniform_Orthogonal | P1 | 基于 DCT 的 Chebyshev-Gauss-Lobatto 变换与谱微分递推融合（FP64 精度） |
+| **L2** | `M1-L2-01` | `batched_fft_1d_mixed_radix` | Core_FFT | **P0** | 纯 Vector 科学网格非 2 幂次尺寸（`96/120/144/360/720/1440`）$2^a3^b5^c7^d$ 混合基数分解 |
+| **L2** | `M1-L2-02` | `chebyshev_spectral_diff_transform` | NonUniform_Orthogonal | P1 | 纯 Vector 基于 DCT 的 Chebyshev-Gauss-Lobatto 变换与谱微分递推融合（FP64 拓展，暂不做） |
+| **L2** | `M1-L2-03` | `batched_fft_1d_small_shared` | Core_FFT | **P0** | 纯 Vector $N\le 1024$ 片上单 Pass（Shared Memory / UB）Radix-2/4 Stockham 蝶形与 Bank Conflict 消除 |
 | **L3** | `M1-L3-01` | `batched_rfft_irfft_2d_3d_mixed_radix` | Core_FFT | **P0** | 2D/3D Mixed-Radix RFFT/IRFFT 轴向计算与片上转置融合（PME / 气象 / FNO 公共底座） |
 | **L3** | `M1-L3-02` | `stockham_matrix_fft_tensorcore` | Core_FFT | **P0** | Bailey 4-Step / Stockham 矩阵分解把小块 DFT 映射到 **Tensor Core / 昇腾 Cube GEMM** + Twiddle 旋转因子融合 |
 | **L3** | `M1-L3-03` | `dct_dst_fast_poisson_solver` | NonUniform_Orthogonal | **P0** | Neumann/Dirichlet 边界 2D/3D DCT-II/DST-I + 频域特征值除法（比 FFT 省一半显存与算力） |
@@ -20,6 +19,7 @@
 | **L3** | `M1-L3-05` | `real_spherical_harmonic_transform` | NonUniform_Orthogonal | **P0** | 经度 FFT + 纬度 Legendre 求积融合（`torch-harmonics` / FourCastNet / `MindEarth`） |
 | **L3** | `M1-L3-06` | `afno_block_diag_spectral_mlp` | Neural_Spectral_Fusion | P1 | 2D FFT + 频域块对角复数 MLP + 软阈值稀疏化 + IFFT 融合 |
 | **L3** | `M1-L3-07` | `wavelet_2d_3d_dwt_wno` | NonUniform_Orthogonal | P1 | 多级 2D/3D DWT/IDWT 滤波器组与子带卷积融合（针对激波/不连续非周期 PDE） |
+| **L3** | `M1-L3-08` | `complex_spectral_trunc_mul` | Core_FFT | **P0** | 复数实虚部打包布局、频域低频截断掩码 + 通道复数 CGEMM（Cube+Vector）融合，消除 HBM 反复读写 |
 | **L4** | `M1-L4-01` | `flash_fft_long_conv` | Neural_Spectral_Fusion | **P0** | 矩阵分解长序列因果 FFT 卷积（$64\text{K}\sim 4\text{M}$ 碱基对，Evo 2 / HyenaDNA，Tensor Core/Cube 友好） |
 | **L4** | `M1-L4-02` | `nufft_2d_3d_kaiser_bessel` | NonUniform_Orthogonal | **P0** | 可微非均匀 FFT Type-1/2（Kaiser-Bessel 核散布 + Oversampled FFT + 反卷积，冷冻电镜/MRI/天文） |
 | **L4** | `M1-L4-03` | `fno_3d_spectral_conv` | Neural_Spectral_Fusion | P1 | 3D 体积场截断谱卷积（3D 转置与复数大张量带宽极限） |

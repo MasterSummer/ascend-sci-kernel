@@ -14,22 +14,29 @@
 
 ## 2. 79 个标准算子分布全景（`catalog/operators_v2.csv`）
 
-### 2.1 数学范式 × CANN L1–L5 矩阵
+### 2.1 数学范式 × CANN L1–L5 矩阵（严格对齐华为 `CANN Bench` 硬件计算单元口径）
+
+> **L1–L5 硬件单元划分口径**（对齐华为 `CANN Bench` 技术报告 Table 2 与 Season 2）：
+> * **L1（纯 Vector 单原语）**：仅使用 Vector Core 的基础逐元素/激活原语（严禁含矩阵乘 Cube）；
+> * **L2（纯 Vector 复合）**：复杂复合 Vector Core 算子（归约、归一化、索引、片上蝶形、局部 Stencil），**严禁含矩阵乘 Cube**；
+> * **L3（Cube + Vector / 复杂多维 Tiling）**：引入矩阵乘（Cube）与 Vector 结合，或复杂多维转置/排序重排；
+> * **L4（Cube–Vector 深度融合流水线）**：单 Kernel 内紧密协同的长链路矩阵-向量融合计算流；
+> * **L5（挑战级）**：突破静态规整流水线的**有状态递推 / 动态稀疏 / 多阶段强数据依赖 / 数据驱动控制流**算子。
 
 | 主分类（`math_category`） | 角色 | L1 | L2 | L3 | L4 | L5 | 小计 | P0 | P1 | P2 |
 | :--- | :---: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **`M1_Spectral_FFT`** | ★ 旗舰 1 | 2 | 2 | 7 | 5 | 2 | **18** | 11 | 7 | 0 |
-| **`M2_Autodiff_PDE_PINN`** | ★ 旗舰 2 | 2 | 3 | 7 | 5 | 2 | **19** | 7 | 10 | 2 |
-| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 3 | 1 | 5 | 1 | **11** | 6 | 5 | 0 |
+| **`M1_Spectral_FFT`** | ★ 旗舰 1 | 0 | 3 | 8 | 5 | 2 | **18** | 11 | 7 | 0 |
+| **`M2_Autodiff_PDE_PINN`** | ★ 旗舰 2 | 1 | 0 | 11 | 5 | 2 | **19** | 7 | 10 | 2 |
+| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 2 | 2 | 5 | 1 | **11** | 6 | 5 | 0 |
 | **`M4_HighDim_SciAttention`** | 生态核心 | 0 | 1 | 6 | 6 | 0 | **13** | 7 | 4 | 2 |
 | **`M5_Mesh_Particle_Sparse`** | 生态核心 | 2 | 4 | 5 | 2 | 1 | **14** | 5 | 6 | 3 |
 | **`M6_SciLinAlg_Quantum`** | 生态前沿 | 0 | 0 | 2 | 1 | 1 | **4** | 1 | 2 | 1 |
-| **总计** | — | **7** | **13** | **28** | **24** | **7** | **79** | **37** | **34** | **8** |
+| **总计** | — | **4** | **10** | **34** | **24** | **7** | **79** | **37** | **34** | **8** |
 
-> 对比华为 `CANN Bench Season 2`（`2 / 13 / 27 / 13 / 5 = 60`）：v2 难度分布重心同样落在 **L3–L4（52 题，占 65.8%）**，L1/L2 提供清晰渐进阶梯，L5 保持 7 道硬核前沿挑战题。
+> 对比华为 `CANN Bench Season 2`（`2 / 13 / 27 / 13 / 5 = 60`）：v2 严格保证 L1–L2（14 题）全部为纯 Vector Core 算子，L3–L4（58 题，占 73.4%）聚焦 Cube+Vector 混合与深度融合，L5 保留 7 道硬核前沿挑战题。
 
 ### 2.2 与现有 Benchmark 的查重边界
-* **vs 华为 `CANN Bench Season 2`（60 题）**：严格零重叠——全部排除标准 `MatMul`、`Softmax`、`SwiGLU`、`Conv2D`、`Gather`、`TopK`、`SelectiveScan`（单向 Mamba）等通用 DL 算子。
+* **vs 华为 `CANN Bench Season 2`（60 题）**：排除全部通用 DL 算子（标准 `MatMul`、`Softmax`、`SwiGLU`、`Conv2D`、`Gather`、`TopK`、`SelectiveScan` 等）。注：Season 2 的 `level4/fft_conv` 已收录 Hyena 因果长卷积（纯 FP32 蝶形），本仓 `M1-L4-01 flash_fft_long_conv` 聚焦 **Bailey 矩阵分解上 Cube/Tensor Core 的超长序列卷积**（$64\text{K}\sim 4\text{M}$），在算法与硬件路径上与其形成互补。
 * **vs `SciKernelBench`（ICML 2026 Workshop）**：不照搬其 84 个仅改维度的 L1 变体，在 `M2` 中完整保留其 8 类核心微分原语 + 强形式/变分/接触/反问题 L2 残差，并**重点超越之处**在于补齐了：① `pinn_activation_deriv_fused` / `fourier_feature_encoding_deriv` 现代 PINN 前端；② `vector_curl_maxwell_residual`（电磁 `MindElec`）；③ `stiff_ode_chemical_kinetics_residual`（刚性 ODE）；④ `forward_mode_laplacian_propagation`（高维 L5 前向拉普拉斯）；⑤ `neural_ode_adjoint_rk4_step`（伴随法）。
 * **vs `VitaKernels`（arXiv:2612.22237）**：仅抽取跨模型复用度最高的 8 个生物大分子/基因组标杆母算子，剔除单模型小众变体，并补齐 Backward 评测。
 * **vs `Metal-Sci` / `DeepKernelBench`**：吸收经典 Stencil / LBM / N-Body / Neighbor-List / FFT / FNO / AFNO / GNN 范式，统一升级为可微 PyTorch + CUDA/Ascend 跨平台标准规格。

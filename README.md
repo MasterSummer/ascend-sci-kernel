@@ -17,7 +17,7 @@
    * **`M5_Mesh_Particle_Sparse`**：网格、粒子力场与稀疏数值计算（3D Stencil、LBM、MPM、PBC Cell-List、LJ/成键/DFT-D3、Segmented Reduce、图 SDDMM+SpMM、PCG）
    * **`M6_SciLinAlg_Quantum`**：科学小矩阵线代与第一性原理量子积分（Batched Slater $\log|\det|$/求逆、4 中心高斯 ERI、DFT XC 网格缩并）
 2. **业务标签（Metadata 多标签）= 科学应用域 + 华为 MindScience 套件**——一键过滤某个科研方向或 `MindFlow` / `MindElec` / `MindEarth` / `MindSPONGE` / `MindChemistry` / `CANN ops-fft`。
-3. **难度梯度 = 对齐 `CANN Bench` L1–L5**——从基础原语（L1）到多算子融合（L4）及动态稀疏/高维前向拉普拉斯/端到端物理耦合（L5）。
+3. **难度梯度 = 严格对齐 `CANN Bench` 硬件计算单元体系（L1–L5）**——L1 纯 Vector 单原语、L2 纯 Vector 复合（不含 Cube 矩阵乘）、L3 Cube+Vector 混合与复杂多维 Tiling、L4 单 Kernel 内 Cube–Vector 深度融合流水线、L5 有状态递推 / 动态稀疏 / 多阶段强数据依赖 / 数据驱动控制流。
 
 ---
 

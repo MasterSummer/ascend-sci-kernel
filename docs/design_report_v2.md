@@ -77,10 +77,10 @@
 
 如果按学科（生物/气象/物理）建主目录，同一底层计算原语会出现严重归类打架——例如 **FFT** 同时服务流体（FNO）、气象（SFNO）、分子模拟（PME）、基因组（FlashFFTConv）、冷冻电镜/MRI（NUFFT）；**PINN** 横跨流体（`MindFlow`）、电磁（`MindElec`）、固体力学、热传导。
 
-因此本基准采用**正交三维解耦体系**（21 列字段定义见 [`catalog/schema.md`](../catalog/schema.md)）：
+因此本基准采用**正交三维解耦体系**（22 列字段定义见 [`catalog/schema.md`](../catalog/schema.md)）：
 1. **主分类（目录唯一归属）= 6 大计算数学 / 算子范式（`M1`–`M6`）**：决定底层 GPU/NPU 优化套路，直接对齐华为 CANN 算子库架构；
 2. **业务多标签（Metadata 字段）= `science_domains` + `mindscience_suites`**：一键检索任意学科或华为 `MindFlow` / `MindElec` / `MindEarth` / `MindSPONGE` / `MindChemistry` / `MindQuantum` / `CANN ops-fft`；
-3. **纵向难度梯度 = 对齐华为 `CANN Bench` L1–L5**：L1 基础原语 $\rightarrow$ L2 中级规约/索引 $\rightarrow$ L3 多维变换与 Tiling $\rightarrow$ L4 复杂融合数据流 $\rightarrow$ L5 稀疏/高维/物理耦合挑战。
+3. **纵向难度梯度 = 严格对齐华为 `CANN Bench` 硬件计算单元口径（L1–L5）**：L1 纯 Vector 单原语 $\rightarrow$ L2 纯 Vector 复合（严禁矩阵乘 Cube）$\rightarrow$ L3 Cube+Vector 混合与复杂 Tiling $\rightarrow$ L4 单 Kernel 内 Cube–Vector 深度融合流水线 $\rightarrow$ L5 有状态递推 / 动态稀疏 / 多阶段强数据依赖 / 数据驱动控制流挑战。
 
 ### 3.2 T 型战略结构与 79 算子分布矩阵
 
@@ -88,20 +88,20 @@
 
 | 主分类（`math_category`） | 定位 | L1 | L2 | L3 | L4 | L5 | 小计 | P0 / P1 / P2 | `Mode_A` / `A_Cache` / `Mode_B` |
 | :--- | :---: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **`M1_Spectral_FFT`** | ★ **旗舰主线 1** | 2 | 2 | 7 | 5 | 2 | **18** | 11 / 7 / 0 | 13 / 4 / 1 |
-| **`M2_Autodiff_PDE_PINN`** | ★ **旗舰主线 2** | 2 | 3 | 7 | 5 | 2 | **19** | 7 / 10 / 2 | **19 / 0 / 0** |
-| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 3 | 1 | 5 | 1 | **11** | 6 / 5 / 0 | 5 / 4 / 2 |
+| **`M1_Spectral_FFT`** | ★ **旗舰主线 1** | 0 | 3 | 8 | 5 | 2 | **18** | 11 / 7 / 0 | 13 / 4 / 1 |
+| **`M2_Autodiff_PDE_PINN`** | ★ **旗舰主线 2** | 1 | 0 | 11 | 5 | 2 | **19** | 7 / 10 / 2 | **19 / 0 / 0** |
+| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 2 | 2 | 5 | 1 | **11** | 6 / 5 / 0 | 5 / 4 / 2 |
 | **`M4_HighDim_SciAttention`** | 生态核心 | 0 | 1 | 6 | 6 | 0 | **13** | 7 / 4 / 2 | 10 / 3 / 0 |
 | **`M5_Mesh_Particle_Sparse`** | 生态核心 | 2 | 4 | 5 | 2 | 1 | **14** | 5 / 6 / 3 | 10 / 0 / 4 |
 | **`M6_SciLinAlg_Quantum`** | 生态前沿 | 0 | 0 | 2 | 1 | 1 | **4** | 1 / 2 / 1 | 1 / 0 / 3 |
-| **总计** | — | **7** | **13** | **28** | **24** | **7** | **79** | **37 / 34 / 8** | **58 / 11 / 10** |
+| **总计** | — | **4** | **10** | **34** | **24** | **7** | **79** | **37 / 34 / 8** | **58 / 11 / 10** |
 
-* **难度结构同构于华为 `CANN Bench Season 2`**（`2/13/27/13/5`）：重心集中在 **L3–L4（52 题，占 65.8%）**，L1–L2 提供清晰渐进阶梯，L5 保留 7 道前沿硬骨头。
+* **难度结构同构于华为 `CANN Bench Season 2`**（`2/13/27/13/5`）：L1–L2（14 题）严格限定为纯 Vector Core 算子（不含矩阵乘），L3–L4（58 题，占 73.4%）聚焦 Cube+Vector 混合与深度流水融合，L5 保留 7 道前沿硬骨头。
 * **昇腾合入分批**：全库 `Batch1_NPU_Friendly` **54 题**（其中 P0 占 **25 题**）、`Batch2_NPU_Challenge` **25 题**（其中 P0 占 **12 题**）。
 
 ### 3.3 双旗舰主线设计亮点
 * **旗舰 1：`M1_Spectral_FFT`（18 题，详见 [`flagship_m1_fft.md`](./flagship_m1_fft.md)）**
-  * 打通“**片上 1D 小 FFT（L1）$\rightarrow$ 非 2 幂次 Mixed-Radix（L2）$\rightarrow$ 2D/3D RFFT & Stockham 矩阵化上 Cube/Tensor Core & DCT/DST 泊松 & FNO-2D & RealSHT（L3）$\rightarrow$ FlashFFTConv & NUFFT & FNO-3D & Vector SHT & DISCO（L4）$\rightarrow$ 全链路 PME & FP64 3D FFT（L5）**”完整阶梯，直接填补 `CANN Bench` 纯 FFT 零覆盖空白并对标 `CANN ops-fft`。
+  * 打通“**纯 Vector 片上 1D 蝶形 & 非 2 幂次 Mixed-Radix（L2）$\rightarrow$ 2D/3D RFFT & Stockham 矩阵化上 Cube/Tensor Core & 截断复数 CGEMM & DCT/DST 泊松 & FNO-2D & RealSHT（L3）$\rightarrow$ FlashFFTConv & NUFFT & FNO-3D & Vector SHT & DISCO（L4）$\rightarrow$ 全链路 PME & FP64 3D FFT（L5）**”完整阶梯，直接对标 `CANN ops-fft` 并与 Season 2 的 `fft_conv` 形成广度与矩阵化路径互补。
 * **旗舰 2：`M2_Autodiff_PDE_PINN`（19 题，详见 [`flagship_m2_pinn.md`](./flagship_m2_pinn.md)）**
   * 完整吸收 `TorchPhysics` / `SciKernelBench` 全部 8 类微分原语与核心残差（去水分合并维度变体），并**系统性超越 `SciKernelBench`**：补齐现代 PINN 前端（`pinn_activation_deriv_fused`、`fourier_feature_encoding_deriv`）、刚性化学 ODE（`stiff_ode_chemical_kinetics_residual`）、电磁 3D 旋度与 Maxwell/Helmholtz（直连华为 `MindElec`）、高维 Forward Laplacian（`folx`, *Nature Machine Intelligence 2024*）及 Neural ODE 伴随法，且**支持网络权重反向梯度校验**。
 
