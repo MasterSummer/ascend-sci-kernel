@@ -1,4 +1,4 @@
-# Sci-KernelBench v2 分类总纲与华为 `CANN Bench` 合入路线图
+# `ascend-sci-kernel`（ASK）v2 分类总纲与华为 `CANN Bench` 合入路线图
 
 > 本文档取代早期 v1 的“学科与数学混排分类”，确立 **「主分类 = 6 大计算数学范式」×「业务多标签 = 科学应用域 + 华为 MindScience」×「难度分级 = 华为 CANN Bench L1–L5」** 的正交体系。
 

@@ -1,4 +1,4 @@
-# npu-sci-kernel（AI for Science GPU/NPU Kernel Benchmark）
+# ascend-sci-kernel / ASK（AI for Science Ascend NPU/GPU Kernel Benchmark）
 
 > 面向 **AI for Science (AI4Sci)** 的跨硬件（CUDA / Triton $\rightarrow$ 华为昇腾 AscendC / TileLang-Ascend）底层算子评测基准。  
 > 评测协议与难度分级深度对齐 **华为官方 `CANN Bench`（L1–L5 + Spec/Golden/Hidden Cases + 硬件锚定性能 HAP）**，同时补齐 `CANN Bench` 当前在科学计算领域的算子空白。
@@ -24,7 +24,7 @@
 ## 目录结构
 
 ```text
-npu-sci-kernel/
+ascend-sci-kernel/
 ├── README.md                        # 项目总览（本文件）
 ├── catalog/
 │   ├── operators_v2.csv                    # 69 个纯 PyTorch 主基准算子总表（64 Core_NPU_Native + 5 Extended_FP64_Deferred）

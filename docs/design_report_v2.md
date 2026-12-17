@@ -1,12 +1,12 @@
-# `npu-sci-kernel` 设计总报告：算子遴选标准、来源查重、分类体系与金标准方案
+# `ascend-sci-kernel`（ASK）设计总报告：算子遴选标准、来源查重、分类体系与金标准方案
 
 > **版本**：v2.1（对应主基准总库 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)，**69 个纯 PyTorch 上游标准算子**：64 个 `Core_NPU_Native` 主线 + 5 个 `Extended_FP64_Deferred` 拓展暂缓；另 10 个仅含 C/C++/CUDA 库算子移入库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准）  
-> **仓库地址**：https://github.com/MasterSummer/npu-sci-kernel  
+> **仓库地址**：https://github.com/MasterSummer/ascend-sci-kernel  
 > **目标定位**：面向 **AI for Science (AI4Sci)** 的跨硬件（NVIDIA CUDA/Triton & 华为昇腾 AscendC/Triton-Ascend）底层算子评测基准；体系设计与难度分级深度对齐 **华为官方 `CANN Bench`**，服务 **MindScience** 科学计算场景，并优先支撑端侧算子生成 Agent（如 `seam`）的迭代实测。
 
 ---
 
-## 一、背景与竞品定位：为什么构建 `npu-sci-kernel`？
+## 一、背景与竞品定位：为什么构建 `ascend-sci-kernel`（ASK）？
 
 ### 1.1 现有 GPU / NPU KernelBench 全景对比
 
