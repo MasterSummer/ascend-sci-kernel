@@ -36,4 +36,4 @@ python3 scripts/verify_goldens.py
 python3 scripts/verify_goldens.py --full
 ```
 
-> 其余数学范式子目录（`M3`–`M6`）目前保留占位，待首批旗舰主线算子在 Ascend NPU 端完成闭环验证后逐步扩展；9 个 FP64 主导算子已在 `catalog/operators_v2.csv` 中标记为 `Extended_FP64_Deferred` 暂缓落地。
+> 其余数学范式子目录（`M3`–`M6`）目前保留占位，待首批旗舰主线算子在 Ascend NPU 端完成闭环验证后逐步扩展；主基准 `catalog/operators_v2.csv` 共 69 题全部具备纯 PyTorch 上游实现（64 题 `Core_NPU_Native` + 5 题 `Extended_FP64_Deferred` 暂缓），另 10 题仅含 C/C++/CUDA 库的算子已移入库存 `catalog/operators_backlog_non_pytorch.csv`，不列入主基准。

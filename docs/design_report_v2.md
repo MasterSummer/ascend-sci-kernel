@@ -1,6 +1,6 @@
 # `npu-sci-kernel` 设计总报告：算子遴选标准、来源查重、分类体系与金标准方案
 
-> **版本**：v2.0（对应总库 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)，79 个去重标准算子）  
+> **版本**：v2.1（对应主基准总库 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)，**69 个纯 PyTorch 上游标准算子**：64 个 `Core_NPU_Native` 主线 + 5 个 `Extended_FP64_Deferred` 拓展暂缓；另 10 个仅含 C/C++/CUDA 库算子移入库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准）  
 > **仓库地址**：https://github.com/MasterSummer/npu-sci-kernel  
 > **目标定位**：面向 **AI for Science (AI4Sci)** 的跨硬件（NVIDIA CUDA/Triton & 华为昇腾 AscendC/Triton-Ascend）底层算子评测基准；体系设计与难度分级深度对齐 **华为官方 `CANN Bench`**，服务 **MindScience** 科学计算场景，并优先支撑端侧算子生成 Agent（如 `seam`）的迭代实测。
 
@@ -51,7 +51,7 @@
 2. **渠道 B（广度）：已有科学 Benchmark 与经典计算范式交叉对照**：
    * 完整审计 `CANN Bench Season 2`、`SciKernelBench`、`VitaKernels`、`DeepKernelBench`、`Metal-Sci`、`GPU MODE BioML (TriMul)` 以及 `Berkeley 13 Dwarfs`。
 3. **渠道 C（精度）：顶流开源模型与顶刊/顶会代表工作溯源**：
-   * 79 个算子全部绑定至经核实的知名代表工作（覆盖 *Nature*、*Science*、*Nature Methods*、*Nature Machine Intelligence*、*ICML*、*NeurIPS*、*ICLR*、*SC*、*Gordon Bell Prize* 等，完整对照见 [`docs/operator_domains_and_works.md`](./operator_domains_and_works.md)）。
+   * 69 个主基准算子全部绑定至经核实的知名代表工作与纯 PyTorch 上游源码（覆盖 *Nature*、*Science*、*Nature Methods*、*Nature Machine Intelligence*、*ICML*、*NeurIPS*、*ICLR*、*SC* 等，完整对照见 [`docs/operator_domains_and_works.md`](./operator_domains_and_works.md)）。
 4. **渠道 D（精度）：真实 GitHub Issues 与编译器断层痛点**：
    * `pytorch/pytorch#91469`（AOTAutograd 不支持 double backward）、`#176077`（`vmap+compile+jvp` 失败）、`#204825`（自定义 `autograd.Function` 二阶导静默丢项）
    * `bytedance/Protenix#379`（TriAttention 非对齐长度 `S` 下反向 `NaN` 梯度与 mask 哨兵 Bug）、`jwohlwend/boltz` / `chai-1` / `openfold`（2000+ 残基 Pair 显存墙与 Triton 版本锁）
@@ -71,7 +71,7 @@
 
 ---
 
-## 三、正交三维分类体系（79 个标准算子全景）
+## 三、正交三维分类体系（69 个主基准标准算子全景）
 
 ### 3.1 为什么采用「数学范式为主分类 + 科学域为多标签」？
 
@@ -82,26 +82,26 @@
 2. **业务多标签（Metadata 字段）= `science_domains` + `mindscience_suites`**：一键检索任意学科或华为 `MindFlow` / `MindElec` / `MindEarth` / `MindSPONGE` / `MindChemistry` / `MindQuantum` / `CANN ops-fft`；
 3. **纵向难度梯度 = 严格对齐华为 `CANN Bench` 硬件计算单元口径（L1–L5）**：L1 纯 Vector 单原语 $\rightarrow$ L2 纯 Vector 复合（严禁矩阵乘 Cube）$\rightarrow$ L3 Cube+Vector 混合与复杂 Tiling $\rightarrow$ L4 单 Kernel 内 Cube–Vector 深度融合流水线 $\rightarrow$ L5 有状态递推 / 动态稀疏 / 多阶段强数据依赖 / 数据驱动控制流挑战。
 
-### 3.2 T 型战略结构与 79 算子分布矩阵
+### 3.2 T 型战略结构与 69 算子分布矩阵
 
-采用 **「两大深度旗舰线（M1 FFT + M2 PINN）全阶梯打透 + 四大生态广度核心（M3–M6）精选代表」** 的 T 型结构：
+采用 **「两大深度旗舰线（M1 FFT + M2 PINN）全阶梯打透 + 四大生态广度核心（M3–M6）精选代表」** 的 T 型结构（100% 具备纯 PyTorch 上游参考实现，零离线 `.pt` 依赖）：
 
-| 主分类（`math_category`） | 定位 | L1 | L2 | L3 | L4 | L5 | 小计 | P0 / P1 / P2 | `Mode_A` / `A_Cache` / `Mode_B` |
+| 主分类（`math_category`） | 定位 | L1 | L2 | L3 | L4 | L5 | 小计 | 主线 / FP64 拓展 | P0 / P1 / P2 |
 | :--- | :---: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **`M1_Spectral_FFT`** | ★ **旗舰主线 1** | 0 | 3 | 8 | 5 | 2 | **18** | 11 / 7 / 0 | 13 / 4 / 1 |
-| **`M2_Autodiff_PDE_PINN`** | ★ **旗舰主线 2** | 1 | 0 | 11 | 5 | 2 | **19** | 7 / 10 / 2 | **19 / 0 / 0** |
-| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 2 | 2 | 5 | 1 | **11** | 6 / 5 / 0 | 5 / 4 / 2 |
-| **`M4_HighDim_SciAttention`** | 生态核心 | 0 | 1 | 6 | 6 | 0 | **13** | 7 / 4 / 2 | 10 / 3 / 0 |
-| **`M5_Mesh_Particle_Sparse`** | 生态核心 | 2 | 4 | 5 | 2 | 1 | **14** | 5 / 6 / 3 | 10 / 0 / 4 |
-| **`M6_SciLinAlg_Quantum`** | 生态前沿 | 0 | 0 | 2 | 1 | 1 | **4** | 1 / 2 / 1 | 1 / 0 / 3 |
-| **总计** | — | **4** | **10** | **34** | **24** | **7** | **79** | **37 / 34 / 8** | **58 / 11 / 10** |
+| **`M1_Spectral_FFT`** | ★ **旗舰主线 1** | 0 | 3 | 8 | 4 | 2 | **17** | 15 / 2 | 10 / 7 / 0 |
+| **`M2_Autodiff_PDE_PINN`** | ★ **旗舰主线 2** | 1 | 0 | 11 | 5 | 2 | **19** | 18 / 1 | 7 / 10 / 2 |
+| **`M3_Equivariant_Tensor`** | 生态核心 | 1 | 2 | 1 | 4 | 1 | **9** | 9 / 0 | 6 / 3 / 0 |
+| **`M4_HighDim_SciAttention`** | 生态核心 | 0 | 1 | 6 | 6 | 0 | **13** | 13 / 0 | 7 / 4 / 2 |
+| **`M5_Mesh_Particle_Sparse`** | 生态核心 | 2 | 3 | 4 | 1 | 0 | **10** | 9 / 1 | 4 / 4 / 2 |
+| **`M6_SciLinAlg_Quantum`** | 生态前沿 | 0 | 0 | 1 | 0 | 0 | **1** | 0 / 1 | 1 / 0 / 0 |
+| **总计** | — | **4** | **9** | **31** | **20** | **5** | **69** | **64 / 5** | **35 / 28 / 6** |
 
-* **难度结构同构于华为 `CANN Bench Season 2`**（`2/13/27/13/5`）：L1–L2（14 题）严格限定为纯 Vector Core 算子（不含矩阵乘），L3–L4（58 题，占 73.4%）聚焦 Cube+Vector 混合与深度流水融合，L5 保留 7 道前沿硬骨头。
-* **昇腾合入分批**：全库 `Batch1_NPU_Friendly` **54 题**（其中 P0 占 **25 题**）、`Batch2_NPU_Challenge` **25 题**（其中 P0 占 **12 题**）。
+* **难度结构同构于华为 `CANN Bench Season 2`**（`2/13/27/13/5`）：L1–L2（13 题）严格限定为纯 Vector Core 算子（不含矩阵乘），L3–L4（51 题，占 73.9%）聚焦 Cube+Vector 混合与深度流水融合，L5 恰好同为 5 道前沿硬骨头。
+* **昇腾合入分批**：主基准全库 `Batch1_NPU_Friendly` **50 题**、`Batch2_NPU_Challenge` **19 题**。
 
 ### 3.3 双旗舰主线设计亮点
-* **旗舰 1：`M1_Spectral_FFT`（18 题，详见 [`flagship_m1_fft.md`](./flagship_m1_fft.md)）**
-  * 打通“**纯 Vector 片上 1D 蝶形 & 非 2 幂次 Mixed-Radix（L2）$\rightarrow$ 2D/3D RFFT & Stockham 矩阵化上 Cube/Tensor Core & 截断复数 CGEMM & DCT/DST 泊松 & FNO-2D & RealSHT（L3）$\rightarrow$ FlashFFTConv & NUFFT & FNO-3D & Vector SHT & DISCO（L4）$\rightarrow$ 全链路 PME & FP64 3D FFT（L5）**”完整阶梯，直接对标 `CANN ops-fft` 并与 Season 2 的 `fft_conv` 形成广度与矩阵化路径互补。
+* **旗舰 1：`M1_Spectral_FFT`（17 题，详见 [`flagship_m1_fft.md`](./flagship_m1_fft.md)）**
+  * 打通“**纯 Vector 片上 1D 蝶形 & 非 2 幂次 Mixed-Radix（L2）$\rightarrow$ 2D/3D RFFT & Stockham 矩阵化上 Cube/Tensor Core & 截断复数 CGEMM & DCT/DST 泊松 & FNO-2D & RealSHT（L3）$\rightarrow$ FlashFFTConv & FNO-3D & Vector SHT & DISCO（L4）$\rightarrow$ 全链路 PME & FP64 3D FFT（L5）**”完整阶梯，直接对标 `CANN ops-fft` 并与 Season 2 的 `fft_conv` 形成广度与矩阵化路径互补。
 * **旗舰 2：`M2_Autodiff_PDE_PINN`（19 题，详见 [`flagship_m2_pinn.md`](./flagship_m2_pinn.md)）**
   * 完整吸收 `TorchPhysics` / `SciKernelBench` 全部 8 类微分原语与核心残差（去水分合并维度变体），并**系统性超越 `SciKernelBench`**：补齐现代 PINN 前端（`pinn_activation_deriv_fused`、`fourier_feature_encoding_deriv`）、刚性化学 ODE（`stiff_ode_chemical_kinetics_residual`）、电磁 3D 旋度与 Maxwell/Helmholtz（直连华为 `MindElec`）、高维 Forward Laplacian（`folx`, *Nature Machine Intelligence 2024*）及 Neural ODE 伴随法，且**支持网络权重反向梯度校验**。
 
@@ -138,39 +138,35 @@ verified_against_upstream: true
 
 ---
 
-### 4.2 面向昇腾 NPU（无高性能 FP64）的跨平台解耦架构
+### 4.2 面向昇腾 NPU（无高性能 FP64）的跨平台解耦架构（100% 兼容 `CANN Bench`）
 
-华为昇腾 NPU（Ascend 910B / 910C 等达芬奇 AI Core）硬件专为 **FP16 / BF16 / FP32 / INT8** 优化，`torch_npu` 绝大多数 `aclnn` 算子不支持原生高性能 `float64`（强传易报错、静默降级为 FP32 或回退 AICPU）。因此本基准将 **“正确性裁判”与“NPU 性能评测”彻底解耦**：
+华为官方 `CANN Bench` 规定：每道题必须提供**零外部依赖的纯 PyTorch `golden.py`**，且**默认以 `fp64_cpu` 跑精度真值**（`bench_registry.py` 默认配置），不支持离线 `.pt` 静态答案文件（因为官方评测需要在线计算 Hidden 测例、支持防作弊随机扰动重算，并在小值/相消区同跑 CPU 原精度参照）。
+
+因此，本基准主集（69 题）**全部严格限定为上游自带纯 PyTorch 参考实现的算子**，将“精度对比”和“速度对比”彻底解耦：
 
 ```text
-[昇腾宿主机 CPU 或离线固化文件]  上游权威金标准 (IEEE-754 FP64) ──► 唯一跨硬件标准答案
-                                                                          │
-                                                            误差比对 (ULP / atol / rtol)
-                                                                          ▲
-[昇腾 NPU / NVIDIA GPU]        待测 Kernel & 性能基线 (FP32/BF16, compute_dtype=None)
-                                                                ──► 候选输出 + 纯 Kernel 耗时 (对标 HAP)
+[CPU 在线现算]     纯 PyTorch golden.py (IEEE-754 FP64) ──► 唯一跨硬件精度标准答案
+                                                                  │
+                                                    误差比对 (MERE / MARE / atol / rtol)
+                                                                  ▲
+[昇腾 NPU / GPU]   同一份 PyTorch (FP32/BF16/FP16) & 待测 Kernel ──► 候选输出 + NPU 纯 Kernel 耗时 (对标 HAP)
 ```
 
-* **正确性真值一律在宿主机 CPU 以 FP64 算出**（或使用 Mode B 离线固化文件）：昇腾宿主机 CPU 上的标准 PyTorch 完整支持 `float64`、`complex128`、`torch.fft` 与 `create_graph=True` 二阶导，**完全不受 `torch_npu` 算子支持度限制**，且在 Mac / NVIDIA / 昇腾三端产出完全一致的单一真理源。
-* **NPU 性能基线与候选 Kernel 一律在目标卡以 `FP32 / BF16 / FP16` 运行**：当复用 `golden_forward` 在 `torch_npu` 上测 Eager 基线耗时时，显式传 `compute_dtype=None`，杜绝触发 NPU FP64 异常；性能上限对标华为 `CANN Bench` 的 **HAP（硬件锚定性能）**。
+* **精度对比（CPU FP64）**：跑在宿主机 CPU 上并将浮点输入升至 FP64 现场算出标准答案，避免参考代码本身在 NPU 低精度（FP16/BF16）下溢出或精度失真；同时天然支持动态隐藏测例与防作弊复测。
+* **性能对比（NPU 原精度）**：把同一份 PyTorch 参考代码放到昇腾 NPU 上以原精度（`FP32 / BF16 / FP16`，`compute_dtype=None`）运行作为速度基线（有 CANN 官方算子时同步对比官方算子），**绝不拿 NPU 耗时与 CPU 耗时对比**；性能上限对标华为 `CANN Bench` 的 **HAP（硬件锚定性能）**。
 
 ---
 
-### 4.3 金标准落地的三种模式（Mode A / Mode A_CacheLarge / Mode B）
+### 4.3 仅含 C/C++/CUDA 上游库算子的隔离处理（移入库存）
 
-1. **`Mode_A`（58 个算子，当前优先全量推进）**：
-   * 上游仓库自带纯 PyTorch / SciPy 参考实现，抽离后在昇腾宿主机 CPU 用 FP64 在线现算（毫秒至秒级），零 NVIDIA 依赖、零大文件存储负担。
-   * **两条旗舰线几乎全覆盖**：`M2_Autodiff_PDE_PINN` **19/19 全为 `Mode_A`**；`M1_Spectral_FFT` **17/18 为 `Mode_A`（含 4 个大测例可选缓存）**。
-2. **`Mode_A_CacheLarge`（11 个算子，中小测例仍为纯 Mode A）**：
-   * 同样具备权威纯 PyTorch 上游源码，仅在超大 `hidden_cases`（如 $N=2048$ `TriMul`、$L=1\text{M}$ `FlashFFTConv`、$50\text{万}$ 边 `CG TensorProduct`）时建议首次算完自动缓存 `.pt` 到本地，避免重复消耗 CPU 时间。
-   * 包含：`M1-L4-01`, `M1-L4-03`, `M1-L5-01`, `M1-L5-02`（M1 共 4 个）；`M3-L4-01`, `M3-L4-02`, `M3-L4-03`, `M3-L5-01`（M3 共 4 个）；`M4-L4-01`, `M4-L4-02`, `M4-L4-04`（M4 共 3 个）。
-3. **`Mode_B`（10 个算子，后续统一离线固化 Golden 数据包）**：
-   * 针对上游权威金标准为 C/C++/Fortran/CUDA 专属库（无轻量纯 PyTorch 等价实现）或 CPU 现算代价过高的算子，采用与**华为 CANN 算子 UT / MLPerf 一致的离线固化流程**：在权威环境跑公开可复现的 `generate_golden.py`，生成 `(input.pt, expected_output.pt)` + `SHA256` 校验码 + 上游版本号，昇腾机零依赖直接读取比对。
-   * **完整 10 个 `Mode_B` 清单**：
-     * **M1（1 个）**：`M1-L4-02 nufft_2d_3d_kaiser_bessel`（P0，对标 `FINUFFT`/`cuFINUFFT`）
-     * **M3（2 个）**：`M3-L3-01 deepmd_tabulate_descriptor`（P1，`DeePMD-kit`）、`M3-L4-05 tensor_network_hyper_contraction`（P1，`cuTensorNet`/`cotengra`）
-     * **M5（4 个）**：`M5-L3-01 pbc_cell_list_neighbor_search`（P0，`vesin` C++，仅大体系走 Mode B）、`M5-L2-02 dft_d3_bj_dispersion_correction`（P1，`s-dftd3`）、`M5-L4-01 mpm_p2g_g2p_bspline_transfer`（P1，`Warp`/`DiffTaichi`）、`M5-L5-01 bvh_spatial_query_barycentric_interp`（P2，`PhysicsNeMo-Mesh`/`Warp`）
-     * **M6（3 个）**：`M6-L4-01 dft_xc_grid_orbital_contraction`（P1，`PySCF/libxc`）、`M6-L5-01 gaussian_eri_4center_integral`（P1，`PySCF/libcint`）、`M6-L3-02 statevector_fused_multiqubit_gate`（P2，`cuStateVec`/`MindQuantum`）
+为确保主基准 100% 兼容 `CANN Bench` 的纯 `import torch` 在线执行规范、避免维护离线 `.pt` 数据包，原本仅依赖 C/C++/Fortran/CUDA 专属库（无轻量纯 PyTorch 上游实现）的 **10 个 `Mode_B` 算子**已从主基准移除，统一归档至库存表 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，**不列入主基准**：
+
+* `M1`（1 个）：`nufft_2d_3d_kaiser_bessel`（`cuFINUFFT`）
+* `M3`（2 个）：`deepmd_tabulate_descriptor`（`DeePMD-kit`）、`tensor_network_hyper_contraction`（`cuTensorNet`）
+* `M5`（4 个）：`dft_d3_bj_dispersion_correction`（`s-dftd3`）、`pbc_cell_list_neighbor_search`（`vesin`）、`mpm_p2g_g2p_bspline_transfer`（`Warp`/`DiffTaichi`）、`bvh_spatial_query_barycentric_interp`（`Warp`/`PhysicsNeMo-Mesh`）
+* `M6`（3 个）：`statevector_fused_multiqubit_gate`（`cuStateVec`）、`dft_xc_grid_orbital_contraction`（`PySCF/libxc`）、`gaussian_eri_4center_integral`（`PySCF/libcint`）
+
+主基准内留存的 **69 个算子**中，58 个为常规 `Mode_A`，11 个为 `Mode_A_CacheLarge`（同样为 100% 纯 PyTorch 在线 `golden.py`，仅提示超大测例在本地反复调试时可按需缓存）。
 
 ---
 
@@ -195,4 +191,4 @@ verified_against_upstream: true
 * **当前执行节奏**：
   1. **Phase 1（进行中）**：在昇腾端先锁定 M1/M2 首批 **6–10 道 `Mode_A` 源码级金标准**，跑通宿主机 CPU FP64 真值与 `torch_npu` 基线，并用端侧 `seam` Agent 完成第一轮算子生成与 NPU 实测闭环；
   2. **Phase 2**：根据第一轮 `seam` 实测反馈迭代题面与尺度，批量铺齐 M1/M2 全部 `Mode_A` P0 与 M3–M5 昇腾高适配 P0（共约 25 题），对齐华为 `CANN Bench` AI4Sci Track 提交流程；
-  3. **Phase 3**：补齐 `Mode_B` 离线 Golden 数据包与 `Batch2_NPU_Challenge` 稀疏/高阶导挑战集，形成完整的 79 算子 AI4Sci 跨平台基准。
+  3. **Phase 3**：补齐 `Batch2_NPU_Challenge` 稀疏/高阶导挑战集，形成完整的 64 道昇腾主线（+ 5 道 FP64 拓展）纯 PyTorch AI4Sci 跨平台基准。

@@ -5,7 +5,7 @@
 
 ---
 
-## 1. L2 $\rightarrow$ L5 进阶脉络（共 18 题，11 个 P0 + 7 个 P1；按 `CANN Bench` 硬件口径：L2 纯 Vector 蝶形，L3 起引入 Cube 矩阵乘/多维 Tiling）
+## 1. L2 $\rightarrow$ L5 进阶脉络（共 17 题，10 个 P0 + 7 个 P1；按 `CANN Bench` 硬件口径：L2 纯 Vector 蝶形，L3 起引入 Cube 矩阵乘/多维 Tiling；原 `nufft_2d_3d_kaiser_bessel` 因仅含 C++/CUDA 库已移入库存）
 
 | 级别 | `op_id` | 算子名 | 细分族 | 优先级 | 硬件优化核心考察点 |
 | :-: | :--- | :--- | :--- | :-: | :--- |
@@ -21,7 +21,6 @@
 | **L3** | `M1-L3-07` | `wavelet_2d_3d_dwt_wno` | NonUniform_Orthogonal | P1 | 多级 2D/3D DWT/IDWT 滤波器组与子带卷积融合（针对激波/不连续非周期 PDE） |
 | **L3** | `M1-L3-08` | `complex_spectral_trunc_mul` | Core_FFT | **P0** | 复数实虚部打包布局、频域低频截断掩码 + 通道复数 CGEMM（Cube+Vector）融合，消除 HBM 反复读写 |
 | **L4** | `M1-L4-01` | `flash_fft_long_conv` | Neural_Spectral_Fusion | **P0** | 矩阵分解长序列因果 FFT 卷积（$64\text{K}\sim 4\text{M}$ 碱基对，Evo 2 / HyenaDNA，Tensor Core/Cube 友好） |
-| **L4** | `M1-L4-02` | `nufft_2d_3d_kaiser_bessel` | NonUniform_Orthogonal | **P0** | 可微非均匀 FFT Type-1/2（Kaiser-Bessel 核散布 + Oversampled FFT + 反卷积，冷冻电镜/MRI/天文） |
 | **L4** | `M1-L4-03` | `fno_3d_spectral_conv` | Neural_Spectral_Fusion | P1 | 3D 体积场截断谱卷积（3D 转置与复数大张量带宽极限） |
 | **L4** | `M1-L4-04` | `vector_spherical_harmonic_transform` | NonUniform_Orthogonal | P1 | 球面矢量场双通道耦合 Legendre 变换（全球风场/涡度/散度） |
 | **L4** | `M1-L4-05` | `disco_spherical_conv` | NonUniform_Orthogonal | P1 | 球面局部离散-连续卷积（稀疏角核索引访存） |

@@ -1,8 +1,8 @@
-# 79 个 AI4Sci 标准算子：70 个昇腾原生主线 + 9 个 FP64 拓展（暂不做）
+# 69 个 AI4Sci 主基准标准算子：64 个昇腾原生主线 + 5 个 FP64 拓展（暂不做）
 
-> 本表与 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv) 保持 100% 同步。主线 **70 题**（`Core_NPU_Native`）全部面向昇腾 NPU 原生支持的 `FP32 / BF16 / FP16 / Complex64` 执行（宿主机 CPU 仍可用 FP64 算参考真值）；强依赖 FP64 的 **9 题**（`Extended_FP64_Deferred`）单列在文末拓展区，**当前阶段不做**，保留作为后续 Emulated-FP64（双 FP32 / Ozaki）或 GPU 拓展储备。
+> 本表与主基准 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv) 保持 100% 同步（全部具备纯 PyTorch 上游实现，100% 兼容华为 `CANN Bench`）。主线 **64 题**（`Core_NPU_Native`）面向昇腾 NPU 原生精度执行（宿主机 CPU 用 FP64 算精度真值）；强依赖 FP64 的 **5 题**（`Extended_FP64_Deferred`）单列在文末拓展区，**当前阶段不做**。另 10 个仅含 C/C++/CUDA 上游库的算子已移入库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准。
 
-## M1. 谱变换与 FFT 家族（★ 旗舰主线 1）（主线 16 个）
+## M1. 谱变换与 FFT 家族（★ 旗舰主线 1）（主线 15 个）
 
 | 编号 | 算子名 | 级别 | 优先级 | 金标准模式 | 精度 | 适用科学领域与具体场景 | 知名代表工作（顶刊/顶会/年份）及用途 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- | :--- |
@@ -17,7 +17,6 @@
 | `M1-L3-07` | `wavelet_2d_3d_dwt_wno` | L3 | P1 | `Mode_A` | `FP32` | 含激波/裂纹/不连续介质的流体与固体 PDE、地震勘探反演、天文图像去噪 | Wavelet Neural Operator / WNO (Tripura & Chakraborty, 2022) & WDNO (ICLR 2025) — 用局部化小波克服 FNO 周期性缺陷 |
 | `M1-L3-08` | `complex_spectral_trunc_mul` | L3 | **P0** | `Mode_A` | `FP32/Complex64` | 流体/气象神经算子、基因组长卷积、分子长程静电、地震波频域滤波 | FNO (Li et al., ICLR 2021) / TurboFNO (SC 2025) — 在频域对低频模式做截断与复数通道 CGEMM 权重乘法 |
 | `M1-L4-01` | `flash_fft_long_conv` | L4 | **P0** | `Mode_A_CacheLarge` | `BF16/FP32` | 全基因组 DNA 建模(百万碱基上下文)、长周期气象/天文时序、长音频与生物信号 | Evo 2 (Arc Institute / NVIDIA, Nature 2026) & FlashFFTConv (ICLR 2024) — 支撑 1M–4M 碱基单核苷酸分辨率基因组大模型 |
-| `M1-L4-02` | `nufft_2d_3d_kaiser_bessel` | L4 | **P0** | `Mode_B` | `FP32/Complex64` | 冷冻电镜(Cryo-EM)三维蛋白重构、非笛卡尔 MRI 快速重建、射电天文干涉成像(VLBI) | CryoDRGN (Zhong et al., Nature Methods 2021) & cuFINUFFT (Shih et al., IPDPSW 2021 Best Paper) — 非均匀采样点的可微频域重建 |
 | `M1-L4-03` | `fno_3d_spectral_conv` | L4 | P1 | `Mode_A_CacheLarge` | `FP32/Complex64` | 3D 湍流演化解算、航空航天 3D 流场代理模型、3D 弹性波/地震传播预测 | 3D-FNO (Li et al., ICLR 2021) / NVIDIA PhysicsNeMo — 直接在 3D 时空体积场学习全局频域算子映射 |
 | `M1-L4-04` | `vector_spherical_harmonic_transform` | L4 | P1 | `Mode_A` | `FP32` | 全球大气风场(经向/纬向风)、海洋表层环流、地磁场与太阳表面矢量场建模 | SFNO (Bonev et al., ICML 2023) / NVIDIA torch-harmonics — 保持球面切向矢量场的旋转协变性 |
 | `M1-L4-05` | `disco_spherical_conv` | L4 | P1 | `Mode_A` | `FP32` | 局地强对流极端天气、球面遥感/全天空天文巡天、球面局部几何流体仿真 | DISCO (Ocampo et al., ICLR 2023, 集成于 torch-harmonics) — 兼顾球面等变性与局部精细特征提取 |
@@ -46,14 +45,13 @@
 | `M2-L5-01` | `forward_mode_laplacian_propagation` | L5 | **P0** | `Mode_A` | `FP32` | 多电子量子波函数(数十上百维)、高维 HJB 最优控制方程、高维金融 Black-Scholes PDE | Forward Laplacian / folx (Li et al., Nature Machine Intelligence 2024) — 解决高维拉普拉斯 O(D) 维度灾难的里程碑算法 |
 | `M2-L5-02` | `neural_ode_adjoint_rk4_step` | L5 | P2 | `Mode_A` | `FP32` | 连续时间物理系统演化、化学反应轨迹学习、气候降尺度与可控动力学最优控制 | Neural ODE (Chen et al., NeurIPS 2018 Best Paper) — 用连续伴随法以 O(1) 显存反传长时域 ODE 梯度 |
 
-## M3. 对称群等变与高阶张量缩并（主线 10 个）
+## M3. 对称群等变与高阶张量缩并（主线 9 个）
 
 | 编号 | 算子名 | 级别 | 优先级 | 金标准模式 | 精度 | 适用科学领域与具体场景 | 知名代表工作（顶刊/顶会/年份）及用途 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- | :--- |
 | `M3-L1-01` | `radial_bessel_cutoff_basis` | L1 | **P0** | `Mode_A` | `FP32` | 固态电池/催化剂/合金材料势函数、有机小分子构象能量预测、分子对接 | DimeNet (Gasteiger et al., ICLR 2020) & MACE (NeurIPS 2022) — 用贝塞尔径向基与平滑截断编码原子间距 |
 | `M3-L2-01` | `spherical_harmonics_3d` | L2 | **P0** | `Mode_A` | `FP32` | 所有 3D 旋转等变分子/材料 GNN、蛋白质 3D 结构表征、点云 3D 几何感知 | Tensor Field Networks (Thomas et al., 2018) & NVIDIA cuEquivariance — 将 3D 方向矢量投影到 SO(3) 球谐基 |
 | `M3-L2-02` | `wigner_d_rotation` | L2 | P1 | `Mode_A` | `FP32` | 大规模异相催化材料筛选(OC20/OC22)、通用原子基础模型、高阶角动量分子力场 | eSCN (Passaro & Zitnick, ICML 2023) & EquiformerV2 (ICLR 2024) — 动态旋转特征以将 SO(3) 卷积降阶为 SO(2) |
-| `M3-L3-01` | `deepmd_tabulate_descriptor` | L3 | P1 | `Mode_B` | `FP32` | 亿级原子大规模分子动力学(水相变、合金凝固、核材料辐照损伤模拟) | DeePMD-kit (Lu et al., Gordon Bell Prize 2020 / CPC 2021) — 多项式查表压缩核支撑破纪录的亿原子第一性原理精度 MD |
 | `M3-L3-02` | `irreps_layout_transpose_linear` | L3 | P1 | `Mode_A` | `BF16/FP32` | 高通量材料计算、大规模分子动力学 MLIP 推理加速 | NVIDIA cuEquivariance (2024–2025) — 改变不可约表示内存排布(ir_mul)以释放 GPU 合并访存带宽 |
 | `M3-L4-01` | `cg_channelwise_tensor_product` | L4 | **P0** | `Mode_A_CacheLarge` | `FP32` | 通用机器学习力场(电池/催化/MOF/药物分子)、分子对接与 3D 分子生成 | NequIP (Batzner et al., Nature Communications 2022) & OpenEquivariance (SIAM ACDA 2025) — 等变 GNN 核心算子，占时常超 50% |
 | `M3-L4-02` | `cg_fully_connected_tp_conv` | L4 | P1 | `Mode_A_CacheLarge` | `FP32` | 蛋白质-小分子盲对接、多体催化剂力场、3D 等变扩散生成模型 | DiffDock (Corso et al., ICLR 2023) & NVIDIA cuEquivariance — 融合全连接 CG 张量积与边聚合以防显存溢出 |
@@ -79,34 +77,26 @@
 | `M4-L4-05` | `earth_3d_shifted_window_attention` | L4 | **P0** | `Mode_A` | `BF16/FP32` | 全球中期天气预报、台风路径预测、空气质量与海洋波浪全球大气基础模型 | Pangu-Weather 盘古气象 (Bi et al., Nature 2023, 华为云) & Aurora (Bodnar et al., Nature 2025, 微软) — 3D 地球专属移位窗口注意力 |
 | `M4-L4-06` | `bi_directional_ssm_scan_genomics` | L4 | P2 | `Mode_A` | `BF16/FP32` | 双链 DNA 基因表达预测、表观遗传学与非编码区突变效应分析 | Caduceus (Schiff et al., ICML 2024) — 引入 DNA 双螺旋反向互补等变性的双向长序列状态空间扫描 |
 
-## M5. 网格、粒子力场与稀疏数值计算（主线 13 个）
+## M5. 网格、粒子力场与稀疏数值计算（主线 9 个）
 
 | 编号 | 算子名 | 级别 | 优先级 | 金标准模式 | 精度 | 适用科学领域与具体场景 | 知名代表工作（顶刊/顶会/年份）及用途 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- | :--- |
 | `M5-L1-01` | `lennard_jones_coulomb_pair_force` | L1 | **P0** | `Mode_A` | `FP32` | 经典生物大分子动力学(蛋白/脂膜/溶剂)、液体/气体热力学性质与软物质模拟 | OpenMM (Eastman et al.) & 华为 MindSPONGE (2022) — 分子模拟最经典的短程范德华与截断库仑相互作用核 |
 | `M5-L1-02` | `md_velocity_verlet_fire_step` | L1 | P2 | `Mode_A` | `FP32` | 分子动力学微正则/正则系综时间步演化、晶体结构弛豫与药效团几何优化 | NVIDIA ALCHEMI / nvalchemiops & TorchSim (2025) — 消除 MD 积分步小 Kernel 调度延迟 |
 | `M5-L2-01` | `bonded_angle_dihedral_force` | L2 | P1 | `Mode_A` | `FP32` | 蛋白质/核酸全原子力场(AMBER/CHARMM)、高分子聚合物链动力学模拟 | 华为 MindSPONGE (CUDA & Ascend 原生定制核) & OpenMM — 维持共价键长、键角与二面角扭转的经典力学项 |
-| `M5-L2-02` | `dft_d3_bj_dispersion_correction` | L2 | P1 | `Mode_B` | `FP32` | 有机分子晶体堆积、层状二维材料(石墨烯/MoS2)、主客体分子识别与 MOF 气体吸附 | DFT-D3(BJ) (Grimme et al., JCC 2011) & NVIDIA nvalchemiops (2025) — 弥补 DFT 与 MLIP 缺失的长程范德华色散力 |
 | `M5-L2-03` | `segmented_scatter_reduce` | L2 | **P0** | `Mode_A` | `FP32` | 所有 3D 分子/晶体 GNN、非结构化网格 CFD/FEM 代理模型、气象图网络消息聚合 | PyTorch Geometric / torch-scatter (Fey & Lenssen, ICLR Workshop 2019) — 不规则变长邻域特征聚合与原子力累加底座 |
 | `M5-L2-04` | `stencil_3d_high_order_fd` | L2 | **P0** | `Mode_A` | `FP32` | 石油地震波正演与逆时偏移(RTM)、航空声学/CFD 有限差分、电磁 FDTD 时域仿真 | Metal-Sci (ICML DL4Code) & 经典 3D 有限差分 CFD/地震波求解器 — 衡量 GPU/NPU 片上 Halo 缓存与带宽极限 |
-| `M5-L3-01` | `pbc_cell_list_neighbor_search` | L3 | **P0** | `Mode_B` | `FP32` | 所有短程分子动力学、机器学习力场(MACE/NequIP/DeePMD)、光滑粒子流体(SPH) | vesin / NVIDIA nvalchemiops (2025) & MindSPONGE — O(N) 周期边界 GPU 空间哈希邻域搜索，杜绝 CPU 同步与 O(N^2) OOM |
 | `M5-L3-02` | `fused_edge_graph_attention_sddmm_spmm` | L3 | **P0** | `Mode_A` | `BF16/FP32` | 全球 10 天高分辨率气象预报、飞机/血管非结构化网格流体力学与布料/弹性体物理仿真 | GraphCast (Lam et al., Science 2023) & MeshGraphNets (Pfaff et al., ICLR 2021) — 二十面体/非结构化网格边注意力消息传递 |
 | `M5-L3-03` | `lbm_d3q19_collision_streaming` | L3 | P1 | `Mode_A` | `FP32` | 多孔介质渗流(岩石/燃料电池)、微流控芯片、汽车整车瞬态外气动噪声仿真 | NVIDIA Warp / Metal-Sci & 经典可微 LBM 流体求解器 — 格子玻尔兹曼 D3Q19 碰撞-迁移融合核 |
 | `M5-L3-04` | `ewald_reciprocal_sum` | L3 | P1 | `Mode_A` | `FP32` | 离子液体、电化学固液界面、电池电解质与含电荷转移的机器学习力场 | CACE-LES (Cheng, Nature Communications / arXiv 2024) & torch-pme (JCP 2025) — 潜在 Ewald 求和免 DFT 电荷标签捕捉长程静电 |
 | `M5-L3-05` | `tridiagonal_batched_thomas_cr_solver` | L3 | P2 | `Mode_A` | `FP32` | 气象/海洋隐式 ADI 时间推进、紧致高阶有限差分滤波、流体边界层隐式求解 | Berkeley 13 Dwarfs / cuSPARSE gtsv — 批量三对角方程组并行循环规约(Cyclic Reduction) |
-| `M5-L4-01` | `mpm_p2g_g2p_bspline_transfer` | L4 | P1 | `Mode_B` | `FP32` | 雪/沙/泥石流大变形连续介质仿真、软体机器人可微控制与逆向物理参数辨识 | DiffTaichi (Hu et al., ICLR 2020) & NVIDIA Warp — 物质点法粒子-网格双向 B-spline 传递与可微物理仿真 |
-| `M5-L5-01` | `bvh_spatial_query_barycentric_interp` | L5 | P2 | `Mode_B` | `FP32` | 工业复杂 CAD 汽车/涡轮叶片 3D 流场代理模型、点云与体网格跨模态几何映射 | GINO (Li et al., NeurIPS 2023) & NVIDIA PhysicsNeMo-Mesh — BVH 空间查询将任意非结构化网格映射到规整潜空间 |
 
-## 拓展区：强依赖 FP64 算子（`Extended_FP64_Deferred`，共 9 个，当前暂不做）
+## 拓展区：强依赖 FP64 算子（`Extended_FP64_Deferred`，共 5 个，当前暂不做）
 
 | 编号 | 算子名 | 原分类 | 级别 | 金标准模式 | 精度需求 | 适用场景 | 知名代表工作 |
 | :--- | :--- | :--- | :-: | :-: | :--- | :--- | :--- |
 | `M1-L2-02` | `chebyshev_spectral_diff_transform` | `M1_Spectral_FFT` | L2 | `Mode_A` | `FP64/FP32` | 壁面湍流边界层、流体管道仿真、固体力学高精度非周期 PDE 谱元法(SEM) | Dedalus / Shen 等 Chebyshev 伪谱法框架 — 在非周期边界利用 Chebyshev-Gauss-Lobatto 点实现指数级收敛 |
 | `M1-L5-02` | `batched_fft_3d_fp64_high_precision` | `M1_Spectral_FFT` | L5 | `Mode_A_CacheLarge` | `FP64/Complex128` | 量子化学周期性 DFT 密度拟合、流体直接数值模拟(DNS)、高精度天体物理谱仿真 | gpu4pyscf (JCTC 2025) FFTDF 模块 — 周期体系电子密度与库仑势变换刚需 FP64 3D FFT |
 | `M2-L3-11` | `stiff_ode_chemical_kinetics_residual` | `M2_Autodiff_PDE_PINN` | L3 | `Mode_A` | `FP64/FP32` | 航空燃烧化学反应动力学、大气化学演化、药代动力学与细胞代谢网络(刚性 ODE) | Stiff-PINN (Ji et al., JPCA 2021) — 解决多组分化学反应时间尺度跨越数个量级的刚性 ODE 求解 |
-| `M3-L4-05` | `tensor_network_hyper_contraction` | `M3_Equivariant_Tensor` | L4 | `Mode_B` | `FP64/Complex128/FP32` | 量子多体凝聚态物理(磁性/超导)、大规模量子电路张量模拟、高维物理场压缩 | NVIDIA cuQuantum / cuTensorNet (2023–2025) — 支撑超算级随机量子电路与二维量子自旋系统模拟 |
 | `M5-L4-02` | `matrix_free_pcg_spmv_step` | `M5_Mesh_Particle_Sparse` | L4 | `Mode_A` | `FP64/FP32` | 隐式非线性有限元(FEM)结构力学、大型不可压缩 CFD 压力泊松与拓扑优化 | NVIDIA AmgX / Warp & 隐式可微物理求解器 — 无矩阵 SpMV + 伴随隐式微分实现 O(1) 显存反向传播 |
 | `M6-L3-01` | `batched_slater_logdet_inverse` | `M6_SciLinAlg_Quantum` | L3 | `Mode_A` | `FP64/FP32` | 原子/小分子电子基态与激发态第一性原理精确求解、键断裂化学反应能垒计算 | FermiNet (Pfau et al., PRR 2020, DeepMind) & Psiformer (ICLR 2023) — 神经网络量子蒙特卡洛 Slater 行列式核心算子 |
-| `M6-L3-02` | `statevector_fused_multiqubit_gate` | `M6_SciLinAlg_Quantum` | L3 | `Mode_B` | `Complex64/Complex128` | 变分量子本征求解(VQE)量子化学模拟、量子算法验证与含噪量子线路仿真 | NVIDIA cuQuantum / cuStateVec & 华为 MindQuantum — 共享内存多比特门融合大幅减少 2^n 态矢量显存读写 |
-| `M6-L4-01` | `dft_xc_grid_orbital_contraction` | `M6_SciLinAlg_Quantum` | L4 | `Mode_B` | `FP64/FP32` | 大分子(千原子级)密度泛函理论(DFT)计算、AI 神经交换关联泛函(Neural XC)研发 | gpu4pyscf (Wu et al., JCTC 2025) & DM21 (DeepMind, Science 2021) — 实空间数值积分网格与高斯轨道的密度/势能缩并 |
-| `M6-L5-01` | `gaussian_eri_4center_integral` | `M6_SciLinAlg_Quantum` | L5 | `Mode_B` | `FP64` | 从头算量子化学(Hartree-Fock / 杂化 DFT)、药物小分子精准构象能量与反应机理 | gpu4pyscf (Wu et al., JCTC 2025) — 量子化学最耗时的 4 中心双电子排斥积分 CUDA 定制内核 |

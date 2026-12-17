@@ -27,12 +27,13 @@
 npu-sci-kernel/
 ├── README.md                        # 项目总览（本文件）
 ├── catalog/
-│   ├── operators_v2.csv             # 79 个去重标准算子总表（22 列正交字段；70 个 Core_NPU_Native + 9 个 Extended_FP64_Deferred）
-│   └── schema.md                    # CSV 字段字典与枚举值规范
+│   ├── operators_v2.csv                    # 69 个纯 PyTorch 主基准算子总表（64 Core_NPU_Native + 5 Extended_FP64_Deferred）
+│   ├── operators_backlog_non_pytorch.csv   # 10 个仅含 C/C++/CUDA 上游库的库存备用算子（不列入主基准，确保 100% 兼容 CANN Bench）
+│   └── schema.md                           # CSV 字段字典与枚举值规范
 ├── docs/
-│   ├── design_report_v2.md          # ★ 综合设计总报告（遴选标准、来源查重、分类体系、Mode A/B 金标准全方案）
+│   ├── design_report_v2.md          # ★ 综合设计总报告（遴选标准、来源查重、分类体系、纯 PyTorch 金标准方案）
 │   ├── taxonomy_v2.md               # v2 分类总纲、查重审计与华为 CANN Bench 分批合入路线图
-│   ├── operator_domains_and_works.md# 79 个算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
+│   ├── operator_domains_and_works.md# 69 个主基准算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
 │   ├── evaluation_guidelines.md     # 评测标准参考建议（20 Public + 30 Hidden 双轨规范，预留无缝对接华为官方 CANN Bench）
 │   ├── flagship_m1_fft.md           # ★ 旗舰主线 1：FFT & 谱变换 L1-L5 全阶梯设计与优化要点
 │   └── flagship_m2_pinn.md          # ★ 旗舰主线 2：PINN / ODE / PDE L1-L5 全阶梯设计
