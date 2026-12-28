@@ -1,0 +1,20 @@
+upstream_repo: ACEsuit/mace
+commit_sha: 79e484ac46e3de5d061caa8be4de885456b41787
+source_file: mace/modules/symmetric_contraction.py
+source_sha256: b560b9118fb3b506a93b1372ebddd6fb1bcd9377bff25ec7442dbe813df0e023
+symbol: SymmetricContraction / Contraction
+license: MIT
+secondary_upstream_repo: e3nn/e3nn
+secondary_commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
+secondary_source_file: e3nn/o3/_wigner.py
+secondary_source_sha256: 42b9744e6481437ff3e294a3a93088e4b56a593a3386c3bcf22eb3fec8a6423d
+secondary_symbol: wigner_3j / _so3_clebsch_gordan
+extraction_notes: >
+  Extracted exact MACE `SymmetricContraction` / `Contraction` polynomial contraction math
+  (Eq. 10-11, no extra 1/sqrt(path_counts) factor) backed by exact `e3nn.o3.wigner_3j`
+  Clebsch-Gordan coefficients (`sqrt(2*l3+1)*wigner_3j`), full O(3) total-parity selection
+  (fixing v0.1 omission of odd intermediate l12 couplings), S_nu symmetrization, and
+  Gram-Schmidt linear-independence deduplication of `U_matrix_nu`. Verified 1:1 in FP64
+  against the exact dense Horner einsum loop from `mace/modules/symmetric_contraction.py`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 8.882e-15

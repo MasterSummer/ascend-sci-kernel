@@ -1,0 +1,14 @@
+upstream_repo: aqlaboratory/openfold
+commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
+source_file: openfold/model/triangular_multiplicative_update.py
+source_sha256: 925b5bc4a7bf7019b9623a8297b1597ff1c762fdbd8af4619fdd5455b3805d54
+symbol: TriangleMultiplicativeUpdate
+license: Apache-2.0
+extraction_notes: >-
+  Extracted line-by-line from OpenFold TriangleMultiplicativeUpdate (Algorithms 11 & 12:
+  TriangleMultiplicationOutgoing / TriangleMultiplicationIncoming). Added all 6 linear
+  projection/gating biases (b_a_proj, b_a_gate, b_b_proj, b_b_gate, b_out, b_g_out) omitted in
+  v0.1 and matched exact LayerNorm positions (eps=1e-5), mask*sigmoid*proj order, and
+  _combine_projections outgoing/incoming matmul contraction. Pure PyTorch, max tensor rank 4.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

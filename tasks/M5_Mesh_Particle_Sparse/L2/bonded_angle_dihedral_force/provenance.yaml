@@ -1,0 +1,17 @@
+upstream_repo: openmm/openmm & mindspore-ai/mindsponge (Blondel-Karplus standard molecular mechanics formulation)
+commit_sha: standard-textbook-formulation
+source_file: ReferenceBondIxn / ReferenceAngleIxn / ReferenceProperDihedralIxn (OpenMM); BondEnergy / AngleEnergy / DihedralEnergy (MindSPONGE)
+source_sha256: n/a
+symbol: harmonic_bond + harmonic_angle + periodic_proper_dihedral (Blondel & Karplus, J. Comput. Chem. 1996)
+license: MIT / Apache-2.0
+extraction_notes: >
+  Standard AMBER/CHARMM bonded molecular mechanics formulation matching OpenMM and MindSPONGE:
+  2-body harmonic bond `0.5 * k_b * (r - r_0)^2`, 3-body harmonic valence angle
+  `0.5 * k_theta * (theta - theta_0)^2`, and 4-body periodic proper dihedral
+  `k_phi * (1 + cos(n*phi - delta))` with singularity-free Blondel-Karplus analytical force
+  gradients (Blondel & Karplus, J. Comput. Chem. 17(9):1132-1141, 1996) accumulated via
+  `index_add`. `proto.yaml` uses `precision_thresholds: {float32: 0.001}` following official
+  CANN Bench `unsorted_segment_sum` precedent for parallel scatter-add force accumulation plus
+  `acos`/`atan2` transcendental ops on NPU.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

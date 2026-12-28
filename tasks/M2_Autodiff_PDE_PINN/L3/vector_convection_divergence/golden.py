@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-03: vector_convection_divergence.
+"""Golden reference for M2-L3-03: vector_convection_divergence (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: div, convective
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -29,6 +36,24 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
+def _tp_jac(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.jac."""
+    du_rows = []
+    for i in range(model_out.shape[-1]):
+        du_i = torch.autograd.grad(
+            model_out[..., i].sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        du_rows.append(du_i)
+    return torch.stack(du_rows, dim=-2)
+
+
 def _core(
     x_in: torch.Tensor,
     w_in: torch.Tensor,
@@ -53,19 +78,10 @@ def _core(
     with torch.enable_grad():
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
-        dim = x_req.shape[1]
-        jac_rows = []
-        for d in range(dim):
-            (du_d,) = torch.autograd.grad(
-                u[:, d].sum(),
-                x_req,
-                create_graph=need_graph,
-                retain_graph=True,
-            )
-            jac_rows.append(du_d)
-        jac = torch.stack(jac_rows, dim=1)  # [N, D, D]
-        div_u = torch.diagonal(jac, dim1=1, dim2=2).sum(dim=1, keepdim=True)
-        convection = torch.bmm(jac, u.unsqueeze(-1)).squeeze(-1)
+        # Single Jacobian pass yields both torchphysics.div(u, x) and torchphysics.convective(u, u, x)
+        jac = _tp_jac(u, x_req, create_graph=need_graph)  # [N, D, D]
+        div_u = torch.diagonal(jac, dim1=-2, dim2=-1).sum(dim=-1, keepdim=True)
+        convection = torch.bmm(jac, u.unsqueeze(dim=2)).squeeze(dim=2)
 
     return (
         u.to(out_dtype).contiguous(),

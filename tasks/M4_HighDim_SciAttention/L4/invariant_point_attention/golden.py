@@ -1,5 +1,9 @@
 """Golden reference for M4-L4-03: invariant_point_attention.
 
+Source-grounded v1.0 extracted from:
+  aqlaboratory/openfold @ be2ec1841f16c966c65ae0e7599ebbadc725757d
+  openfold/model/structure_module.py :: InvariantPointAttention
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`invariant_point_attention` /
 `invariant_point_attention_oracle`) and ASK standalone runner
@@ -59,6 +63,7 @@ def _core(
     head_weights: torch.Tensor,
     mask: torch.Tensor,
     eps: float,
+    inf: float,
     compute_dtype: torch.dtype | None,
 ) -> torch.Tensor:
     out_dtype = q_scalar.dtype
@@ -87,63 +92,58 @@ def _core(
     P_v = vp.shape[3]
     C_z = pr.shape[-1]
 
-    w_L = math.sqrt(1.0 / 3.0)
-    w_C = math.sqrt(2.0 / (9.0 * P_q))
-    gamma = F.softplus(hw)  # [H]
-
-    # 1. Transform local 3D points to global frame: R_i @ p + t_i
+    # 1. Transform local 3D points to global frame: rigids[..., None, None].apply(pts)
     t_exp = t.view(B, N, 1, 1, 3)
     q_glob = torch.einsum("biuv,bihpv->bihpu", R, qp) + t_exp  # [B, N, H, P_q, 3]
     k_glob = torch.einsum("bjuv,bjhpv->bjhpu", R, kp) + t_exp  # [B, N, H, P_q, 3]
     v_glob = torch.einsum("bjuv,bjhpv->bjhpu", R, vp) + t_exp  # [B, N, H, P_v, 3]
 
-    # 2. Three-branch attention logits: [B, H, N, N]
-    a_scalar = torch.matmul(qs.permute(0, 2, 1, 3), ks.permute(0, 2, 3, 1)) * (1.0 / math.sqrt(D_s))
-    a_pair = pb.permute(0, 3, 1, 2)  # [B, H, N, N]
+    # 2. OpenFold InvariantPointAttention attention scores (lines 355-405)
+    # Scalar branch: [B, H, N, N]
+    a = torch.matmul(qs.permute(0, 2, 1, 3), ks.permute(0, 2, 3, 1))
+    a = a * math.sqrt(1.0 / (3.0 * D_s))
+    a = a + math.sqrt(1.0 / 3.0) * pb.permute(0, 3, 1, 2)
 
-    # Direct subtraction q_glob - k_glob preserves exact translation invariance under large global shifts
-    # Chunk over i to bound peak memory on larger N
+    # Point distance branch (chunked over i to bound peak memory, max rank = 6 <= 8)
+    head_w = F.softplus(hw) * math.sqrt(1.0 / (3.0 * (P_q * 9.0 / 2.0)))  # [H]
     chunk = max(1, min(N, 64))
-    pt_dist_chunks = []
+    pt_att_chunks = []
     for i0 in range(0, N, chunk):
         i1 = min(N, i0 + chunk)
         diff = q_glob[:, i0:i1].unsqueeze(2) - k_glob.unsqueeze(1)  # [B, ci, N, H, P_q, 3]
-        sq = (diff * diff).sum(dim=(-1, -2)).permute(0, 3, 1, 2)  # [B, H, ci, N]
-        pt_dist_chunks.append(sq)
-    pt_dist_sq = torch.cat(pt_dist_chunks, dim=2)  # [B, H, N, N]
+        sq = (diff * diff).sum(dim=-1)  # [B, ci, N, H, P_q]
+        sq = sq * head_w.view(1, 1, 1, H, 1)
+        pt_blk = sq.sum(dim=-1) * (-0.5)  # [B, ci, N, H]
+        pt_att_chunks.append(pt_blk.permute(0, 3, 1, 2))  # [B, H, ci, N]
+    pt_att = torch.cat(pt_att_chunks, dim=2)  # [B, H, N, N]
 
-    a_point = -0.5 * w_C * gamma.view(1, H, 1, 1) * pt_dist_sq
-    logits = w_L * (a_scalar + a_pair + a_point)
+    # Square mask (OpenFold lines 387-389): inf * (mask_i * mask_j - 1)
+    square_mask = mc.unsqueeze(-1) * mc.unsqueeze(-2)  # [B, N, N]
+    square_mask = float(inf) * (square_mask - 1.0)
 
-    # 3. Safe masked softmax
-    key_valid = (mc >= 0.5).view(B, 1, 1, N)
-    has_valid = key_valid.any(dim=-1, keepdim=True)  # [B, 1, 1, 1]
-    zeros = torch.zeros_like(logits)
-    neg_inf = torch.full_like(logits, float("-inf"))
-    safe_logits = torch.where(key_valid, logits, torch.where(has_valid, neg_inf, zeros))
-    attn = torch.softmax(safe_logits, dim=-1)
-    attn = torch.where(has_valid & key_valid, attn, zeros)  # [B, H, N, N]
+    a = a + pt_att + square_mask.unsqueeze(-3)
+    attn = torch.softmax(a, dim=-1)  # [B, H, N, N]
 
-    # 4. Three-branch aggregation
-    # Pair branch: [B, N, H, C_z]
-    o_pair = torch.einsum("bhij,bijc->bihc", attn, pr).reshape(B, N, H * C_z)
-
-    # Scalar branch: [B, N, H, D_s]
+    # 3. Three-branch aggregation (OpenFold lines 410-450)
+    # Scalar branch: [B, N, H * D_s]
     o_scalar = torch.matmul(attn, vs.permute(0, 2, 1, 3)).permute(0, 2, 1, 3).reshape(B, N, H * D_s)
 
-    # Point branch: aggregate in global frame, then inverse-transform into residue i local frame
+    # Point branch: aggregate in global frame, then invert_apply into residue i local frame
     v_glob_flat = v_glob.permute(0, 2, 1, 3, 4).reshape(B, H, N, P_v * 3)
     o_pts_glob = torch.matmul(attn, v_glob_flat).view(B, H, N, P_v, 3).permute(0, 2, 1, 3, 4)
     o_pts_shifted = o_pts_glob - t_exp
     o_pts_local = torch.einsum("biuv,bihpu->bihpv", R, o_pts_shifted)  # [B, N, H, P_v, 3]
-    o_pts_norm = torch.sqrt((o_pts_local * o_pts_local).sum(dim=-1) + float(eps))  # [B, N, H, P_v]
 
-    out = torch.cat(
-        (o_pair, o_scalar, o_pts_local.reshape(B, N, H * P_v * 3), o_pts_norm.reshape(B, N, H * P_v)),
-        dim=-1,
-    )
-    valid_q = ((mc >= 0.5) & has_valid.view(B, 1)).to(acc_dtype).unsqueeze(-1)
-    out = out * valid_q
+    # [B, N, H * P_v]
+    o_pts_norm = torch.sqrt((o_pts_local * o_pts_local).sum(dim=-1) + float(eps)).reshape(B, N, H * P_v)
+    # OpenFold lines 435-436: unbind xyz coordinates -> (x [B, N, H*P_v], y [B, N, H*P_v], z [B, N, H*P_v])
+    o_pts_xyz = torch.unbind(o_pts_local.reshape(B, N, H * P_v, 3), dim=-1)
+
+    # Pair branch: [B, N, H * C_z]
+    o_pair = torch.matmul(attn.transpose(-2, -3), pr).reshape(B, N, H * C_z)
+
+    # OpenFold line 446 concatenation order: (o_scalar, *o_pt_xyz, o_pt_norm, o_pair)
+    out = torch.cat((o_scalar, *o_pts_xyz, o_pts_norm, o_pair), dim=-1)
     return out.to(out_dtype).contiguous()
 
 
@@ -161,6 +161,7 @@ def invariant_point_attention(
     head_weights: torch.Tensor,
     mask: torch.Tensor,
     eps: float = 1e-8,
+    inf: float = 1e5,
 ) -> torch.Tensor:
     """Plain CANN-Bench golden."""
     return _core(
@@ -177,6 +178,7 @@ def invariant_point_attention(
         head_weights,
         mask,
         float(eps),
+        float(inf),
         None,
     )
 
@@ -195,6 +197,7 @@ def invariant_point_attention_oracle(
     head_weights: torch.Tensor,
     mask: torch.Tensor,
     eps: float = 1e-8,
+    inf: float = 1e5,
 ) -> torch.Tensor:
     """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
     return _core(
@@ -211,6 +214,7 @@ def invariant_point_attention_oracle(
         head_weights,
         mask,
         float(eps),
+        float(inf),
         None,
     )
 
@@ -232,6 +236,7 @@ def get_inputs(
     P_v = int(case_cfg.get("P_v", P_q))
     C_z = int(case_cfg["C_z"])
     eps = float(case_cfg.get("eps", 1e-8))
+    inf = float(case_cfg.get("inf", 1e5))
     vr = case_cfg.get("value_range")
 
     q_scalar = _sample_tensor((B, N, H, D_s), g, vr, device, dtype)
@@ -244,7 +249,6 @@ def get_inputs(
     pair_repr = _sample_tensor((B, N, N, C_z), g, vr, device, dtype, scale=0.5)
 
     rot = _sample_so3((B, N), g).to(device=device, dtype=dtype)
-    # Keep translations moderate so point distances are well-conditioned across dtypes
     t_vr = vr if (vr is not None and max(abs(vr[0]), abs(vr[1])) <= 10.0) else [-5.0, 5.0]
     trans = _sample_tensor((B, N, 3), g, t_vr, device, dtype, scale=2.0)
     head_weights = _sample_tensor((H,), g, [-1.0, 1.0], device, dtype, scale=0.5)
@@ -270,6 +274,7 @@ def get_inputs(
         "head_weights": head_weights,
         "mask": mask.to(device=device, dtype=dtype),
         "eps": eps,
+        "inf": inf,
     }
 
 
@@ -291,6 +296,7 @@ def golden_forward(
         inputs["head_weights"],
         inputs["mask"],
         float(inputs.get("eps", 1e-8)),
+        float(inputs.get("inf", 1e5)),
         compute_dtype,
     )
     return {"out": out}
@@ -314,6 +320,7 @@ def self_test() -> None:
         inp["head_weights"],
         inp["mask"],
         inp["eps"],
+        inp["inf"],
     )
     assert out1.shape == (2, 8, 3 * (4 + 4 + 4 * 3))
 
@@ -338,13 +345,15 @@ def self_test() -> None:
         inp["head_weights"],
         inp["mask"],
         inp["eps"],
+        inp["inf"],
     )
     se3_err = (out1 - out2).abs().max().item()
     assert se3_err < 1e-11, f"IPA SE(3) invariance failed: max_err={se3_err}"
 
-    # 2. All-masked batch safety
+    # 2. All-masked batch safety (finite in forward & backward under OpenFold square_mask)
+    qs0 = inp["q_scalar"].clone().requires_grad_(True)
     out_zero = invariant_point_attention_oracle(
-        inp["q_scalar"],
+        qs0,
         inp["k_scalar"],
         inp["v_scalar"],
         inp["q_pts"],
@@ -357,8 +366,11 @@ def self_test() -> None:
         inp["head_weights"],
         torch.zeros_like(inp["mask"]),
         inp["eps"],
+        inp["inf"],
     )
-    assert torch.isfinite(out_zero).all() and out_zero.abs().max().item() == 0.0
+    assert torch.isfinite(out_zero).all()
+    out_zero.sum().backward()
+    assert torch.isfinite(qs0.grad).all()
 
     # 3. Gradcheck on compact slice
     sl = {
@@ -372,7 +384,7 @@ def self_test() -> None:
 
     assert torch.autograd.gradcheck(
         lambda qs, ks, vs, qp, kp, vp, pb, pr, r, t, hw: invariant_point_attention_oracle(
-            qs, ks, vs, qp, kp, vp, pb, pr, r, t, hw, sl_mask, 1e-6
+            qs, ks, vs, qp, kp, vp, pb, pr, r, t, hw, sl_mask, 1e-6, 1e5
         ),
         (
             sl["q_scalar"],

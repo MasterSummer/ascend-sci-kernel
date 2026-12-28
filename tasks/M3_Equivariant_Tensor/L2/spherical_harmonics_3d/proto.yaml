@@ -5,9 +5,10 @@ operator:
   category: Elementwise
   difficulty: L2
   formula: |
-    u = vec / ||vec||_2
-    Y_l^m(u) = s_l * N_l^|m| * P_bar_l^|m|(u_z) * {sqrt(2)*S_|m|(u_x,u_y) if m<0; 1 if m=0; sqrt(2)*C_m(u_x,u_y) if m>0}
-  description: 3D 方向矢量到最高 Lmax=6 的无极点实球谐函数基投影算子
+    u = F.normalize(vec, dim=-1) = (x, y, z)
+    sh_comp = e3nn._spherical_harmonics(lmax, x, y, z)   # Y-polar Cartesian polynomials, Y_1(u) = sqrt(3)*(x, y, z)
+    sh = sh_comp / sqrt(4*pi) if normalization=="integral" else (sh_comp / sqrt(2*l+1) if normalization=="norm" else sh_comp)
+  description: 3D 方向矢量到最高 Lmax=6 的 e3nn 约定无极点实球谐函数基投影算子
   shape_support: "vec [E, 3], sh [E, (lmax + 1)^2] (0 <= lmax <= 6)"
   precision_thresholds:
     float32: 0.0005
@@ -34,7 +35,7 @@ operator:
     shape: "[E, 3]"
   outputs:
   - name: sh
-    description: 实球谐基输出张量，按 l=0..lmax, m=-l..+l 拼接
+    description: e3nn 约定实球谐基输出张量，按 l=0..lmax, m=-l..+l 拼接
     dtype:
     - float32
     - bfloat16

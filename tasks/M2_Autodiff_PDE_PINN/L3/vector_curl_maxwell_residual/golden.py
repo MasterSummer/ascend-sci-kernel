@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-05: vector_curl_maxwell_residual.
+"""Golden reference for M2-L3-05: vector_curl_maxwell_residual (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: rot
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -29,14 +36,39 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
-def _curl_3d(field: torch.Tensor, x_req: torch.Tensor, create_graph: bool) -> torch.Tensor:
-    (g0,) = torch.autograd.grad(field[:, 0].sum(), x_req, create_graph=create_graph, retain_graph=True)
-    (g1,) = torch.autograd.grad(field[:, 1].sum(), x_req, create_graph=create_graph, retain_graph=True)
-    (g2,) = torch.autograd.grad(field[:, 2].sum(), x_req, create_graph=create_graph, retain_graph=True)
-    cx = g2[:, 1] - g1[:, 2]
-    cy = g0[:, 2] - g2[:, 0]
-    cz = g1[:, 0] - g0[:, 1]
-    return torch.stack((cx, cy, cz), dim=1)
+def _tp_jac(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.jac."""
+    du_rows = []
+    for i in range(model_out.shape[-1]):
+        du_i = torch.autograd.grad(
+            model_out[..., i].sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        du_rows.append(du_i)
+    return torch.stack(du_rows, dim=-2)
+
+
+def _tp_rot(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.rot.
+
+    Uses torch.stack instead of un-typed CPU torch.zeros to preserve device, dtype,
+    and higher-order autograd graph.
+    """
+    jacobian = _tp_jac(model_out, vari, create_graph=create_graph)
+    c0 = jacobian[..., 2, 1] - jacobian[..., 1, 2]
+    c1 = jacobian[..., 0, 2] - jacobian[..., 2, 0]
+    c2 = jacobian[..., 1, 0] - jacobian[..., 0, 1]
+    return torch.stack((c0, c1, c2), dim=-1)
 
 
 def _core(
@@ -67,8 +99,8 @@ def _core(
     with torch.enable_grad():
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         E = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
-        curl_E = _curl_3d(E, x_req, create_graph=True)
-        curl_curl_E = _curl_3d(curl_E, x_req, create_graph=need_graph)
+        curl_E = _tp_rot(E, x_req, create_graph=True)
+        curl_curl_E = _tp_rot(curl_E, x_req, create_graph=need_graph)
         maxwell_res = curl_curl_E - k2 * E
 
     return (

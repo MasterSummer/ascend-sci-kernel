@@ -5,10 +5,10 @@ operator:
   category: Contraction
   difficulty: L2
   formula: |
-    R = R_z(alpha) R_y(beta) R_z(gamma)
-    D^(l)(R) = D_z^(l)(alpha) J^(l) D_z^(l)(beta) (J^(l))^T D_z^(l)(gamma)
+    R = R_y(alpha) R_x(beta) R_y(gamma)   (e3nn YXY Euler convention, D^(1)(R) == R)
+    D^(l)(R) = D_y^(l)(alpha) J^(l) D_y^(l)(beta) (J^(l))^T D_y^(l)(gamma),  J^(l) = exp((-pi/2) * X_e3nn[2])
     out[e, l, m, c] = sum_{m'} D^(l)(R_eff[e])[m, m'] * x[e, l, m', c]   (R_eff = R^T if inverse else R)
-  description: 动态边对齐实 Wigner-D 旋转矩阵生成与高阶球张量特征旋转算子
+  description: e3nn/FAIRChem 约定动态边对齐实 Wigner-D 旋转矩阵生成与高阶球张量特征旋转算子
   shape_support: "x [E, (lmax + 1)^2, C], rot_mat [E, 3, 3], out [E, (lmax + 1)^2, C] (1 <= lmax <= 6)"
   precision_thresholds:
     float32: 0.001
@@ -27,7 +27,7 @@ operator:
     required: false
   inputs:
   - name: x
-    description: 球张量特征（ir_mul 布局，按 l=0..lmax, m=-l..+l 排列）
+    description: 球张量特征（ir_mul 布局，按 e3nn 约定 l=0..lmax, m=-l..+l 排列）
     dtype:
     - float32
     - bfloat16

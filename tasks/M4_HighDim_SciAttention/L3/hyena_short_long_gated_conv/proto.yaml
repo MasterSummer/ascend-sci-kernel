@@ -5,12 +5,12 @@ operator:
   category: Convolution
   difficulty: L3
   formula: |
-    q_t, k_t, v_t = causal_dwconv1d(q/k/v, short_w[0/1/2]) if use_short_conv else (q, k, v)
-    u = k_t * v_t
-    z = causal_long_fft_conv1d(u, long_h) + d_skip[None, :, None] * u
-    out = q_t * z
-  description: Evo 2 / StripedHyena 2 融合因果短深度卷积、门控与因果长 FFT 深度卷积块
-  shape_support: "q/k/v [B, D, L], short_w [3, D, K_s], long_h [D, L], d_skip [D], out [B, D, L]"
+    q_t, k_t, v_t = split(conv1d(cat(q,k,v), short_w, short_b, padding=K_s-1, groups=3*D)[..., :L]) if use_short_conv else (q, k, v)
+    u = v_t * k_t
+    y = irfft(rfft(u, 2*L) * (rfft(long_h, 2*L) / (2*L)), 2*L, norm='forward')[..., :L]
+    out = (y + u * d_skip[:, None]) * q_t
+  description: "HazyResearch Safari (standalone_hyena.py: HyenaOperator / fftconv) 门控因果短深度卷积与 2L-FFT 长深度卷积融合块"
+  shape_support: "q/k/v [B, D, L], short_w [3, D, K_s], short_b [3, D], long_h [D, L], d_skip [D], out [B, D, L]"
   precision_thresholds:
     float32: 0.001
     bfloat16: 0.015625
@@ -23,33 +23,40 @@ operator:
     required: false
   inputs:
   - name: q
-    description: 后置门控输入流
+    description: 后置门控输入流 (x_0)
     dtype:
     - float32
     - bfloat16
     - float16
     shape: "[B, D, L]"
   - name: k
-    description: 前置门控输入流
+    description: 前置门控输入流 (x_1)
     dtype:
     - float32
     - bfloat16
     - float16
     shape: "[B, D, L]"
   - name: v
-    description: 主值序列流
+    description: 主值序列流 (v)
     dtype:
     - float32
     - bfloat16
     - float16
     shape: "[B, D, L]"
   - name: short_w
-    description: 三路因果短深度卷积核（按滞后 lag=0..K_s-1 排列）
+    description: 三路因果短深度卷积核（PyTorch Conv1d 权重排列，含 padding=K_s-1 因果切片）
     dtype:
     - float32
     - bfloat16
     - float16
     shape: "[3, D, K_s]"
+  - name: short_b
+    description: 三路因果短深度卷积偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[3, D]"
   - name: long_h
     description: 因果长深度卷积核脉冲响应
     dtype:
@@ -58,7 +65,7 @@ operator:
     - float16
     shape: "[D, L]"
   - name: d_skip
-    description: 逐通道跳跃连接缩放系数
+    description: 逐通道跳跃连接缩放系数 (filter_fn.bias)
     dtype:
     - float32
     - bfloat16
@@ -72,4 +79,4 @@ operator:
     - bfloat16
     - float16
     shape: "[B, D, L]"
-  schema: hyena_short_long_gated_conv(Tensor q, Tensor k, Tensor v, Tensor short_w, Tensor long_h, Tensor d_skip, bool use_short_conv=true) -> Tensor out
+  schema: hyena_short_long_gated_conv(Tensor q, Tensor k, Tensor v, Tensor short_w, Tensor short_b, Tensor long_h, Tensor d_skip, bool use_short_conv=true) -> Tensor out

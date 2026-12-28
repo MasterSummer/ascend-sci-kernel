@@ -17,13 +17,15 @@ public_cases:
   L: 30
   M: 30
   inverse: false
-  note: S-VSHT-32x64
+  note: torch-harmonics-RealVectorSHT-GL-32x64
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 1
   seed: 1001
+  grid: legendre-gauss
+  norm: ortho
 - name: ivsht_s_32x64
   B: 2
   C: 16
@@ -32,43 +34,49 @@ public_cases:
   L: 30
   M: 30
   inverse: true
-  note: S-IVSHT-32x64
+  note: torch-harmonics-InverseRealVectorSHT-GL-32x64
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 2
   seed: 1002
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_m_64x128
   B: 4
   C: 32
   Lat: 64
   Lon: 128
-  L: 60
-  M: 60
+  L: 32
+  M: 32
   inverse: false
-  note: M-VSHT-64x128
+  note: torch-harmonics-RealVectorSHT-Equi-64x128-L32
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 3
   seed: 1003
+  grid: equiangular
+  norm: ortho
 - name: ivsht_m_64x128
   B: 4
   C: 32
   Lat: 64
   Lon: 128
-  L: 60
-  M: 60
+  L: 32
+  M: 32
   inverse: true
-  note: M-IVSHT-64x128
+  note: torch-harmonics-InverseRealVectorSHT-Equi-64x128-L32
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 4
   seed: 1004
+  grid: equiangular
+  norm: ortho
 - name: vsht_era5_90x180
   B: 4
   C: 32
@@ -77,13 +85,15 @@ public_cases:
   L: 88
   M: 88
   inverse: false
-  note: M-ERA5-2deg-VSHT
+  note: SFNO-ERA5-2deg-RealVectorSHT-Equi-folded-90x180
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 5
   seed: 1005
+  grid: equiangular
+  norm: ortho
 - name: ivsht_era5_90x180
   B: 4
   C: 32
@@ -92,13 +102,15 @@ public_cases:
   L: 88
   M: 88
   inverse: true
-  note: M-ERA5-2deg-IVSHT
+  note: SFNO-ERA5-2deg-InverseRealVectorSHT-Equi-90x180
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 6
   seed: 1006
+  grid: equiangular
+  norm: ortho
 - name: vsht_era5_181x360
   B: 2
   C: 32
@@ -107,13 +119,15 @@ public_cases:
   L: 160
   M: 160
   inverse: false
-  note: L-ERA5-1deg-VSHT
+  note: SFNO-ERA5-1deg-RealVectorSHT-Equi-folded-181x360
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 7
   seed: 1007
+  grid: equiangular
+  norm: ortho
 - name: ivsht_era5_181x360
   B: 2
   C: 32
@@ -122,13 +136,15 @@ public_cases:
   L: 160
   M: 160
   inverse: true
-  note: L-ERA5-1deg-IVSHT
+  note: SFNO-ERA5-1deg-InverseRealVectorSHT-Equi-181x360
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 8
   seed: 1008
+  grid: equiangular
+  norm: ortho
 - name: vsht_era5_361x720
   B: 2
   C: 16
@@ -137,13 +153,15 @@ public_cases:
   L: 180
   M: 180
   inverse: false
-  note: XL-ERA5-0.5deg-VSHT
+  note: SFNO-ERA5-0.5deg-RealVectorSHT-Equi-361x720
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 9
   seed: 1009
+  grid: equiangular
+  norm: ortho
 - name: vsht_era5_721x1440
   B: 1
   C: 16
@@ -152,13 +170,15 @@ public_cases:
   L: 192
   M: 192
   inverse: false
-  note: XL-ERA5-0.25deg-VSHT
+  note: SFNO-ERA5-0.25deg-RealVectorSHT-Equi-721x1440
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 10
   seed: 1010
+  grid: equiangular
+  norm: ortho
 - name: vsht_trunc_l24_m16
   B: 4
   C: 32
@@ -167,13 +187,15 @@ public_cases:
   L: 24
   M: 16
   inverse: false
-  note: S-trunc-L24-M16
+  note: torch-harmonics-RealVectorSHT-GL-trunc-L24-M16
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 11
   seed: 1011
+  grid: legendre-gauss
+  norm: ortho
 - name: ivsht_trunc_l24_m16
   B: 4
   C: 32
@@ -182,13 +204,15 @@ public_cases:
   L: 24
   M: 16
   inverse: true
-  note: S-IVSHT-trunc
+  note: torch-harmonics-InverseRealVectorSHT-GL-trunc-L24-M16
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 12
   seed: 1012
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_odd_45x90
   B: 3
   C: 17
@@ -197,13 +221,15 @@ public_cases:
   L: 41
   M: 37
   inverse: false
-  note: S-odd-VSHT
+  note: torch-harmonics-RealVectorSHT-GL-odd-45x90
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 13
   seed: 1013
+  grid: legendre-gauss
+  norm: ortho
 - name: ivsht_prime_47x95
   B: 3
   C: 19
@@ -212,13 +238,15 @@ public_cases:
   L: 43
   M: 41
   inverse: true
-  note: S-prime-IVSHT
+  note: torch-harmonics-InverseRealVectorSHT-GL-prime-47x95
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 14
   seed: 1014
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_vr_tiny
   B: 2
   C: 16
@@ -230,10 +258,12 @@ public_cases:
   value_range:
   - -0.01
   - 0.01
-  note: S-tiny-range
+  note: torch-harmonics-RealVectorSHT-GL-tiny-range
   dtype: float32
   case_id: 15
   seed: 1015
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_vr_wide
   B: 2
   C: 16
@@ -245,10 +275,12 @@ public_cases:
   value_range:
   - -50.0
   - 50.0
-  note: S-wide-range
+  note: torch-harmonics-RealVectorSHT-GL-wide-range
   dtype: float32
   case_id: 16
   seed: 1016
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_vr_zero
   B: 2
   C: 16
@@ -260,40 +292,46 @@ public_cases:
   value_range:
   - 0.0
   - 0.0
-  note: S-all-zero
+  note: torch-harmonics-RealVectorSHT-GL-all-zero
   dtype: float32
   case_id: 17
   seed: 1017
+  grid: legendre-gauss
+  norm: ortho
 - name: vsht_vr_pos
   B: 2
   C: 16
   Lat: 36
   Lon: 72
-  L: 32
-  M: 32
+  L: 18
+  M: 18
   inverse: false
   value_range:
   - 0.5
   - 4.0
-  note: S-pos-wind
+  note: torch-harmonics-RealVectorSHT-Equi-schmidt-36x72
   dtype: float32
   case_id: 18
   seed: 1018
+  grid: equiangular
+  norm: schmidt
 - name: vsht_c128_64x128
   B: 2
   C: 128
   Lat: 64
   Lon: 128
-  L: 60
-  M: 60
+  L: 64
+  M: 65
   inverse: false
-  note: L-C128-VSHT
+  note: torch-harmonics-RealVectorSHT-GL-C128-nyquist-M65
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 19
   seed: 1019
+  grid: legendre-gauss
+  norm: ortho
 - name: ivsht_b8_c32_90x180
   B: 8
   C: 32
@@ -302,13 +340,15 @@ public_cases:
   L: 64
   M: 64
   inverse: true
-  note: L-B8-IVSHT
+  note: torch-harmonics-InverseRealVectorSHT-GL-B8-four-pi
   dtype: float32
   value_range:
   - -1.0
   - 1.0
   case_id: 20
   seed: 1020
+  grid: legendre-gauss
+  norm: four-pi
 hidden_cases:
 - name: nkb_h01_vsht_8x16
   B: 1
@@ -326,6 +366,8 @@ hidden_cases:
   case_id: 101
   uuid: M1-L4-04-H001
   seed: 2001
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h02_ivsht_10x20
   B: 1
   C: 2
@@ -342,6 +384,8 @@ hidden_cases:
   case_id: 102
   uuid: M1-L4-04-H002
   seed: 2002
+  grid: equiangular
+  norm: ortho
 - name: nkb_h03_vsht_12x24
   B: 2
   C: 4
@@ -358,6 +402,8 @@ hidden_cases:
   case_id: 103
   uuid: M1-L4-04-H003
   seed: 2003
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h04_ivsht_15x30
   B: 2
   C: 5
@@ -374,6 +420,8 @@ hidden_cases:
   case_id: 104
   uuid: M1-L4-04-H004
   seed: 2004
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h05_vsht_16x32
   B: 2
   C: 8
@@ -390,6 +438,8 @@ hidden_cases:
   case_id: 105
   uuid: M1-L4-04-H005
   seed: 2005
+  grid: equiangular
+  norm: ortho
 - name: nkb_h06_ivsht_19x38
   B: 3
   C: 7
@@ -406,6 +456,8 @@ hidden_cases:
   case_id: 106
   uuid: M1-L4-04-H006
   seed: 2006
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h07_vsht_24x48
   B: 2
   C: 10
@@ -422,6 +474,8 @@ hidden_cases:
   case_id: 107
   uuid: M1-L4-04-H007
   seed: 2007
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h08_ivsht_27x54
   B: 3
   C: 11
@@ -438,6 +492,8 @@ hidden_cases:
   case_id: 108
   uuid: M1-L4-04-H008
   seed: 2008
+  grid: equiangular
+  norm: ortho
 - name: nkb_h09_vsht_32x64
   B: 4
   C: 12
@@ -454,6 +510,8 @@ hidden_cases:
   case_id: 109
   uuid: M1-L4-04-H009
   seed: 2009
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h10_ivsht_35x70
   B: 3
   C: 15
@@ -470,6 +528,8 @@ hidden_cases:
   case_id: 110
   uuid: M1-L4-04-H010
   seed: 2010
+  grid: legendre-gauss
+  norm: schmidt
 - name: nkb_h11_vsht_40x80
   B: 4
   C: 16
@@ -486,6 +546,8 @@ hidden_cases:
   case_id: 111
   uuid: M1-L4-04-H011
   seed: 2011
+  grid: equiangular
+  norm: ortho
 - name: nkb_h12_ivsht_45x90
   B: 2
   C: 19
@@ -502,6 +564,8 @@ hidden_cases:
   case_id: 112
   uuid: M1-L4-04-H012
   seed: 2012
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h13_vsht_48x96
   B: 4
   C: 24
@@ -518,6 +582,8 @@ hidden_cases:
   case_id: 113
   uuid: M1-L4-04-H013
   seed: 2013
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h14_ivsht_53x106
   B: 3
   C: 23
@@ -534,6 +600,8 @@ hidden_cases:
   case_id: 114
   uuid: M1-L4-04-H014
   seed: 2014
+  grid: equiangular
+  norm: ortho
 - name: nkb_h15_vsht_60x120
   B: 4
   C: 24
@@ -550,6 +618,8 @@ hidden_cases:
   case_id: 115
   uuid: M1-L4-04-H015
   seed: 2015
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h16_ivsht_64x128
   B: 3
   C: 32
@@ -566,6 +636,8 @@ hidden_cases:
   case_id: 116
   uuid: M1-L4-04-H016
   seed: 2016
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h17_vsht_72x144
   B: 4
   C: 32
@@ -582,6 +654,8 @@ hidden_cases:
   case_id: 117
   uuid: M1-L4-04-H017
   seed: 2017
+  grid: equiangular
+  norm: ortho
 - name: nkb_h18_ivsht_80x160
   B: 2
   C: 48
@@ -598,6 +672,8 @@ hidden_cases:
   case_id: 118
   uuid: M1-L4-04-H018
   seed: 2018
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h19_vsht_90x180
   B: 4
   C: 32
@@ -614,6 +690,8 @@ hidden_cases:
   case_id: 119
   uuid: M1-L4-04-H019
   seed: 2019
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h20_ivsht_96x192
   B: 3
   C: 48
@@ -630,6 +708,8 @@ hidden_cases:
   case_id: 120
   uuid: M1-L4-04-H020
   seed: 2020
+  grid: equiangular
+  norm: four-pi
 - name: nkb_h21_vsht_108x216
   B: 4
   C: 48
@@ -646,6 +726,8 @@ hidden_cases:
   case_id: 121
   uuid: M1-L4-04-H021
   seed: 2021
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h22_ivsht_120x240
   B: 2
   C: 64
@@ -662,6 +744,8 @@ hidden_cases:
   case_id: 122
   uuid: M1-L4-04-H022
   seed: 2022
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h23_vsht_128x256
   B: 4
   C: 48
@@ -678,6 +762,8 @@ hidden_cases:
   case_id: 123
   uuid: M1-L4-04-H023
   seed: 2023
+  grid: equiangular
+  norm: ortho
 - name: nkb_h24_ivsht_144x288
   B: 2
   C: 64
@@ -694,6 +780,8 @@ hidden_cases:
   case_id: 124
   uuid: M1-L4-04-H024
   seed: 2024
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h25_vsht_160x320
   B: 2
   C: 64
@@ -710,6 +798,8 @@ hidden_cases:
   case_id: 125
   uuid: M1-L4-04-H025
   seed: 2025
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h26_ivsht_181x360
   B: 4
   C: 32
@@ -726,6 +816,8 @@ hidden_cases:
   case_id: 126
   uuid: M1-L4-04-H026
   seed: 2026
+  grid: equiangular
+  norm: ortho
 - name: nkb_h27_vsht_181x360
   B: 2
   C: 64
@@ -742,6 +834,8 @@ hidden_cases:
   case_id: 127
   uuid: M1-L4-04-H027
   seed: 2027
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h28_ivsht_256x512
   B: 2
   C: 64
@@ -758,6 +852,8 @@ hidden_cases:
   case_id: 128
   uuid: M1-L4-04-H028
   seed: 2028
+  grid: legendre-gauss
+  norm: ortho
 - name: nkb_h29_vsht_361x720
   B: 2
   C: 32
@@ -774,6 +870,8 @@ hidden_cases:
   case_id: 129
   uuid: M1-L4-04-H029
   seed: 2029
+  grid: equiangular
+  norm: ortho
 - name: nkb_h30_ivsht_721x1440
   B: 1
   C: 32
@@ -790,3 +888,5 @@ hidden_cases:
   case_id: 130
   uuid: M1-L4-04-H030
   seed: 2030
+  grid: legendre-gauss
+  norm: ortho

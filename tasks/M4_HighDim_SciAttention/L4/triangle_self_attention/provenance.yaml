@@ -1,0 +1,14 @@
+upstream_repo: aqlaboratory/openfold
+commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
+source_file: openfold/model/triangular_attention.py
+source_sha256: 09e309ffc3cfd17d0edf1cfd8cf697de6862d0f630636ecde3d2388d3d021003
+symbol: TriangleAttention
+license: Apache-2.0
+extraction_notes: >-
+  Extracted line-by-line from OpenFold TriangleAttention (Algorithms 13 & 14:
+  TriangleAttentionStartingNode / TriangleAttentionEndingNode). Aligned masking semantics to
+  OpenFold's finite additive mask_bias = inf * (mask - 1) (default inf=1e9, inherently NaN-free
+  on all-masked rows), scaled Q before QK^T, removed v0.1's non-upstream post-attention q_valid
+  zeroing, and verified starting/ending transpose duality. Pure PyTorch, max tensor rank 5.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

@@ -5,12 +5,10 @@ operator:
   category: Contraction
   difficulty: L4
   formula: |
-    B^(l)[n, m, c] = alpha_l * (
-        W1[z_n, l, c] * A^(l)[n, m, c]
-      + sum_{(l1<=l2)->l} W2[z_n, p2, c] * (A^(l1) x_CG A^(l2))^(l)[n, m, c]
-      + sum_{(l1<=l2<=l3, l12)->l} W3[z_n, p3, c] * ((A^(l1) x_CG A^(l2))^(l12) x_CG A^(l3))^(l)[n, m, c]
-    )
-  description: MACE 高体阶（nu=1..3）物种条件 O(3) 等变对称张量缩并算子
+    For each output degree L in 0..lmax_out (MACE Contraction.forward Horner polynomial on e3nn generalized symmetric CG U_matrix_nu):
+      B^(L)[n, m, c] = sum_{nu=1..correlation} sum_{k=1..P_{L,nu}} W^(L,nu)[z_n, k, c]
+                       * sum_{i_1..i_nu} U^(L,nu)[m, i_1, ..., i_nu, k] * prod_{r=1..nu} A[n, i_r, c]
+  description: MACE 高体阶（nu=1..3）物种条件 O(3) 等变广义对称 Clebsch-Gordan 张量缩并算子
   shape_support: "node_feats [N, (lmax+1)^2, C], species_idx [N], weights [S, P_total, C], out [N, (lmax_out+1)^2, C]"
   precision_thresholds:
     float32: 0.001
@@ -34,7 +32,7 @@ operator:
     required: false
   inputs:
   - name: node_feats
-    description: 聚合后的原子基张量 A（ir_mul 布局）
+    description: 聚合后的原子基张量 A（e3nn 约定 ir_mul 布局）
     dtype:
     - float32
     - bfloat16
@@ -46,7 +44,7 @@ operator:
     - int64
     shape: "[N]"
   - name: weights
-    description: 按元素种类索引的多体阶对称缩并权重张量
+    description: 按元素种类索引的多体阶广义对称 CG 缩并权重张量
     dtype:
     - float32
     - bfloat16
@@ -54,7 +52,7 @@ operator:
     shape: "[S, P_total, C]"
   outputs:
   - name: out
-    description: 高阶对称张量缩并输出特征（ir_mul 布局）
+    description: 高阶对称张量缩并输出特征（e3nn 约定 ir_mul 布局）
     dtype:
     - float32
     - bfloat16

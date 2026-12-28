@@ -1,0 +1,16 @@
+upstream_repo: dauparas/ProteinMPNN
+commit_sha: 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57
+source_file: protein_mpnn_utils.py
+source_sha256: 74c8f9b7553422a7a0bbd705874844ee103c8926c2c96f154a87e0b824071e1b
+symbol: ProteinFeatures
+license: MIT
+extraction_notes: >-
+  Extracted line-by-line from ProteinMPNN ProteinFeatures (_dist, _rbf, _get_rbf, forward).
+  Fixed multiple discrepancies vs v0.1: (1) _dist uses mask_2D * sqrt(||dX||^2 + eps) and
+  D_adjust = D + (1 - mask_2D) * D_max; (2) _rbf uses exp(-((D - D_mu) / D_sigma)^2) without
+  v0.1's extraneous factor of 2 in denominator; (3) _get_rbf adds +eps (not +eps^2); (4) exact
+  ProteinMPNN 25-atom-pair ordering without non-upstream local-frame o_ij/Q_ij features.
+  CRITICAL ASCEND FIX: marked nn_idx output with compare: false in proto.yaml per CANN-Bench
+  top_k convention for degenerate equal-distance tie-breaking. Pure PyTorch, max tensor rank 4.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

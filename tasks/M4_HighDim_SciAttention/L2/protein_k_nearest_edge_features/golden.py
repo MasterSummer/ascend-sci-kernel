@@ -1,5 +1,9 @@
 """Golden reference for M4-L2-01: protein_k_nearest_edge_features.
 
+Source-grounded v1.0 extracted from:
+  dauparas/ProteinMPNN @ 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57
+  protein_mpnn_utils.py :: ProteinFeatures (_dist, _rbf, _get_rbf, forward)
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`protein_k_nearest_edge_features` /
 `protein_k_nearest_edge_features_oracle`) and ASK standalone runner
@@ -8,14 +12,30 @@ Compatible with Huawei CANN Bench (`protein_k_nearest_edge_features` /
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import torch
 
 
-def _safe_norm(v: torch.Tensor, eps: float) -> torch.Tensor:
-    return torch.sqrt((v * v).sum(dim=-1, keepdim=True) + eps * eps)
+def _rbf(D: torch.Tensor, centers: torch.Tensor, rbf_sigma: float) -> torch.Tensor:
+    # ProteinMPNN ProteinFeatures._rbf (line 907): exp(-((D - D_mu) / D_sigma)**2)
+    D_mu = centers.view(1, 1, 1, -1)
+    D_expand = D.unsqueeze(-1)
+    return torch.exp(-(((D_expand - D_mu) / float(rbf_sigma)) ** 2))
+
+
+def _get_rbf(
+    A: torch.Tensor,
+    B_atom: torch.Tensor,
+    E_idx: torch.Tensor,
+    centers: torch.Tensor,
+    rbf_sigma: float,
+    eps: float,
+) -> torch.Tensor:
+    # ProteinMPNN ProteinFeatures._get_rbf (lines 910-914)
+    D_A_B = torch.sqrt(torch.sum((A[:, :, None, :] - B_atom[:, None, :, :]) ** 2, dim=-1) + float(eps))
+    D_A_B_neighbors = torch.gather(D_A_B, 2, E_idx)
+    return _rbf(D_A_B_neighbors, centers, rbf_sigma)
 
 
 def _core(
@@ -35,72 +55,64 @@ def _core(
     else:
         acc_dtype = coords.dtype
 
-    coords_c = coords.to(acc_dtype)
+    X = coords.to(acc_dtype)
     mask_c = mask.to(acc_dtype)
     centers_c = rbf_centers.to(acc_dtype)
 
-    B, N, A4, _ = coords_c.shape
+    B, N, A4, _ = X.shape
     assert A4 == 4, f"Expected 4 backbone atoms (N, Ca, C, O), got {A4}"
     assert 1 <= k <= N, f"k={k} must satisfy 1 <= k <= N={N}"
     assert rbf_sigma > 0.0, f"rbf_sigma must be positive, got {rbf_sigma}"
 
-    N_atom = coords_c[:, :, 0, :]
-    Ca_atom = coords_c[:, :, 1, :]
-    C_atom = coords_c[:, :, 2, :]
-    O_atom = coords_c[:, :, 3, :]
+    # 1. Virtual C_beta reconstruction (ProteinMPNN ProteinFeatures.forward lines 914-922)
+    b = X[:, :, 1, :] - X[:, :, 0, :]
+    c = X[:, :, 2, :] - X[:, :, 1, :]
+    a = torch.cross(b, c, dim=-1)
+    Cb = -0.58273431 * a + 0.56802827 * b - 0.54067466 * c + X[:, :, 1, :]
+    Ca = X[:, :, 1, :]
+    N_atom = X[:, :, 0, :]
+    C_atom = X[:, :, 2, :]
+    O_atom = X[:, :, 3, :]
 
-    # 1. Virtual C_beta reconstruction (ProteinMPNN standard coefficients)
-    b_vec = Ca_atom - N_atom
-    c_vec = C_atom - Ca_atom
-    a_vec = torch.cross(b_vec, c_vec, dim=-1)
-    Cb_atom = -0.58273431 * a_vec + 0.56802827 * b_vec - 0.54067466 * c_vec + Ca_atom
-    atoms5 = torch.stack((N_atom, Ca_atom, C_atom, O_atom, Cb_atom), dim=2)  # [B, N, 5, 3]
+    # 2. Pairwise Ca distances & k-NN selection (ProteinMPNN ProteinFeatures._dist lines 892-899)
+    mask_2D = mask_c.unsqueeze(1) * mask_c.unsqueeze(2)
+    dX = Ca.unsqueeze(1) - Ca.unsqueeze(2)
+    D = mask_2D * torch.sqrt(torch.sum(dX ** 2, dim=3) + float(eps))
+    D_max, _ = torch.max(D, dim=-1, keepdim=True)
+    D_adjust = D + (1.0 - mask_2D) * D_max
+    k_eff = min(int(k), N)
+    D_neighbors, E_idx = torch.topk(D_adjust, k_eff, dim=-1, largest=False)
 
-    # 2. Pairwise Ca squared distance & masked k-NN selection
-    diff_ca = Ca_atom.unsqueeze(2) - Ca_atom.unsqueeze(1)  # [B, N, N, 3]
-    dist_sq = (diff_ca * diff_ca).sum(dim=-1)  # [B, N, N]
-    valid_j = (mask_c >= 0.5).unsqueeze(1)  # [B, 1, N]
-    masked_val = (1e9 + torch.arange(N, device=coords_c.device, dtype=acc_dtype) * 1024.0).view(1, 1, N)
-    dist_masked = torch.where(valid_j, dist_sq, masked_val)  # [B, N, N]
-    _, nn_idx = torch.topk(dist_masked, k=k, dim=-1, largest=False, sorted=True)  # [B, N, k]
-
-    # 3. Local residue orthonormal frame R_i = [e1; e2; e3] in SO(3)
-    e1 = c_vec / _safe_norm(c_vec, eps)
-    v2 = N_atom - Ca_atom
-    u2 = v2 - (v2 * e1).sum(dim=-1, keepdim=True) * e1
-    e2 = u2 / _safe_norm(u2, eps)
-    e3 = torch.cross(e1, e2, dim=-1)
-    R = torch.stack((e1, e2, e3), dim=2)  # [B, N, 3, 3]
-
-    # 4. Gather neighbor atoms, frames, and masks
-    batch_idx = torch.arange(B, device=coords_c.device).view(B, 1, 1)
-    atoms_j = atoms5[batch_idx, nn_idx]  # [B, N, k, 5, 3]
-    R_j = R[batch_idx, nn_idx]  # [B, N, k, 3, 3]
-    mask_j = mask_c[batch_idx, nn_idx]  # [B, N, k]
-
-    # 5. 25 atom-pair distances -> Gaussian RBF
-    atoms_i = atoms5.unsqueeze(2)  # [B, N, 1, 5, 3]
-    # [B, N, k, 5, 5, 3]
-    pair_diff = atoms_i.unsqueeze(4) - atoms_j.unsqueeze(3)
-    pair_dist = torch.sqrt((pair_diff * pair_diff).sum(dim=-1) + eps * eps)  # [B, N, k, 5, 5]
-    pair_dist_flat = pair_dist.reshape(B, N, k, 25, 1)
-    inv_2sig2 = 1.0 / (2.0 * float(rbf_sigma) * float(rbf_sigma))
-    rbf = torch.exp(-((pair_dist_flat - centers_c.view(1, 1, 1, 1, -1)) ** 2) * inv_2sig2)
-    rbf_flat = rbf.reshape(B, N, k, -1)  # [B, N, k, 25 * K_rbf]
-
-    # 6. Local-frame unit direction vector o_ij = R_i @ unit(Ca_j - Ca_i)
-    ca_j = atoms_j[:, :, :, 1, :]  # [B, N, k, 3]
-    ca_delta = ca_j - Ca_atom.unsqueeze(2)  # [B, N, k, 3]
-    ca_unit = ca_delta / _safe_norm(ca_delta, eps)  # [B, N, k, 3]
-    o_ij = torch.einsum("bnuv,bnkv->bnku", R, ca_unit)  # [B, N, k, 3]
-
-    # 7. Relative frame orientation Q_ij = R_i @ R_j^T
-    Q_ij = torch.einsum("bnuw,bnkvw->bnkuv", R, R_j).reshape(B, N, k, 9)
-
-    edge_mask = (mask_c.unsqueeze(-1) * mask_j).unsqueeze(-1)  # [B, N, k, 1]
-    edge_feat = torch.cat((rbf_flat, o_ij, Q_ij), dim=-1) * edge_mask
-
-    return edge_feat.to(out_dtype).contiguous(), nn_idx.to(torch.int64).contiguous()
+    # 3. Exact 25 atom-pair RBF features in exact ProteinMPNN order (lines 926-952)
+    rbf_all = [
+        _rbf(D_neighbors, centers_c, rbf_sigma),          # 1. Ca-Ca
+        _get_rbf(N_atom, N_atom, E_idx, centers_c, rbf_sigma, eps),   # 2. N-N
+        _get_rbf(C_atom, C_atom, E_idx, centers_c, rbf_sigma, eps),   # 3. C-C
+        _get_rbf(O_atom, O_atom, E_idx, centers_c, rbf_sigma, eps),   # 4. O-O
+        _get_rbf(Cb, Cb, E_idx, centers_c, rbf_sigma, eps),           # 5. Cb-Cb
+        _get_rbf(Ca, N_atom, E_idx, centers_c, rbf_sigma, eps),       # 6. Ca-N
+        _get_rbf(Ca, C_atom, E_idx, centers_c, rbf_sigma, eps),       # 7. Ca-C
+        _get_rbf(Ca, O_atom, E_idx, centers_c, rbf_sigma, eps),       # 8. Ca-O
+        _get_rbf(Ca, Cb, E_idx, centers_c, rbf_sigma, eps),           # 9. Ca-Cb
+        _get_rbf(N_atom, C_atom, E_idx, centers_c, rbf_sigma, eps),   # 10. N-C
+        _get_rbf(N_atom, O_atom, E_idx, centers_c, rbf_sigma, eps),   # 11. N-O
+        _get_rbf(N_atom, Cb, E_idx, centers_c, rbf_sigma, eps),       # 12. N-Cb
+        _get_rbf(Cb, C_atom, E_idx, centers_c, rbf_sigma, eps),       # 13. Cb-C
+        _get_rbf(Cb, O_atom, E_idx, centers_c, rbf_sigma, eps),       # 14. Cb-O
+        _get_rbf(O_atom, C_atom, E_idx, centers_c, rbf_sigma, eps),   # 15. O-C
+        _get_rbf(N_atom, Ca, E_idx, centers_c, rbf_sigma, eps),       # 16. N-Ca
+        _get_rbf(C_atom, Ca, E_idx, centers_c, rbf_sigma, eps),       # 17. C-Ca
+        _get_rbf(O_atom, Ca, E_idx, centers_c, rbf_sigma, eps),       # 18. O-Ca
+        _get_rbf(Cb, Ca, E_idx, centers_c, rbf_sigma, eps),           # 19. Cb-Ca
+        _get_rbf(C_atom, N_atom, E_idx, centers_c, rbf_sigma, eps),   # 20. C-N
+        _get_rbf(O_atom, N_atom, E_idx, centers_c, rbf_sigma, eps),   # 21. O-N
+        _get_rbf(Cb, N_atom, E_idx, centers_c, rbf_sigma, eps),       # 22. Cb-N
+        _get_rbf(C_atom, Cb, E_idx, centers_c, rbf_sigma, eps),       # 23. C-Cb
+        _get_rbf(O_atom, Cb, E_idx, centers_c, rbf_sigma, eps),       # 24. O-Cb
+        _get_rbf(C_atom, O_atom, E_idx, centers_c, rbf_sigma, eps),   # 25. C-O
+    ]
+    edge_feat = torch.cat(tuple(rbf_all), dim=-1)  # [B, N, k_eff, 25 * K_rbf]
+    return edge_feat.to(out_dtype).contiguous(), E_idx.to(torch.int64).contiguous()
 
 
 def protein_k_nearest_edge_features(
@@ -146,7 +158,6 @@ def get_inputs(
     lo, hi = float(vr[0]), float(vr[1])
     span = hi - lo
 
-    # Build realistic non-degenerate 3D protein backbone coordinates
     if span > 1e-6:
         ca = torch.rand((B, N, 3), generator=g, dtype=torch.float64) * span + lo
         bond_scale = min(1.5, max(0.05, span * 0.1))
@@ -160,7 +171,6 @@ def get_inputs(
         ca = ca_single.unsqueeze(0).expand(B, N, 3) + jitter + lo
         bond_scale = 1.45
 
-    # Local non-collinear bond offsets (N, C, O) with small random perturbation
     noise = torch.randn((B, N, 3, 3), generator=g, dtype=torch.float64) * (0.15 * bond_scale)
     d_N = torch.tensor([-1.0, 0.5, 0.2], dtype=torch.float64) * bond_scale + noise[:, :, 0, :]
     d_C = torch.tensor([1.1, 0.2, -0.3], dtype=torch.float64) * bond_scale + noise[:, :, 1, :]
@@ -214,12 +224,12 @@ def _random_so3(g: torch.Generator) -> torch.Tensor:
 
 
 def self_test() -> None:
-    cfg = {"B": 2, "N": 18, "k": 8, "K_rbf": 6, "rbf_sigma": 1.5, "eps": 1e-6, "seed": 42}
+    cfg = {"B": 2, "N": 18, "k": 8, "K_rbf": 6, "rbf_sigma": 1.25, "eps": 1e-6, "valid_frac": 1.0, "seed": 42}
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
     feat1, idx1 = protein_k_nearest_edge_features_oracle(
         inp["coords"], inp["mask"], inp["rbf_centers"], inp["k"], inp["rbf_sigma"], inp["eps"]
     )
-    assert feat1.shape == (2, 18, 8, 25 * 6 + 12)
+    assert feat1.shape == (2, 18, 8, 25 * 6)
     assert idx1.shape == (2, 18, 8) and idx1.dtype == torch.int64
 
     # 1. Exact SE(3) invariance under random rotation + translation
@@ -234,14 +244,14 @@ def self_test() -> None:
     se3_err = (feat1 - feat2).abs().max().item()
     assert se3_err < 1e-12, f"SE(3) invariance violated: max_err={se3_err}"
 
-    # 2. Masked residue outputs must be strictly zero
-    assert feat1[:, -2:, :, :].abs().max().item() == 0.0
-
-    # 3. Relative rotation matrix Q_ij orthogonality for valid edges
-    Q_valid = feat1[0, 0, 0, -9:].view(3, 3)
-    ortho_err = (Q_valid @ Q_valid.T - torch.eye(3, dtype=torch.float64)).abs().max().item()
-    assert ortho_err < 1e-10, f"Relative rotation not orthogonal: err={ortho_err}"
-    assert abs(torch.det(Q_valid).item() - 1.0) < 1e-10, "Relative rotation det != +1"
+    # 2. All-masked / partially masked finite check
+    cfg_m = dict(cfg, valid_frac=0.75)
+    inp_m = get_inputs(cfg_m, device="cpu", dtype=torch.float64)
+    feat_m, idx_m = protein_k_nearest_edge_features_oracle(
+        inp_m["coords"], inp_m["mask"], inp_m["rbf_centers"], inp_m["k"], inp_m["rbf_sigma"], inp_m["eps"]
+    )
+    assert torch.isfinite(feat_m).all() and (feat_m >= 0.0).all() and (feat_m <= 1.0).all()
+    assert idx_m.min().item() >= 0 and idx_m.max().item() < 18
 
     print("[PASS] M4-L2-01 protein_k_nearest_edge_features self_test")
 

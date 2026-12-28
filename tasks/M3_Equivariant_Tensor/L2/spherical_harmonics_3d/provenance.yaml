@@ -1,0 +1,14 @@
+upstream_repo: e3nn/e3nn
+commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
+source_file: e3nn/o3/_spherical_harmonics.py
+source_sha256: 1e46b1c12d2401f93cd1eb094d2e4adc51098ca245dd3fc3c38e7dcf94892e9c
+symbol: SphericalHarmonics / _spherical_harmonics
+license: MIT
+extraction_notes: >
+  Extracted exact `_spherical_harmonics(lmax, x, y, z)` polynomial formulas (l=0..6) and
+  `SphericalHarmonics.forward` input normalization (`F.normalize(vec, dim=-1)`) and output
+  normalization (`integral` / `component` / `norm`) from `e3nn/o3/_spherical_harmonics.py`
+  with zero external dependencies. Aligns to e3nn's Y-polar Cartesian axis convention
+  (`Y_1(u) = sqrt(3)*(x, y, z)` in component norm, matching Wikipedia SH evaluated at `(y, z, x)`).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

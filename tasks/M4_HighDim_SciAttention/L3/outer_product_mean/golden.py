@@ -1,5 +1,9 @@
 """Golden reference for M4-L3-02: outer_product_mean.
 
+Source-grounded v1.0 extracted from:
+  aqlaboratory/openfold @ be2ec1841f16c966c65ae0e7599ebbadc725757d
+  openfold/model/outer_product_mean.py :: OuterProductMean
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`outer_product_mean` / `outer_product_mean_oracle`)
 and ASK standalone runner (`get_inputs` / `golden_forward` / `self_test`).
@@ -59,10 +63,12 @@ def _core(
     a_m = ac * mc.unsqueeze(-1)  # [B, S, N, C_h]
     b_m = bc * mc.unsqueeze(-1)  # [B, S, N, C_h]
 
-    # Denominator: [B, N, N]
-    norm = torch.matmul(mc.transpose(1, 2), mc) + float(eps)
+    # OpenFold OuterProductMean._forward:
+    # norm = einsum("...abc,...adc->...bdc", mask, mask) + self.eps
+    norm = torch.matmul(mc.transpose(1, 2), mc) + float(eps)  # [B, N, N]
 
-    # Chunk along query residue axis i to keep peak memory small without materializing 5D [B,S,N,N,C_h^2]
+    # Chunk along query residue axis i to avoid materializing 5D [B, S, N, N, C_h^2].
+    # Crucially, OpenFold applies linear_out (including b_out) BEFORE dividing by norm!
     b_flat = b_m.reshape(B, S, N * C_h)  # [B, S, N*C_h]
     chunk = max(1, min(N, 64))
     out_chunks = []
@@ -71,11 +77,14 @@ def _core(
         ni = i1 - i0
         a_blk = a_m[:, :, i0:i1, :].permute(0, 2, 3, 1).reshape(B, ni * C_h, S)  # [B, ni*C_h, S]
         # [B, ni*C_h, N*C_h] -> [B, ni, C_h, N, C_h] -> [B, ni, N, C_h*C_h]
-        outer_blk = torch.matmul(a_blk, b_flat).view(B, ni, C_h, N, C_h).permute(0, 1, 3, 2, 4).reshape(
-            B, ni, N, C_h * C_h
+        outer_blk = (
+            torch.matmul(a_blk, b_flat)
+            .view(B, ni, C_h, N, C_h)
+            .permute(0, 1, 3, 2, 4)
+            .reshape(B, ni, N, C_h * C_h)
         )
-        outer_blk = outer_blk / norm[:, i0:i1, :].unsqueeze(-1)
         proj_blk = torch.matmul(outer_blk, wc) + bias_c.view(1, 1, 1, C_z)
+        proj_blk = proj_blk / norm[:, i0:i1, :].unsqueeze(-1)
         out_chunks.append(proj_blk)
 
     out = torch.cat(out_chunks, dim=1)
@@ -171,22 +180,21 @@ def self_test() -> None:
         inp["a"], inp["b"], inp["msa_mask"], inp["w_out"], inp["b_out"], inp["eps"]
     )
 
-    # 1. Explicit 5D outer-product reference check
-    a_m = inp["a"] * inp["msa_mask"].unsqueeze(-1)
-    b_m = inp["b"] * inp["msa_mask"].unsqueeze(-1)
-    # [B, S, N, 1, C_h, 1] * [B, S, 1, N, 1, C_h] -> sum over S
-    outer_5d = (a_m[:, :, :, None, :, None] * b_m[:, :, None, :, None, :]).sum(dim=1)
-    denom = (inp["msa_mask"][:, :, :, None] * inp["msa_mask"][:, :, None, :]).sum(dim=1) + inp["eps"]
-    outer_mean = (outer_5d / denom[:, :, :, None, None]).reshape(2, 6, 6, 16)
-    ref = outer_mean @ inp["w_out"] + inp["b_out"]
+    # 1. Explicit OpenFold einsum cross-check (linear_out BEFORE / norm)
+    a_m = (inp["a"] * inp["msa_mask"].unsqueeze(-1)).transpose(-2, -3)
+    b_m = (inp["b"] * inp["msa_mask"].unsqueeze(-1)).transpose(-2, -3)
+    outer = torch.einsum("...bac,...dae->...bdce", a_m, b_m).reshape(2, 6, 6, 16)
+    outer = outer @ inp["w_out"] + inp["b_out"]
+    norm = torch.einsum("...abc,...adc->...bdc", inp["msa_mask"].unsqueeze(-1), inp["msa_mask"].unsqueeze(-1)) + inp["eps"]
+    ref = outer / norm
     err = (out - ref).abs().max().item()
-    assert err < 1e-13, f"5D reference mismatch: err={err}"
+    assert err < 1e-13, f"OpenFold einsum reference mismatch: err={err}"
 
-    # 2. All-zero mask stability -> equals b_out everywhere
+    # 2. All-zero mask stability -> equals b_out / eps everywhere
     out_zero = outer_product_mean_oracle(
         inp["a"], inp["b"], torch.zeros_like(inp["msa_mask"]), inp["w_out"], inp["b_out"], inp["eps"]
     )
-    assert (out_zero - inp["b_out"].view(1, 1, 1, -1)).abs().max().item() < 1e-13
+    assert (out_zero - (inp["b_out"] / inp["eps"]).view(1, 1, 1, -1)).abs().max().item() < 1e-11
 
     # 3. Gradcheck
     a_g = inp["a"][:1, :3, :3, :2].clone().requires_grad_(True)

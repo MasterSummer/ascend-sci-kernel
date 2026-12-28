@@ -20,7 +20,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: S-AFNO-32x64-C128
+  note: FourCastNet-AFNO2D-S-32x64-C128-K8
   value_range:
   - -1.0
   - 1.0
@@ -37,7 +37,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: M-AFNO-64x128-C256
+  note: FourCastNet-AFNO2D-M-64x128-C256-K8
   value_range:
   - -1.0
   - 1.0
@@ -54,7 +54,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: L-FourCastNet-90x180-C384
+  note: FourCastNet-AFNO2D-patch8-90x180-C384-K8
   value_range:
   - -1.0
   - 1.0
@@ -71,7 +71,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: XL-FourCastNet-90x180-C768
+  note: FourCastNet-AFNO2D-patch8-90x180-C768-K8
   value_range:
   - -1.0
   - 1.0
@@ -88,7 +88,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: XL-FourCastNet-180x360
+  note: FourCastNet-AFNO2D-patch4-180x360-C256-K8
   value_range:
   - -1.0
   - 1.0
@@ -105,7 +105,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: bfloat16
-  note: M-bf16-AFNO
+  note: FourCastNet-AFNO2D-bf16-64x128-C256
   value_range:
   - -1.0
   - 1.0
@@ -122,7 +122,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float16
-  note: M-fp16-AFNO
+  note: FourCastNet-AFNO2D-fp16-64x128-C256
   value_range:
   - -1.0
   - 1.0
@@ -139,7 +139,7 @@ public_cases:
   hard_thresholding_fraction: 0.5
   residual: true
   dtype: float32
-  note: M-hard-trunc-0.5
+  note: FourCastNet-AFNO2D-hard-trunc-0.5
   value_range:
   - -1.0
   - 1.0
@@ -156,7 +156,7 @@ public_cases:
   hard_thresholding_fraction: 0.25
   residual: true
   dtype: float32
-  note: M-hard-trunc-0.25-Dh2x
+  note: FourCastNet-AFNO2D-hard-trunc-0.25-Dh2x
   value_range:
   - -1.0
   - 1.0
@@ -173,7 +173,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: false
   dtype: float32
-  note: S-no-residual
+  note: FourCastNet-AFNO2D-no-residual
   value_range:
   - -1.0
   - 1.0
@@ -190,7 +190,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: S-high-sparsity
+  note: FourCastNet-AFNO2D-high-sparsity-0.2
   value_range:
   - -1.0
   - 1.0
@@ -207,7 +207,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: S-zero-sparsity
+  note: FourCastNet-AFNO2D-zero-sparsity
   value_range:
   - -1.0
   - 1.0
@@ -224,7 +224,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: M-K16-blocks
+  note: FourCastNet-AFNO2D-K16-blocks-Dh2x
   value_range:
   - -1.0
   - 1.0
@@ -241,7 +241,7 @@ public_cases:
   hard_thresholding_fraction: 0.75
   residual: true
   dtype: float32
-  note: S-prime-unaligned
+  note: FourCastNet-AFNO2D-prime-47x53-K7
   value_range:
   - -1.0
   - 1.0
@@ -258,7 +258,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: false
   dtype: float32
-  note: S-odd-63x65
+  note: FourCastNet-AFNO2D-odd-63x65
   value_range:
   - -1.0
   - 1.0
@@ -278,7 +278,7 @@ public_cases:
   value_range:
   - -0.01
   - 0.01
-  note: S-tiny-range
+  note: FourCastNet-AFNO2D-tiny-range
   case_id: 16
   seed: 1016
 - name: vr_wide
@@ -295,7 +295,7 @@ public_cases:
   value_range:
   - -20.0
   - 20.0
-  note: S-wide-range
+  note: FourCastNet-AFNO2D-wide-range
   case_id: 17
   seed: 1017
 - name: vr_zero
@@ -312,7 +312,7 @@ public_cases:
   value_range:
   - 0.0
   - 0.0
-  note: S-all-zero
+  note: FourCastNet-AFNO2D-all-zero
   case_id: 18
   seed: 1018
 - name: vr_pos
@@ -329,7 +329,7 @@ public_cases:
   value_range:
   - 0.5
   - 4.0
-  note: S-pos-range
+  note: FourCastNet-AFNO2D-pos-range
   case_id: 19
   seed: 1019
 - name: k1_dense_mlp
@@ -343,7 +343,7 @@ public_cases:
   hard_thresholding_fraction: 1.0
   residual: true
   dtype: float32
-  note: S-K1-dense-MLP
+  note: FourCastNet-AFNO2D-K1-dense-MLP
   value_range:
   - -1.0
   - 1.0

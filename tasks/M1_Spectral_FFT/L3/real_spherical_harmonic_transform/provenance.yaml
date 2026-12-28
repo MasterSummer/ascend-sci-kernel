@@ -1,0 +1,23 @@
+upstream_repo: https://github.com/NVIDIA/torch-harmonics
+commit_sha: 4a1c0165b8ea47bf6249306df32ff4cdfbd5e254
+source_file: torch_harmonics/sht.py
+source_sha256: 690ad1fcf8a9963a2759c1d73a627e3667505bf4b07e36162a85e6154dee9096
+supporting_files:
+  - path: torch_harmonics/legendre.py
+    sha256: af1aacfcdf43222503a3295939c5630fe7e625d9774d6f7efad95164361b04ce
+  - path: torch_harmonics/quadrature.py
+    sha256: 690bf8ce8d0c9a04ae0ec87094637e6819715eacde3a4a9f060e842ef34ab81e
+symbol: RealSHT.forward, InverseRealSHT.forward, legpoly, clenshaw_curtiss_weights, legendre_gauss_weights
+license: BSD-3-Clause
+extraction_notes: |
+  Extracted line-by-line from NVIDIA/torch-harmonics RealSHT / InverseRealSHT: longitudinal
+  rfft/irfft with norm="forward", _scale_nyquist (0.5 in forward, 2.0 in inverse) and explicit
+  zeroing of DC/Nyquist imaginary parts before irfft, exact (mmax, lmax, nlat) analysis weight
+  layout (with 2*pi*colat_weights folded into weights) and (mmax, nlat, lmax) synthesis table
+  layout, verbatim legpoly recurrence (supporting norm="ortho", "schmidt", "four-pi"/"unnorm",
+  csphase=True), verbatim Waldvogel (2006) FFT clenshaw_curtiss_weights and extended folded
+  Clenshaw-Curtis analysis (_precompute_folded_projection) on equiangular grids, plus pure-PyTorch
+  FP64 Golub-Welsch Gauss-Legendre quadrature (replacing numpy.polynomial.legendre.leggauss).
+  All Legendre contractions are real-valued einsums (zero complex bmm, Ascend CANN 8.3 safe).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.403322e-13

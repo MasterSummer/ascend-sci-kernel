@@ -1,9 +1,13 @@
 """Golden reference for M1-L3-06: afno_block_diag_spectral_mlp.
 
+Source-grounded v1.0 extraction from NVlabs/FourCastNet
+(`networks/afnonet.py`, class `AFNO2D`).
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
-Implements FourCastNet AFNO-2D (2D RFFT + block-diagonal complex MLP with CReLU
-+ soft-thresholding shrinkage + 2D IRFFT + optional residual) using 4 real GEMMs
-per complex linear layer (Ascend CANN 8.3 safe).
+Matches upstream `AFNO2D.forward` line-by-line: `rfft2(..., norm="ortho")`,
+`total_modes = H // 2 + 1`, `kept_modes = int(total_modes * hard_thresholding_fraction)`,
+slice `[:, total_modes-kept_modes:total_modes+kept_modes, :kept_modes]`,
+4 real einsums per complex layer (`o1_real/o1_imag` + `F.relu`, `o2_real/o2_imag`),
+`F.softshrink(..., lambd=sparsity_threshold)`, `irfft2(..., norm="ortho")`, and residual.
 """
 
 from __future__ import annotations
@@ -31,21 +35,6 @@ def _sample_tensor(
     return t.to(device=device, dtype=dtype)
 
 
-def _block_complex_linear(
-    xr: torch.Tensor,
-    xi: torch.Tensor,
-    w: torch.Tensor,
-    b: torch.Tensor,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Block-diagonal complex linear layer via 4 real einsums (Ascend CANN 8.3 safe)."""
-    wr, wi = w[..., 0], w[..., 1]
-    br, bi = b[..., 0], b[..., 1]
-    # xr, xi: [B, H, M_w, K, D_in], wr, wi: [K, D_in, D_out]
-    yr = torch.einsum("bhwkd,kdo->bhwko", xr, wr) - torch.einsum("bhwkd,kdo->bhwko", xi, wi) + br
-    yi = torch.einsum("bhwkd,kdo->bhwko", xr, wi) + torch.einsum("bhwkd,kdo->bhwko", xi, wr) + bi
-    return yr, yi
-
-
 def _core(
     x: torch.Tensor,
     w1: torch.Tensor,
@@ -57,6 +46,7 @@ def _core(
     residual: bool,
     compute_dtype: torch.dtype | None,
 ) -> torch.Tensor:
+    bias = x
     out_dtype = x.dtype
     if compute_dtype is not None:
         work_dt = compute_dtype
@@ -70,44 +60,73 @@ def _core(
     w2c, b2c = w2.to(work_dt), b2.to(work_dt)
 
     B, H, W, C = xc.shape
-    K, D_b, _D_h, _ = w1c.shape
+    _, K, D_b, D_h = w1c.shape
     assert K * D_b == C, f"C={C} must equal K*D_b={K}*{D_b}"
 
+    # 1. Exact AFNO2D rfft2 & block reshape
     x_ft = torch.fft.rfft2(xc, dim=(1, 2), norm="ortho")
-    W_f = x_ft.shape[2]
-    kept = max(1, min(W_f, int(round(W_f * float(hard_thresholding_fraction)))))
+    W_f = W // 2 + 1
+    x_ft = x_ft.reshape(B, H, W_f, K, D_b)
 
-    x_ft_real = torch.view_as_real(x_ft[:, :, :kept, :]).reshape(B, H, kept, K, D_b, 2)
-    xr, xi = x_ft_real[..., 0], x_ft_real[..., 1]
+    o1_real = torch.zeros((B, H, W_f, K, D_h), device=xc.device, dtype=work_dt)
+    o1_imag = torch.zeros((B, H, W_f, K, D_h), device=xc.device, dtype=work_dt)
+    o2_real = torch.zeros((B, H, W_f, K, D_b), device=xc.device, dtype=work_dt)
+    o2_imag = torch.zeros((B, H, W_f, K, D_b), device=xc.device, dtype=work_dt)
 
-    # Layer 1 + CReLU
-    h1r, h1i = _block_complex_linear(xr, xi, w1c, b1c)
-    h1r = F.relu(h1r)
-    h1i = F.relu(h1i)
+    # 2. Exact FourCastNet AFNO2D mode bounds along H and W
+    total_modes = H // 2 + 1
+    kept_modes = int(total_modes * float(hard_thresholding_fraction))
+    h_lo = total_modes - kept_modes
+    h_hi = total_modes + kept_modes
 
-    # Layer 2 + Soft-thresholding shrinkage
-    o2r, o2i = _block_complex_linear(h1r, h1i, w2c, b2c)
-    lambd = float(sparsity_threshold)
-    if lambd > 0.0:
-        o2r = F.softshrink(o2r, lambd=lambd)
-        o2i = F.softshrink(o2i, lambd=lambd)
+    if kept_modes > 0:
+        x_sub = torch.view_as_real(x_ft[:, h_lo:h_hi, :kept_modes])
+        xr, xi = x_sub[..., 0], x_sub[..., 1]
 
-    y_kept = torch.stack((o2r, o2i), dim=-1).reshape(B, H, kept, C, 2)
-    if kept < W_f:
-        y_ft_real = torch.zeros((B, H, W_f, C, 2), device=xc.device, dtype=work_dt)
-        y_ft_real[:, :, :kept, :, :] = y_kept
-    else:
-        y_ft_real = y_kept
+        # Layer 1: 4 real einsums + CReLU (exact AFNO2D lines 79-91)
+        o1_r_sub = F.relu(
+            torch.einsum("...bi,bio->...bo", xr, w1c[0])
+            - torch.einsum("...bi,bio->...bo", xi, w1c[1])
+            + b1c[0]
+        )
+        o1_i_sub = F.relu(
+            torch.einsum("...bi,bio->...bo", xi, w1c[0])
+            + torch.einsum("...bi,bio->...bo", xr, w1c[1])
+            + b1c[1]
+        )
+        o1_real[:, h_lo:h_hi, :kept_modes] = o1_r_sub
+        o1_imag[:, h_lo:h_hi, :kept_modes] = o1_i_sub
 
-    y = torch.fft.irfft2(
-        torch.view_as_complex(y_ft_real.contiguous()),
-        s=(H, W),
-        dim=(1, 2),
-        norm="ortho",
-    )
+        # Layer 2: 4 real einsums (exact AFNO2D lines 93-103)
+        o2_r_sub = (
+            torch.einsum("...bi,bio->...bo", o1_r_sub, w2c[0])
+            - torch.einsum("...bi,bio->...bo", o1_i_sub, w2c[1])
+            + b2c[0]
+        )
+        o2_i_sub = (
+            torch.einsum("...bi,bio->...bo", o1_i_sub, w2c[0])
+            + torch.einsum("...bi,bio->...bo", o1_r_sub, w2c[1])
+            + b2c[1]
+        )
+        o2_real[:, h_lo:h_hi, :kept_modes] = o2_r_sub
+        o2_imag[:, h_lo:h_hi, :kept_modes] = o2_i_sub
+
+    # 3. Soft-thresholding shrinkage + irfft2 + residual (exact AFNO2D lines 105-113)
+    y = torch.stack((o2_real, o2_imag), dim=-1)
+    y = F.softshrink(y, lambd=float(sparsity_threshold))
+    y = torch.view_as_complex(y.contiguous())
+    y = y.reshape(B, H, W_f, C)
+    y = torch.fft.irfft2(y, s=(H, W), dim=(1, 2), norm="ortho")
+
+    if compute_dtype is not None:
+        if residual:
+            y = y + xc
+        return y.to(out_dtype).contiguous()
+
+    y = y.to(out_dtype)
     if residual:
-        y = y + xc
-    return y.to(out_dtype).contiguous()
+        y = y + bias
+    return y.contiguous()
 
 
 def afno_block_diag_spectral_mlp(
@@ -163,10 +182,10 @@ def get_inputs(
     x = _sample_tensor((B, H, W, C), g, vr, device, dtype, scale=1.0)
     w1_vr = [vr[0] * s1, vr[1] * s1] if vr is not None else None
     w2_vr = [vr[0] * s2, vr[1] * s2] if vr is not None else None
-    w1 = _sample_tensor((K, D_b, D_h, 2), g, w1_vr, device, dtype, scale=s1)
-    b1 = _sample_tensor((K, D_h, 2), g, w1_vr, device, dtype, scale=s1 * 0.2)
-    w2 = _sample_tensor((K, D_h, D_b, 2), g, w2_vr, device, dtype, scale=s2)
-    b2 = _sample_tensor((K, D_b, 2), g, w2_vr, device, dtype, scale=s2 * 0.2)
+    w1 = _sample_tensor((2, K, D_b, D_h), g, w1_vr, device, dtype, scale=s1)
+    b1 = _sample_tensor((2, K, D_h), g, w1_vr, device, dtype, scale=s1 * 0.2)
+    w2 = _sample_tensor((2, K, D_h, D_b), g, w2_vr, device, dtype, scale=s2)
+    b2 = _sample_tensor((2, K, D_b), g, w2_vr, device, dtype, scale=s2 * 0.2)
     return {
         "x": x,
         "w1": w1,
@@ -198,7 +217,7 @@ def golden_forward(
 
 
 def self_test() -> None:
-    cfg = {"B": 2, "H": 8, "W": 10, "K": 2, "D_b": 3, "D_h": 4, "seed": 11}
+    cfg = {"B": 2, "H": 8, "W": 16, "K": 2, "D_b": 3, "D_h": 4, "seed": 11}
     inp = get_inputs(cfg, dtype=torch.float64)
 
     # 1. Zero weights + residual=True -> exact identity
@@ -223,33 +242,33 @@ def self_test() -> None:
     )
     assert s_out.abs().max().item() == 0.0
 
-    # 3. Cross-check 4-real-GEMM path against explicit complex128 einsum reference
+    # 3. Cross-check against exact FourCastNet AFNO2D slicing on both H and W
     out_real = afno_block_diag_spectral_mlp_oracle(
         inp["x"], inp["w1"], inp["b1"], inp["w2"], inp["b2"],
         sparsity_threshold=0.05,
-        hard_thresholding_fraction=0.75,
+        hard_thresholding_fraction=0.6,
         residual=True,
     )
     B, H, W, C = inp["x"].shape
-    K, D_b, D_h, _ = inp["w1"].shape
-    x_ft = torch.fft.rfft2(inp["x"], dim=(1, 2), norm="ortho")
-    W_f = x_ft.shape[2]
-    kept = max(1, min(W_f, int(round(W_f * 0.75))))
-    xc = x_ft[:, :, :kept, :].reshape(B, H, kept, K, D_b)
-    w1c = torch.view_as_complex(inp["w1"].contiguous())
-    b1c = torch.view_as_complex(inp["b1"].contiguous())
-    w2c = torch.view_as_complex(inp["w2"].contiguous())
-    b2c = torch.view_as_complex(inp["b2"].contiguous())
-    h1c = torch.einsum("bhwkd,kdo->bhwko", xc, w1c) + b1c
+    _, K, D_b, D_h = inp["w1"].shape
+    x_ft = torch.fft.rfft2(inp["x"], dim=(1, 2), norm="ortho").reshape(B, H, W // 2 + 1, K, D_b)
+    total_modes = H // 2 + 1
+    kept_modes = int(total_modes * 0.6)
+    sl = (slice(None), slice(total_modes - kept_modes, total_modes + kept_modes), slice(None, kept_modes))
+    w1c = torch.complex(inp["w1"][0], inp["w1"][1])
+    b1c = torch.complex(inp["b1"][0], inp["b1"][1])
+    w2c = torch.complex(inp["w2"][0], inp["w2"][1])
+    b2c = torch.complex(inp["b2"][0], inp["b2"][1])
+    h1c = torch.einsum("...bi,bio->...bo", x_ft[sl], w1c) + b1c
     h1c = torch.complex(F.relu(h1c.real), F.relu(h1c.imag))
-    o2c = torch.einsum("bhwkd,kdo->bhwko", h1c, w2c) + b2c
-    o2c = torch.complex(F.softshrink(o2c.real, 0.05), F.softshrink(o2c.imag, 0.05))
-    y_ft = torch.zeros((B, H, W_f, C), dtype=torch.complex128)
-    y_ft[:, :, :kept, :] = o2c.reshape(B, H, kept, C)
-    ref = torch.fft.irfft2(y_ft, s=(H, W), dim=(1, 2), norm="ortho") + inp["x"]
+    o2c = torch.einsum("...bi,bio->...bo", h1c, w2c) + b2c
+    y_ft = torch.zeros_like(x_ft)
+    y_ft[sl] = o2c
+    y_ft = torch.view_as_complex(F.softshrink(torch.view_as_real(y_ft), lambd=0.05).contiguous())
+    ref = torch.fft.irfft2(y_ft.reshape(B, H, W // 2 + 1, C), s=(H, W), dim=(1, 2), norm="ortho") + inp["x"]
     assert (out_real - ref).abs().max().item() < 1e-13
 
-    # 4. Autograd gradcheck (sparsity=0.0 and large positive bias to stay smooth away from ReLU kink)
+    # 4. Autograd gradcheck (sparsity=0.0 and positive bias away from ReLU kink)
     inp_g = get_inputs({"B": 1, "H": 4, "W": 4, "K": 2, "D_b": 2, "D_h": 2, "seed": 23}, dtype=torch.float64)
     xg = inp_g["x"].clone().requires_grad_(True)
     w1g = (inp_g["w1"] * 0.1).clone().requires_grad_(True)

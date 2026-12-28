@@ -1,5 +1,9 @@
 """Golden reference for M4-L4-01: triangle_multiplicative_update.
 
+Source-grounded v1.0 extracted from:
+  aqlaboratory/openfold @ be2ec1841f16c966c65ae0e7599ebbadc725757d
+  openfold/model/triangular_multiplicative_update.py :: TriangleMultiplicativeUpdate
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`triangle_multiplicative_update` /
 `triangle_multiplicative_update_oracle`) and ASK standalone runner
@@ -37,13 +41,19 @@ def _core(
     ln_in_w: torch.Tensor,
     ln_in_b: torch.Tensor,
     w_a_proj: torch.Tensor,
+    b_a_proj: torch.Tensor,
     w_a_gate: torch.Tensor,
+    b_a_gate: torch.Tensor,
     w_b_proj: torch.Tensor,
+    b_b_proj: torch.Tensor,
     w_b_gate: torch.Tensor,
+    b_b_gate: torch.Tensor,
     ln_out_w: torch.Tensor,
     ln_out_b: torch.Tensor,
     w_out: torch.Tensor,
+    b_out: torch.Tensor,
     w_g_out: torch.Tensor,
+    b_g_out: torch.Tensor,
     mode: str,
     eps: float,
     compute_dtype: torch.dtype | None,
@@ -61,23 +71,33 @@ def _core(
     C = zc.shape[-1]
     C_h = w_a_proj.shape[-1]
 
+    # OpenFold TriangleMultiplicativeUpdate.forward
     x = F.layer_norm(zc, (C,), ln_in_w.to(acc_dtype), ln_in_b.to(acc_dtype), float(eps))
 
-    a = mc * torch.sigmoid(torch.matmul(x, w_a_gate.to(acc_dtype))) * torch.matmul(x, w_a_proj.to(acc_dtype))
-    b = mc * torch.sigmoid(torch.matmul(x, w_b_gate.to(acc_dtype))) * torch.matmul(x, w_b_proj.to(acc_dtype))
+    a_g = torch.matmul(x, w_a_gate.to(acc_dtype)) + b_a_gate.to(acc_dtype)
+    a_p = torch.matmul(x, w_a_proj.to(acc_dtype)) + b_a_proj.to(acc_dtype)
+    a = (mc * torch.sigmoid(a_g)) * a_p
 
+    b_g = torch.matmul(x, w_b_gate.to(acc_dtype)) + b_b_gate.to(acc_dtype)
+    b_p = torch.matmul(x, w_b_proj.to(acc_dtype)) + b_b_proj.to(acc_dtype)
+    b = (mc * torch.sigmoid(b_g)) * b_p
+
+    # OpenFold BaseTriangleMultiplicativeUpdate._combine_projections
     if mode == "outgoing":
+        # permute_final_dims(a, (2, 0, 1)) @ permute_final_dims(b, (2, 1, 0))
         # sum_k a[b, i, k, c] * b[b, j, k, c]
         t = torch.matmul(a.permute(0, 3, 1, 2), b.permute(0, 3, 2, 1)).permute(0, 2, 3, 1)
     elif mode == "incoming":
+        # permute_final_dims(a, (2, 1, 0)) @ permute_final_dims(b, (2, 0, 1))
         # sum_k a[b, k, i, c] * b[b, k, j, c]
         t = torch.matmul(a.permute(0, 3, 2, 1), b.permute(0, 3, 1, 2)).permute(0, 2, 3, 1)
     else:
         raise ValueError(f"Unsupported mode: {mode!r} (expected 'outgoing' or 'incoming')")
 
     t_norm = F.layer_norm(t, (C_h,), ln_out_w.to(acc_dtype), ln_out_b.to(acc_dtype), float(eps))
-    g_out = torch.sigmoid(torch.matmul(x, w_g_out.to(acc_dtype)))
-    out = g_out * torch.matmul(t_norm, w_out.to(acc_dtype))
+    proj = torch.matmul(t_norm, w_out.to(acc_dtype)) + b_out.to(acc_dtype)
+    g_out = torch.sigmoid(torch.matmul(x, w_g_out.to(acc_dtype)) + b_g_out.to(acc_dtype))
+    out = proj * g_out
     return out.to(out_dtype).contiguous()
 
 
@@ -87,13 +107,19 @@ def triangle_multiplicative_update(
     ln_in_w: torch.Tensor,
     ln_in_b: torch.Tensor,
     w_a_proj: torch.Tensor,
+    b_a_proj: torch.Tensor,
     w_a_gate: torch.Tensor,
+    b_a_gate: torch.Tensor,
     w_b_proj: torch.Tensor,
+    b_b_proj: torch.Tensor,
     w_b_gate: torch.Tensor,
+    b_b_gate: torch.Tensor,
     ln_out_w: torch.Tensor,
     ln_out_b: torch.Tensor,
     w_out: torch.Tensor,
+    b_out: torch.Tensor,
     w_g_out: torch.Tensor,
+    b_g_out: torch.Tensor,
     mode: str = "outgoing",
     eps: float = 1e-5,
 ) -> torch.Tensor:
@@ -104,13 +130,19 @@ def triangle_multiplicative_update(
         ln_in_w,
         ln_in_b,
         w_a_proj,
+        b_a_proj,
         w_a_gate,
+        b_a_gate,
         w_b_proj,
+        b_b_proj,
         w_b_gate,
+        b_b_gate,
         ln_out_w,
         ln_out_b,
         w_out,
+        b_out,
         w_g_out,
+        b_g_out,
         str(mode),
         float(eps),
         None,
@@ -123,13 +155,19 @@ def triangle_multiplicative_update_oracle(
     ln_in_w: torch.Tensor,
     ln_in_b: torch.Tensor,
     w_a_proj: torch.Tensor,
+    b_a_proj: torch.Tensor,
     w_a_gate: torch.Tensor,
+    b_a_gate: torch.Tensor,
     w_b_proj: torch.Tensor,
+    b_b_proj: torch.Tensor,
     w_b_gate: torch.Tensor,
+    b_b_gate: torch.Tensor,
     ln_out_w: torch.Tensor,
     ln_out_b: torch.Tensor,
     w_out: torch.Tensor,
+    b_out: torch.Tensor,
     w_g_out: torch.Tensor,
+    b_g_out: torch.Tensor,
     mode: str = "outgoing",
     eps: float = 1e-5,
 ) -> torch.Tensor:
@@ -140,13 +178,19 @@ def triangle_multiplicative_update_oracle(
         ln_in_w,
         ln_in_b,
         w_a_proj,
+        b_a_proj,
         w_a_gate,
+        b_a_gate,
         w_b_proj,
+        b_b_proj,
         w_b_gate,
+        b_b_gate,
         ln_out_w,
         ln_out_b,
         w_out,
+        b_out,
         w_g_out,
+        b_g_out,
         str(mode),
         float(eps),
         None,
@@ -193,13 +237,20 @@ def get_inputs(
     sc_h = 1.0 / math.sqrt(C_h)
     w_vr_c = [vr[0] * sc_c, vr[1] * sc_c] if vr is not None else None
     w_vr_h = [vr[0] * sc_h, vr[1] * sc_h] if vr is not None else None
+    b_vr = [vr[0] * 0.2, vr[1] * 0.2] if vr is not None else None
 
     w_a_proj = _sample_tensor((C, C_h), g, w_vr_c, device, dtype, scale=sc_c)
+    b_a_proj = _sample_tensor((C_h,), g, b_vr, device, dtype, scale=0.1)
     w_a_gate = _sample_tensor((C, C_h), g, w_vr_c, device, dtype, scale=sc_c)
+    b_a_gate = _sample_tensor((C_h,), g, b_vr, device, dtype, scale=0.1)
     w_b_proj = _sample_tensor((C, C_h), g, w_vr_c, device, dtype, scale=sc_c)
+    b_b_proj = _sample_tensor((C_h,), g, b_vr, device, dtype, scale=0.1)
     w_b_gate = _sample_tensor((C, C_h), g, w_vr_c, device, dtype, scale=sc_c)
+    b_b_gate = _sample_tensor((C_h,), g, b_vr, device, dtype, scale=0.1)
     w_out = _sample_tensor((C_h, C), g, w_vr_h, device, dtype, scale=sc_h)
+    b_out = _sample_tensor((C,), g, b_vr, device, dtype, scale=0.1)
     w_g_out = _sample_tensor((C, C), g, w_vr_c, device, dtype, scale=sc_c)
+    b_g_out = _sample_tensor((C,), g, b_vr, device, dtype, scale=0.1)
 
     return {
         "z": z,
@@ -207,13 +258,19 @@ def get_inputs(
         "ln_in_w": ln_in_w,
         "ln_in_b": ln_in_b,
         "w_a_proj": w_a_proj,
+        "b_a_proj": b_a_proj,
         "w_a_gate": w_a_gate,
+        "b_a_gate": b_a_gate,
         "w_b_proj": w_b_proj,
+        "b_b_proj": b_b_proj,
         "w_b_gate": w_b_gate,
+        "b_b_gate": b_b_gate,
         "ln_out_w": ln_out_w,
         "ln_out_b": ln_out_b,
         "w_out": w_out,
+        "b_out": b_out,
         "w_g_out": w_g_out,
+        "b_g_out": b_g_out,
         "mode": mode,
         "eps": eps,
     }
@@ -229,13 +286,19 @@ def golden_forward(
         inputs["ln_in_w"],
         inputs["ln_in_b"],
         inputs["w_a_proj"],
+        inputs["b_a_proj"],
         inputs["w_a_gate"],
+        inputs["b_a_gate"],
         inputs["w_b_proj"],
+        inputs["b_b_proj"],
         inputs["w_b_gate"],
+        inputs["b_b_gate"],
         inputs["ln_out_w"],
         inputs["ln_out_b"],
         inputs["w_out"],
+        inputs["b_out"],
         inputs["w_g_out"],
+        inputs["b_g_out"],
         str(inputs.get("mode", "outgoing")),
         float(inputs.get("eps", 1e-5)),
         compute_dtype,
@@ -247,53 +310,47 @@ def self_test() -> None:
     cfg = {"B": 2, "N": 6, "C": 4, "C_h": 5, "mode": "outgoing", "eps": 1e-5, "seed": 81}
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
 
-    # 1. Explicit einsum cross-check for both outgoing & incoming
-    for mode in ("outgoing", "incoming"):
-        out = triangle_multiplicative_update_oracle(
-            inp["z"],
-            inp["mask"],
+    def _call(z_, m_, mode_):
+        return triangle_multiplicative_update_oracle(
+            z_,
+            m_,
             inp["ln_in_w"],
             inp["ln_in_b"],
             inp["w_a_proj"],
+            inp["b_a_proj"],
             inp["w_a_gate"],
+            inp["b_a_gate"],
             inp["w_b_proj"],
+            inp["b_b_proj"],
             inp["w_b_gate"],
+            inp["b_b_gate"],
             inp["ln_out_w"],
             inp["ln_out_b"],
             inp["w_out"],
+            inp["b_out"],
             inp["w_g_out"],
-            mode,
+            inp["b_g_out"],
+            mode_,
             inp["eps"],
         )
+
+    # 1. Explicit einsum cross-check for both outgoing & incoming
+    for mode in ("outgoing", "incoming"):
+        out = _call(inp["z"], inp["mask"], mode)
         x = F.layer_norm(inp["z"], (4,), inp["ln_in_w"], inp["ln_in_b"], inp["eps"])
         m = inp["mask"].unsqueeze(-1)
-        a = m * torch.sigmoid(x @ inp["w_a_gate"]) * (x @ inp["w_a_proj"])
-        b = m * torch.sigmoid(x @ inp["w_b_gate"]) * (x @ inp["w_b_proj"])
+        a = (m * torch.sigmoid(x @ inp["w_a_gate"] + inp["b_a_gate"])) * (x @ inp["w_a_proj"] + inp["b_a_proj"])
+        b = (m * torch.sigmoid(x @ inp["w_b_gate"] + inp["b_b_gate"])) * (x @ inp["w_b_proj"] + inp["b_b_proj"])
         t = torch.einsum("bikc,bjkc->bijc", a, b) if mode == "outgoing" else torch.einsum("bkic,bkjc->bijc", a, b)
-        ref = torch.sigmoid(x @ inp["w_g_out"]) * (
-            F.layer_norm(t, (5,), inp["ln_out_w"], inp["ln_out_b"], inp["eps"]) @ inp["w_out"]
-        )
+        proj = F.layer_norm(t, (5,), inp["ln_out_w"], inp["ln_out_b"], inp["eps"]) @ inp["w_out"] + inp["b_out"]
+        ref = proj * torch.sigmoid(x @ inp["w_g_out"] + inp["b_g_out"])
         assert (out - ref).abs().max().item() < 1e-13, f"{mode} einsum mismatch"
 
     # 2. Symmetric pair representation: outgoing == incoming identically
     z_sym = 0.5 * (inp["z"] + inp["z"].transpose(1, 2))
     m_sym = inp["mask"] * inp["mask"].transpose(1, 2)
-    args = (
-        z_sym,
-        m_sym,
-        inp["ln_in_w"],
-        inp["ln_in_b"],
-        inp["w_a_proj"],
-        inp["w_a_gate"],
-        inp["w_b_proj"],
-        inp["w_b_gate"],
-        inp["ln_out_w"],
-        inp["ln_out_b"],
-        inp["w_out"],
-        inp["w_g_out"],
-    )
-    out_out = triangle_multiplicative_update_oracle(*args, "outgoing", inp["eps"])
-    out_in = triangle_multiplicative_update_oracle(*args, "incoming", inp["eps"])
+    out_out = _call(z_sym, m_sym, "outgoing")
+    out_in = _call(z_sym, m_sym, "incoming")
     assert (out_out - out_in).abs().max().item() < 1e-13, "Symmetric outgoing/incoming duality failed"
 
     # 3. Gradcheck
@@ -301,22 +358,7 @@ def self_test() -> None:
     mg = inp["mask"][:1, :3, :3]
     for mode in ("outgoing", "incoming"):
         assert torch.autograd.gradcheck(
-            lambda z_: triangle_multiplicative_update_oracle(
-                z_,
-                mg,
-                inp["ln_in_w"],
-                inp["ln_in_b"],
-                inp["w_a_proj"],
-                inp["w_a_gate"],
-                inp["w_b_proj"],
-                inp["w_b_gate"],
-                inp["ln_out_w"],
-                inp["ln_out_b"],
-                inp["w_out"],
-                inp["w_g_out"],
-                mode,
-                1e-5,
-            ),
+            lambda z_: _call(z_, mg, mode),
             (zg,),
             eps=1e-6,
             atol=1e-6,

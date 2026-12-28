@@ -5,10 +5,10 @@ operator:
   category: Attention
   difficulty: L3
   formula: |
-    S = scale * (Q @ K^T) + pair_bias
-    P = safe_masked_softmax(S, mask, dim=-1)
-    out = mask * sigmoid(gate) * (P @ V)
-  description: AlphaFold 3 / Boltz 带 2D 残基对偏置与 Sigmoid 门控的单序列多头注意力
+    S = scale * (Q @ K^T) + pair_bias + (1 - mask[:, None, None, :]) * (-inf)
+    P = softmax(S, dim=-1)
+    out = sigmoid(gate) * (P @ V)
+  description: Boltz (`PairformerLayer` / `AttentionPairBias`) / AlphaFold 3 带 2D 残基对偏置与 Sigmoid 门控的单序列多头注意力
   shape_support: "q/k/v/gate [B, H, N, D], pair_bias [B, H, N, N], mask [B, N], out [B, H, N, D]"
   precision_thresholds:
     float32: 0.001
@@ -19,6 +19,11 @@ operator:
     type: float
     description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
     default: 0.0
+    required: false
+  - name: inf
+    type: float
+    description: Boltz 键掩码加性偏置大常数（(1 - mask) * (-inf)，默认 1e6）
+    default: 1.0e+06
     required: false
   inputs:
   - name: q
@@ -71,4 +76,4 @@ operator:
     - bfloat16
     - float16
     shape: "[B, H, N, D]"
-  schema: attention_with_pair_bias(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, float scale=0.0) -> Tensor out
+  schema: attention_with_pair_bias(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, float scale=0.0, float inf=1e6) -> Tensor out

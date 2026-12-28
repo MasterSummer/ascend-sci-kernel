@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-01: batched_laplacian_autodiff.
+"""Golden reference for M2-L3-01: batched_laplacian_autodiff (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: laplacian
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Supports packed tensor signature (x, w_in, b_in, w_hid, b_hid, w_out, b_out)
@@ -31,6 +38,31 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
+def _tp_laplacian(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.laplacian.
+
+    Preserves model_out.dtype (fixing upstream torch.zeros default-dtype truncation in FP64)
+    and uses out-of-place accumulation to keep the higher-order autograd graph intact.
+    """
+    laplacian = torch.zeros((*model_out.shape[:-1], 1), device=model_out.device, dtype=model_out.dtype)
+    grad = torch.autograd.grad(model_out.sum(), vari, create_graph=True, retain_graph=True)[0]
+    if grad.grad_fn is None:
+        return laplacian
+    for i in range(vari.shape[-1]):
+        d2u = torch.autograd.grad(
+            grad.narrow(-1, i, 1).sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        laplacian = laplacian + d2u.narrow(-1, i, 1)
+    return laplacian
+
+
 def _core(
     x_in: torch.Tensor,
     w_in: torch.Tensor,
@@ -55,17 +87,7 @@ def _core(
     with torch.enable_grad():
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
-        (du_dx,) = torch.autograd.grad(u.sum(), x_req, create_graph=True, retain_graph=True)
-
-        lap = torch.zeros_like(u)
-        for d in range(x_req.shape[1]):
-            (d2u_dxd,) = torch.autograd.grad(
-                du_dx[:, d].sum(),
-                x_req,
-                create_graph=need_graph,
-                retain_graph=True,
-            )
-            lap = lap + d2u_dxd[:, d : d + 1]
+        lap = _tp_laplacian(u, x_req, create_graph=need_graph)
 
     return u.to(out_dtype).contiguous(), lap.to(out_dtype).contiguous()
 

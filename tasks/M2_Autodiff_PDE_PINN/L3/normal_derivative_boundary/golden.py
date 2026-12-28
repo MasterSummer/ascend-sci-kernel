@@ -1,7 +1,16 @@
-"""Golden reference for M2-L3-10: normal_derivative_boundary.
+"""Golden reference for M2-L3-10: normal_derivative_boundary (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: normal_derivative
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
-Computes Neumann/Robin boundary normal derivative via exact single-pass forward JVP.
+Computes Neumann/Robin boundary normal derivative (grad u . normals + robin_alpha * u)
+via exact single-pass forward JVP, mathematically 1:1 equivalent to upstream
+torchphysics.normal_derivative(u, normals, x_bc) + robin_alpha * u.
 """
 
 from __future__ import annotations

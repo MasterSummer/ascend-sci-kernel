@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-04: symmetric_gradient_matrix_divergence.
+"""Golden reference for M2-L3-04: symmetric_gradient_matrix_divergence (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: sym_grad, matrix_div
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -29,6 +36,71 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
+def _tp_jac(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.jac."""
+    du_rows = []
+    for i in range(model_out.shape[-1]):
+        du_i = torch.autograd.grad(
+            model_out[..., i].sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        du_rows.append(du_i)
+    return torch.stack(du_rows, dim=-2)
+
+
+def _tp_sym_grad(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.sym_grad."""
+    jac_matrix = _tp_jac(model_out, vari, create_graph=create_graph)
+    return 0.5 * (jac_matrix + torch.transpose(jac_matrix, -2, -1))
+
+
+def _tp_div(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.div."""
+    divergence = torch.zeros((*vari.shape[:-1], 1), device=vari.device, dtype=model_out.dtype)
+    if model_out.grad_fn is None:
+        return divergence
+    for i in range(vari.shape[-1]):
+        du = torch.autograd.grad(
+            model_out.narrow(-1, i, 1).sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        divergence = divergence + du.narrow(-1, i, 1)
+    return divergence
+
+
+def _tp_matrix_div(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.matrix_div.
+
+    Preserves model_out.dtype and autograd graph via torch.cat (fixing upstream
+    torch.zeros default-dtype truncation in FP64).
+    """
+    div_cols = []
+    for i in range(model_out.shape[1]):
+        current_row = model_out.narrow(1, i, 1).squeeze(1)
+        div_cols.append(_tp_div(current_row, vari, create_graph=create_graph))
+    return torch.cat(div_cols, dim=1)
+
+
 def _core(
     x_in: torch.Tensor,
     w_in: torch.Tensor,
@@ -56,34 +128,11 @@ def _core(
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
         dim = x_req.shape[1]
-        jac_rows = []
-        for i in range(dim):
-            (du_i,) = torch.autograd.grad(
-                u[:, i].sum(),
-                x_req,
-                create_graph=True,
-                retain_graph=True,
-            )
-            jac_rows.append(du_i)
-        jac = torch.stack(jac_rows, dim=1)  # [N, D, D]
-        strain = 0.5 * (jac + jac.transpose(1, 2))
-        tr_eps = torch.diagonal(strain, dim1=1, dim2=2).sum(dim=1)  # [N]
+        strain = _tp_sym_grad(u, x_req, create_graph=True)
+        tr_eps = torch.diagonal(strain, dim1=-2, dim2=-1).sum(dim=-1)  # [N]
         eye = torch.eye(dim, device=x_req.device, dtype=x_req.dtype).unsqueeze(0)
         sigma = float(lam) * tr_eps[:, None, None] * eye + 2.0 * float(mu) * strain
-
-        div_cols = []
-        for i in range(dim):
-            div_i = torch.zeros_like(u[:, 0])
-            for j in range(dim):
-                (d_sig_ij,) = torch.autograd.grad(
-                    sigma[:, i, j].sum(),
-                    x_req,
-                    create_graph=need_graph,
-                    retain_graph=True,
-                )
-                div_i = div_i + d_sig_ij[:, j]
-            div_cols.append(div_i)
-        div_sigma = torch.stack(div_cols, dim=1)
+        div_sigma = _tp_matrix_div(sigma, x_req, create_graph=need_graph)
 
     return strain.to(out_dtype).contiguous(), div_sigma.to(out_dtype).contiguous()
 

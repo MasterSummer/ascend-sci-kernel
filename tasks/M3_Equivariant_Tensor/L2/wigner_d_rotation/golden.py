@@ -1,6 +1,18 @@
 """Golden reference for M3-L2-02: wigner_d_rotation.
 
-Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
+Source-grounded v1.0 golden extracted directly from:
+  - `e3nn/e3nn`: `e3nn/o3/_wigner.py` (`wigner_D`, `so3_generators`, `su2_generators`,
+    `change_basis_real_to_complex`), commit 2aa7f58440a06b15352a2cbce01fa4c26f824969
+  - `facebookresearch/fairchem`: `quaternion_wigner_utils.py`,
+    commit 881a9a24c3c295fbe066d081055a9e3b43d88cc4
+
+Uses exact e3nn YXY Euler convention `R = R_y(alpha) R_x(beta) R_y(gamma)` so that
+`D^(1)(R) == R` identically and `Y_e3nn^(l)(R v) == D^(l)(R) Y_e3nn^(l)(v)` for all l=0..6.
+Computes D^(l)(R) via trig-free YXY Pinchon-Hoggan factorization:
+  `D^(l)(R) = D_y^(l)(alpha) @ J^(l) @ D_y^(l)(beta) @ (J^(l))^T @ D_y^(l)(gamma)`
+where `J^(l) = exp((-pi/2) * X_e3nn[2])` from `e3nn.o3.so3_generators(l)`.
+
+Pure PyTorch + stdlib only, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`wigner_d_rotation` / `wigner_d_rotation_oracle`)
 and ASK standalone runner (`get_inputs` / `golden_forward` / `self_test`).
 """
@@ -14,43 +26,64 @@ from typing import Any
 import torch
 
 
-def _complex_to_real_U(l: int) -> torch.Tensor:
-    dim = 2 * l + 1
-    U = torch.zeros((dim, dim), dtype=torch.complex128)
+def _e3nn_su2_generators(j: int) -> torch.Tensor:
+    """Exact `su2_generators` from e3nn/o3/_wigner.py in float64/complex128."""
+    m = torch.arange(-j, j, dtype=torch.float64)
+    raising = torch.diag(-torch.sqrt(j * (j + 1) - m * (m + 1)), diagonal=-1)
+
+    m = torch.arange(-j + 1, j + 1, dtype=torch.float64)
+    lowering = torch.diag(torch.sqrt(j * (j + 1) - m * (m - 1)), diagonal=1)
+
+    m = torch.arange(-j, j + 1, dtype=torch.float64)
+    return torch.stack(
+        [
+            (0.5 * (raising + lowering)).to(torch.complex128),  # X axis
+            torch.diag(1j * m),  # Y axis in e3nn convention
+            -0.5j * (raising - lowering),  # Z axis
+        ],
+        dim=0,
+    )
+
+
+def _e3nn_change_basis_real_to_complex(l: int) -> torch.Tensor:
+    """Exact `change_basis_real_to_complex` from e3nn/o3/_wigner.py in complex128."""
+    q = torch.zeros((2 * l + 1, 2 * l + 1), dtype=torch.complex128)
     s2 = 1.0 / math.sqrt(2.0)
-    U[l, l] = 1.0
+    for m in range(-l, 0):
+        q[l + m, l + abs(m)] = s2
+        q[l + m, l - abs(m)] = -1j * s2
+    q[l, l] = 1.0
     for m in range(1, l + 1):
         sign = (-1.0) ** m
-        U[l + m, l - m] = s2
-        U[l + m, l + m] = s2 * sign
-        U[l - m, l - m] = 1j * s2
-        U[l - m, l + m] = -1j * s2 * sign
-    return U
+        q[l + m, l + abs(m)] = sign * s2
+        q[l + m, l - abs(m)] = 1j * sign * s2
+    return ((-1j) ** l) * q
+
+
+@functools.lru_cache(maxsize=16)
+def _e3nn_so3_generators_fp64(l: int) -> torch.Tensor:
+    """Exact `so3_generators` from e3nn/o3/_wigner.py in float64."""
+    X = _e3nn_su2_generators(l)
+    Q = _e3nn_change_basis_real_to_complex(l)
+    X = torch.conj(Q.T) @ X @ Q
+    return torch.real(X).contiguous()
 
 
 @functools.lru_cache(maxsize=16)
 def _pinchon_hoggan_J_fp64(l: int) -> torch.Tensor:
-    """Fixed real orthogonal matrix J^(l) = D_x^(l)(-pi/2) satisfying D_y(b) = J D_z(b) J^T."""
+    """Fixed real orthogonal matrix J^(l) = exp((-pi/2) * X_e3nn[2]) satisfying D_x(b) = J D_y(b) J^T."""
     if l == 0:
         return torch.ones((1, 1), dtype=torch.float64)
-    dim = 2 * l + 1
-    Jp = torch.zeros((dim, dim), dtype=torch.complex128)
-    Jm = torch.zeros((dim, dim), dtype=torch.complex128)
-    for idx, m in enumerate(range(-l, l + 1)):
-        if m < l:
-            Jp[idx + 1, idx] = math.sqrt(l * (l + 1) - m * (m + 1))
-        if m > -l:
-            Jm[idx - 1, idx] = math.sqrt(l * (l + 1) - m * (m - 1))
-    Jx = 0.5 * (Jp + Jm)
-    U = _complex_to_real_U(l)
-    Xx = (U @ (1j * Jx.T) @ U.conj().T).real
-    return torch.linalg.matrix_exp((-math.pi / 2.0) * Xx)
+    X = _e3nn_so3_generators_fp64(l)
+    return torch.linalg.matrix_exp((-math.pi / 2.0) * X[2]).contiguous()
 
 
-def _rot_to_zyz_cs(R: torch.Tensor) -> tuple[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor]]:
-    """Decompose R = Rz(a) Ry(b) Rz(c) directly into unit (cos, sin) pairs without trig calls."""
-    cb_raw = R[:, 2, 2].clamp(-1.0, 1.0)
-    sb_raw = torch.hypot(R[:, 0, 2], R[:, 1, 2])
+def _rot_to_yxy_cs(
+    R: torch.Tensor,
+) -> tuple[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor]]:
+    """Decompose R = R_y(a) R_x(b) R_y(c) directly into unit (cos, sin) pairs without trig calls."""
+    cb_raw = R[:, 1, 1].clamp(-1.0, 1.0)
+    sb_raw = torch.hypot(R[:, 0, 1], R[:, 2, 1])
     nb = torch.hypot(cb_raw, sb_raw).clamp_min(1e-12)
     cb = cb_raw / nb
     sb = sb_raw / nb
@@ -58,29 +91,29 @@ def _rot_to_zyz_cs(R: torch.Tensor) -> tuple[tuple[torch.Tensor, torch.Tensor], 
     # Fixed threshold shared across dtypes so native and FP64 oracle select the same branch
     normal = sb_raw > 1e-5
     sb_safe = torch.where(normal, sb_raw, torch.ones_like(sb_raw))
-    ca_n = R[:, 0, 2] / sb_safe
-    sa_n = R[:, 1, 2] / sb_safe
+    sa_n = R[:, 0, 1] / sb_safe
+    ca_n = R[:, 2, 1] / sb_safe
 
-    sc_norm = torch.hypot(R[:, 2, 0], R[:, 2, 1])
+    sc_norm = torch.hypot(R[:, 1, 0], R[:, 1, 2])
     sc_safe = torch.where(normal, sc_norm.clamp_min(1e-12), torch.ones_like(sc_norm))
-    cc_n = -R[:, 2, 0] / sc_safe
-    sc_n = R[:, 2, 1] / sc_safe
+    sg_n = R[:, 1, 0] / sc_safe
+    cg_n = -R[:, 1, 2] / sc_safe
 
-    # Gimbal lock branches: beta ~ 0 => R = Rz(a); beta ~ pi => R = Rz(a) Ry(pi)
+    # Gimbal lock branches: beta ~ 0 => R = R_y(a); beta ~ pi => R = R_y(a) R_x(pi)
     pos_b = cb >= 0
-    ca_g_raw = torch.where(pos_b, R[:, 0, 0], -R[:, 0, 0])
-    sa_g_raw = torch.where(pos_b, R[:, 1, 0], -R[:, 1, 0])
+    ca_g_raw = R[:, 0, 0]
+    sa_g_raw = torch.where(pos_b, R[:, 0, 2], -R[:, 0, 2])
     gn = torch.hypot(ca_g_raw, sa_g_raw).clamp_min(1e-12)
     ca_g = ca_g_raw / gn
     sa_g = sa_g_raw / gn
-    cc_g = torch.ones_like(cb)
-    sc_g = torch.zeros_like(cb)
+    cg_g = torch.ones_like(cb)
+    sg_g = torch.zeros_like(cb)
 
     ca = torch.where(normal, ca_n, ca_g)
     sa = torch.where(normal, sa_n, sa_g)
-    cc = torch.where(normal, cc_n, cc_g)
-    sc = torch.where(normal, sc_n, sc_g)
-    return (ca, sa), (cb, sb), (cc, sc)
+    cg = torch.where(normal, cg_n, cg_g)
+    sg = torch.where(normal, sg_n, sg_g)
+    return (ca, sa), (cb, sb), (cg, sg)
 
 
 def _chebyshev_cs(c1: torch.Tensor, s1: torch.Tensor, lmax: int) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
@@ -93,7 +126,8 @@ def _chebyshev_cs(c1: torch.Tensor, s1: torch.Tensor, lmax: int) -> tuple[list[t
     return cs, ss
 
 
-def _apply_Dz(x: torch.Tensor, cs: list[torch.Tensor], ss: list[torch.Tensor], l: int) -> torch.Tensor:
+def _apply_Dy(x: torch.Tensor, cs: list[torch.Tensor], ss: list[torch.Tensor], l: int) -> torch.Tensor:
+    """Apply exact e3nn D_y^(l)(theta) = exp(theta * X_e3nn[1]) in O(l) planar rotations."""
     if l == 0:
         return x
     parts: list[torch.Tensor] = [x[:, l, :]] * (2 * l + 1)
@@ -122,26 +156,30 @@ def _core(
         raise ValueError(f"x.shape[1]={x.shape[1]} != (lmax+1)^2={expected_d}")
 
     out_dtype = x.dtype
-    work_dtype = compute_dtype if compute_dtype is not None else (torch.float32 if out_dtype in (torch.float16, torch.bfloat16) else out_dtype)
+    work_dtype = (
+        compute_dtype
+        if compute_dtype is not None
+        else (torch.float32 if out_dtype in (torch.float16, torch.bfloat16) else out_dtype)
+    )
     xc = x.to(work_dtype)
     rc = rot_mat.to(work_dtype)
     if inverse:
         rc = rc.transpose(-1, -2)
 
-    (ca, sa), (cb, sb), (cc, sc) = _rot_to_zyz_cs(rc)
+    (ca, sa), (cb, sb), (cg, sg) = _rot_to_yxy_cs(rc)
     ca_l, sa_l = _chebyshev_cs(ca, sa, lmax)
     cb_l, sb_l = _chebyshev_cs(cb, sb, lmax)
-    cc_l, sc_l = _chebyshev_cs(cc, sc, lmax)
+    cg_l, sg_l = _chebyshev_cs(cg, sg, lmax)
 
     blocks: list[torch.Tensor] = [xc[:, 0:1, :]]
     for l in range(1, lmax + 1):
         sl = slice(l * l, (l + 1) * (l + 1))
         J = _pinchon_hoggan_J_fp64(l).to(device=xc.device, dtype=xc.dtype)
-        y = _apply_Dz(xc[:, sl, :], cc_l, sc_l, l)
+        y = _apply_Dy(xc[:, sl, :], cg_l, sg_l, l)
         y = torch.einsum("ij,ejc->eic", J.T, y)
-        y = _apply_Dz(y, cb_l, sb_l, l)
+        y = _apply_Dy(y, cb_l, sb_l, l)
         y = torch.einsum("ij,ejc->eic", J, y)
-        y = _apply_Dz(y, ca_l, sa_l, l)
+        y = _apply_Dy(y, ca_l, sa_l, l)
         blocks.append(y)
 
     return torch.cat(blocks, dim=1).to(out_dtype).contiguous()
@@ -234,37 +272,26 @@ def golden_forward(
     return {"out": out}
 
 
-def _eval_real_sh(vec: torch.Tensor, lmax: int) -> torch.Tensor:
+def _eval_e3nn_sh_l2(vec: torch.Tensor) -> torch.Tensor:
+    """Exact e3nn l=0..2 real spherical harmonics (component norm) for self_test cross-check."""
     u = vec / torch.linalg.vector_norm(vec, dim=-1, keepdim=True)
     x, y, z = u[..., 0], u[..., 1], u[..., 2]
-    C = [torch.ones_like(x)]
-    S = [torch.zeros_like(x)]
-    for _ in range(1, lmax + 1):
-        cp, sp = C[-1], S[-1]
-        C.append(x * cp - y * sp)
-        S.append(y * cp + x * sp)
-    P: dict[tuple[int, int], torch.Tensor] = {}
-    for m in range(lmax + 1):
-        df = 1.0
-        for k in range(1, 2 * m, 2):
-            df *= float(k)
-        P[(m, m)] = torch.full_like(z, df)
-        if m + 1 <= lmax:
-            P[(m + 1, m)] = float(2 * m + 1) * z * P[(m, m)]
-        for l in range(m + 2, lmax + 1):
-            P[(l, m)] = (float(2 * l - 1) * z * P[(l - 1, m)] - float(l + m - 1) * P[(l - 2, m)]) / float(l - m)
-    cols = []
-    for l in range(lmax + 1):
-        for m in range(-l, l + 1):
-            am = abs(m)
-            n_lm = math.sqrt((2 * l + 1) / (4.0 * math.pi) * math.factorial(l - am) / math.factorial(l + am))
-            if m == 0:
-                cols.append(n_lm * P[(l, 0)])
-            elif m > 0:
-                cols.append(math.sqrt(2.0) * n_lm * P[(l, am)] * C[am])
-            else:
-                cols.append(math.sqrt(2.0) * n_lm * P[(l, am)] * S[am])
-    return torch.stack(cols, dim=-1)
+    y2 = y * y
+    x2z2 = x * x + z * z
+    return torch.stack(
+        [
+            torch.ones_like(x),
+            math.sqrt(3.0) * x,
+            math.sqrt(3.0) * y,
+            math.sqrt(3.0) * z,
+            math.sqrt(15.0) * x * z,
+            math.sqrt(15.0) * x * y,
+            math.sqrt(5.0) * (y2 - 0.5 * x2z2),
+            math.sqrt(15.0) * y * z,
+            0.5 * math.sqrt(15.0) * (z * z - x * x),
+        ],
+        dim=-1,
+    )
 
 
 def self_test() -> None:
@@ -275,12 +302,41 @@ def self_test() -> None:
     R1 = _sample_so3(E, g)
     R2 = _sample_so3(E, g)
 
-    # 1. Group homomorphism: D(R1 R2) x == D(R1)(D(R2) x)
+    # 1. Exact e3nn l=1 identity: D^(1)(R) == R
+    e1 = torch.eye(3, dtype=torch.float64).unsqueeze(0).expand(E, 3, 3)
+    x_l1 = torch.cat([torch.zeros((E, 1, 3), dtype=torch.float64), e1], dim=1)
+    d1_out = wigner_d_rotation_oracle(x_l1, R1, lmax=1, inverse=False)[:, 1:4, :]
+    assert (d1_out - R1).abs().max().item() < 1e-12, "D^(1)(R) != R in e3nn convention"
+
+    # 2. Exact match against direct e3nn matrix_exp(a*X1)@matrix_exp(b*X0)@matrix_exp(c*X1)
+    a, b, c = 0.65, 1.37, -1.92
+    X1 = _e3nn_so3_generators_fp64(1)
+    R_abc = (
+        torch.linalg.matrix_exp(a * X1[1])
+        @ torch.linalg.matrix_exp(b * X1[0])
+        @ torch.linalg.matrix_exp(c * X1[1])
+    ).unsqueeze(0)
+    y_ph = wigner_d_rotation_oracle(x[:1], R_abc, lmax=lmax, inverse=False)
+    for l in range(lmax + 1):
+        X = _e3nn_so3_generators_fp64(l)
+        D_e3nn = (
+            torch.linalg.matrix_exp(a * X[1])
+            @ torch.linalg.matrix_exp(b * X[0])
+            @ torch.linalg.matrix_exp(c * X[1])
+        )
+        sl = slice(l * l, (l + 1) * (l + 1))
+        ref_l = torch.einsum("ij,ejc->eic", D_e3nn, x[:1, sl, :])
+        err = (y_ph[:, sl, :] - ref_l).abs().max().item()
+        assert err < 1e-12, f"Direct e3nn wigner_D mismatch at l={l}: err={err}"
+
+    # 3. Group homomorphism: D(R1 R2) x == D(R1)(D(R2) x)
     lhs = wigner_d_rotation_oracle(x, R1 @ R2, lmax=lmax, inverse=False)
-    rhs = wigner_d_rotation_oracle(wigner_d_rotation_oracle(x, R2, lmax=lmax, inverse=False), R1, lmax=lmax, inverse=False)
+    rhs = wigner_d_rotation_oracle(
+        wigner_d_rotation_oracle(x, R2, lmax=lmax, inverse=False), R1, lmax=lmax, inverse=False
+    )
     assert (lhs - rhs).abs().max().item() < 1e-12, "Group homomorphism D(R1 R2) = D(R1)D(R2) failed"
 
-    # 2. Orthogonality and exact inverse: D(R)^T D(R) x == x and per-l norm preserved
+    # 4. Orthogonality and exact inverse: D(R)^T D(R) x == x and per-l norm preserved
     y = wigner_d_rotation_oracle(x, R1, lmax=lmax, inverse=False)
     x_rec = wigner_d_rotation_oracle(y, R1, lmax=lmax, inverse=True)
     assert (x_rec - x).abs().max().item() < 1e-12, "Inverse rotation failed"
@@ -289,22 +345,30 @@ def self_test() -> None:
         n_err = (y[:, sl, :].norm(dim=1) - x[:, sl, :].norm(dim=1)).abs().max().item()
         assert n_err < 1e-12, f"Norm preservation failed at l={l}: {n_err}"
 
-    # 3. Consistency with real spherical harmonics Y(R v) == D(R) Y(v) up to lmax=6
+    # 5. Consistency with e3nn real spherical harmonics Y_e3nn(R v) == D(R) Y_e3nn(v)
     vecs = torch.randn((E, 3), generator=g, dtype=torch.float64)
-    sh_v = _eval_real_sh(vecs, lmax).unsqueeze(-1)
-    sh_rv = _eval_real_sh(torch.einsum("eij,ej->ei", R1, vecs), lmax).unsqueeze(-1)
-    sh_rot = wigner_d_rotation_oracle(sh_v, R1, lmax=lmax, inverse=False)
-    assert (sh_rot - sh_rv).abs().max().item() < 1e-12, "Y(R v) != D(R) Y(v)"
+    sh_v = _eval_e3nn_sh_l2(vecs).unsqueeze(-1)
+    sh_rv = _eval_e3nn_sh_l2(torch.einsum("eij,ej->ei", R1, vecs)).unsqueeze(-1)
+    sh_rot = wigner_d_rotation_oracle(sh_v, R1, lmax=2, inverse=False)
+    assert (sh_rot - sh_rv).abs().max().item() < 1e-12, "Y_e3nn(R v) != D(R) Y_e3nn(v)"
 
-    # 4. Gimbal lock corners (beta=0, beta=pi)
-    Rz = lambda t: torch.tensor([[math.cos(t), -math.sin(t), 0.0], [math.sin(t), math.cos(t), 0.0], [0.0, 0.0, 1.0]], dtype=torch.float64)
-    Ry_pi = torch.tensor([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]], dtype=torch.float64)
-    R_gimbal = torch.stack([torch.eye(3, dtype=torch.float64), Rz(0.9), Rz(0.7) @ Ry_pi, Rz(-1.1) @ Ry_pi @ Rz(0.4)], dim=0)
-    sh_g = _eval_real_sh(vecs[:4], lmax).unsqueeze(-1)
-    sh_rg = _eval_real_sh(torch.einsum("eij,ej->ei", R_gimbal, vecs[:4]), lmax).unsqueeze(-1)
-    assert (wigner_d_rotation_oracle(sh_g, R_gimbal, lmax=lmax) - sh_rg).abs().max().item() < 1e-12, "Gimbal lock rotation failed"
+    # 6. YXY gimbal lock corners (beta=0, beta=pi)
+    Ry = lambda t: torch.tensor(
+        [[math.cos(t), 0.0, math.sin(t)], [0.0, 1.0, 0.0], [-math.sin(t), 0.0, math.cos(t)]],
+        dtype=torch.float64,
+    )
+    Rx_pi = torch.tensor([[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]], dtype=torch.float64)
+    R_gimbal = torch.stack(
+        [torch.eye(3, dtype=torch.float64), Ry(0.9), Ry(0.7) @ Rx_pi, Ry(-1.1) @ Rx_pi @ Ry(0.4)],
+        dim=0,
+    )
+    sh_g = _eval_e3nn_sh_l2(vecs[:4]).unsqueeze(-1)
+    sh_rg = _eval_e3nn_sh_l2(torch.einsum("eij,ej->ei", R_gimbal, vecs[:4])).unsqueeze(-1)
+    assert (wigner_d_rotation_oracle(sh_g, R_gimbal, lmax=2) - sh_rg).abs().max().item() < 1e-12, (
+        "Gimbal lock rotation failed"
+    )
 
-    # 5. Gradcheck w.r.t. x (and R on SO(3) manifold via axis-angle perturbation)
+    # 7. Gradcheck w.r.t. x and R
     x_g = x[:3, :9, :2].clone().requires_grad_(True)
     R_g = R1[:3].clone().requires_grad_(True)
     assert torch.autograd.gradcheck(

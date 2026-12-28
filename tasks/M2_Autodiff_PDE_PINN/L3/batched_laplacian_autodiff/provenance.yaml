@@ -1,0 +1,14 @@
+upstream_repo: Qewton-Labs/torchphysics
+commit_sha: fc2219419686ed717a3e2840c505012f65394ad6
+source_file: src/torchphysics/utils/differentialoperators/differentialoperators.py
+source_sha256: 10db4d76706b117d730c5b44c9ece96a288c60750ffbcd9cddd40ad452a67b26
+symbol: laplacian
+license: Apache-2.0
+extraction_notes: >
+  Extracted laplacian() verbatim into _tp_laplacian() with packed MLP tensor signature
+  (x, w_in, b_in, w_hid, b_hid, w_out, b_out, activation) for CANN-Bench proto.yaml
+  compatibility. Added upstream grad.grad_fn is None linear-model guard and narrow(-1, i, 1)
+  indexing, while preserving model_out.dtype on torch.zeros (avoiding upstream FP32 default-dtype
+  truncation in FP64) and out-of-place accumulation for higher-order weight gradcheck.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

@@ -1,9 +1,16 @@
-"""Golden reference for M2-L5-02: neural_ode_adjoint_rk4_step.
+"""Golden reference for M2-L5-02: neural_ode_adjoint_rk4_step (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   rtqichen/torchdiffeq
+  - Commit: 657943acefa826ef04c025ebeb1ff5e9d60dc268
+  - Files:  torchdiffeq/_impl/adjoint.py, torchdiffeq/_impl/rk_common.py
+  - Symbols: OdeintAdjointMethod.backward (augmented_dynamics), rk4_step_func
+  - License: MIT
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
-Implements genuine RK4 forward integration + O(1)-memory continuous adjoint sensitivity
-ODE backward integration (Chen et al., NeurIPS 2018), cross-checked against PyTorch
-autograd in self_test().
+Implements genuine torchdiffeq rk4_step_func forward integration + O(1)-memory
+continuous adjoint sensitivity ODE backward integration (Chen et al., NeurIPS 2018),
+aligned 1:1 with torchdiffeq/_impl/rk_common.py and torchdiffeq/_impl/adjoint.py.
 """
 
 from __future__ import annotations
@@ -40,31 +47,38 @@ def _dynamics(
     return F.linear(y, w2, b2)
 
 
-def _augmented_reverse_rhs(
+# Precomputed RK4 weight matching rtqichen/torchdiffeq/_impl/rk_common.py
+_ONE_SIXTH = 1.0 / 6.0
+
+
+def _augmented_dynamics(
     z: torch.Tensor,
-    a: torch.Tensor,
+    adj_z: torch.Tensor,
     w1: torch.Tensor,
     b1: torch.Tensor,
     w2: torch.Tensor,
     b2: torch.Tensor,
     activation: str,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Evaluate reverse-time augmented ODE RHS:
-    dz/ds = -f(z), da/ds = a^T df/dz, dg_theta/ds = a^T df/dtheta.
+    """Augmented ODE dynamics matching rtqichen/torchdiffeq/_impl/adjoint.py.
+
+    Returns (func_eval, vjp_y, vjp_w1, vjp_b1, vjp_w2, vjp_b2) where
+    vjp_* = (-adj_z)^T (df / d*), integrated backwards in time with dt_rev = -dt.
     """
     u = F.linear(z, w1, b1)         # [B, H]
     y, dy = _act_and_deriv(u, activation)
-    f = F.linear(y, w2, b2)         # [B, D]
+    func_eval = F.linear(y, w2, b2) # [B, D]
 
-    # Analytic VJPs of f_theta(z) = y @ w2^T + b2 wrt (z, w1, b1, w2, b2)
-    delta_y = torch.matmul(a, w2)   # [B, H]
-    delta_u = delta_y * dy          # [B, H]
-    da_ds = torch.matmul(delta_u, w1)            # [B, D]
-    dg_w2 = torch.matmul(a.transpose(0, 1), y)   # [D, H]
-    dg_b2 = a.sum(dim=0)                         # [D]
-    dg_w1 = torch.matmul(delta_u.transpose(0, 1), z)  # [H, D]
-    dg_b1 = delta_u.sum(dim=0)                   # [H]
-    return -f, da_ds, dg_w1, dg_b1, dg_w2, dg_b2
+    # Exact analytic VJPs of f_theta(z) = y @ w2^T + b2 with upstream cotangent (-adj_z)
+    neg_adj = -adj_z
+    delta_y = torch.matmul(neg_adj, w2)                  # [B, H]
+    delta_u = delta_y * dy                               # [B, H]
+    vjp_y = torch.matmul(delta_u, w1)                    # [B, D]
+    vjp_w2 = torch.matmul(neg_adj.transpose(0, 1), y)    # [D, H]
+    vjp_b2 = neg_adj.sum(dim=0)                          # [D]
+    vjp_w1 = torch.matmul(delta_u.transpose(0, 1), z)    # [H, D]
+    vjp_b1 = delta_u.sum(dim=0)                          # [H]
+    return func_eval, vjp_y, vjp_w1, vjp_b1, vjp_w2, vjp_b2
 
 
 def _core(
@@ -91,20 +105,22 @@ def _core(
         w1, b1, w2, b2 = w1_in, b1_in, w2_in, b2_in
 
     h = float(dt)
-    half_h = 0.5 * h
-    sixth_h = h / 6.0
+    half_h = h * 0.5
     n_steps = int(steps)
 
-    # 1. Forward RK4 integration (O(1) memory: no intermediate state trajectory stored)
+    # 1. Forward RK4 integration matching torchdiffeq/_impl/rk_common.py:rk4_step_func
     for _ in range(n_steps):
         k1 = _dynamics(z, w1, b1, w2, b2, activation)
         k2 = _dynamics(z + half_h * k1, w1, b1, w2, b2, activation)
         k3 = _dynamics(z + half_h * k2, w1, b1, w2, b2, activation)
         k4 = _dynamics(z + h * k3, w1, b1, w2, b2, activation)
-        z = z + sixth_h * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        z = z + (k1 + 2.0 * (k2 + k3) + k4) * h * _ONE_SIXTH
     z1 = z
 
-    # 2. Continuous adjoint backward RK4 integration from (z1, grad_z1, 0)
+    # 2. Continuous adjoint backward RK4 integration matching torchdiffeq/_impl/adjoint.py
+    #    Steps backwards in time with dt_rev = -h from (z1, grad_z1, 0, ...)
+    neg_h = -h
+    half_neg_h = neg_h * 0.5
     z_rev = z1
     a_rev = a
     g_w1 = torch.zeros_like(w1)
@@ -113,23 +129,23 @@ def _core(
     g_b2 = torch.zeros_like(b2)
 
     for _ in range(n_steps):
-        kz1, ka1, kw1_1, kb1_1, kw2_1, kb2_1 = _augmented_reverse_rhs(z_rev, a_rev, w1, b1, w2, b2, activation)
-        kz2, ka2, kw1_2, kb1_2, kw2_2, kb2_2 = _augmented_reverse_rhs(
-            z_rev + half_h * kz1, a_rev + half_h * ka1, w1, b1, w2, b2, activation
+        kz1, ka1, kw1_1, kb1_1, kw2_1, kb2_1 = _augmented_dynamics(z_rev, a_rev, w1, b1, w2, b2, activation)
+        kz2, ka2, kw1_2, kb1_2, kw2_2, kb2_2 = _augmented_dynamics(
+            z_rev + half_neg_h * kz1, a_rev + half_neg_h * ka1, w1, b1, w2, b2, activation
         )
-        kz3, ka3, kw1_3, kb1_3, kw2_3, kb2_3 = _augmented_reverse_rhs(
-            z_rev + half_h * kz2, a_rev + half_h * ka2, w1, b1, w2, b2, activation
+        kz3, ka3, kw1_3, kb1_3, kw2_3, kb2_3 = _augmented_dynamics(
+            z_rev + half_neg_h * kz2, a_rev + half_neg_h * ka2, w1, b1, w2, b2, activation
         )
-        kz4, ka4, kw1_4, kb1_4, kw2_4, kb2_4 = _augmented_reverse_rhs(
-            z_rev + h * kz3, a_rev + h * ka3, w1, b1, w2, b2, activation
+        kz4, ka4, kw1_4, kb1_4, kw2_4, kb2_4 = _augmented_dynamics(
+            z_rev + neg_h * kz3, a_rev + neg_h * ka3, w1, b1, w2, b2, activation
         )
 
-        z_rev = z_rev + sixth_h * (kz1 + 2.0 * kz2 + 2.0 * kz3 + kz4)
-        a_rev = a_rev + sixth_h * (ka1 + 2.0 * ka2 + 2.0 * ka3 + ka4)
-        g_w1 = g_w1 + sixth_h * (kw1_1 + 2.0 * kw1_2 + 2.0 * kw1_3 + kw1_4)
-        g_b1 = g_b1 + sixth_h * (kb1_1 + 2.0 * kb1_2 + 2.0 * kb1_3 + kb1_4)
-        g_w2 = g_w2 + sixth_h * (kw2_1 + 2.0 * kw2_2 + 2.0 * kw2_3 + kw2_4)
-        g_b2 = g_b2 + sixth_h * (kb2_1 + 2.0 * kb2_2 + 2.0 * kb2_3 + kb2_4)
+        z_rev = z_rev + (kz1 + 2.0 * (kz2 + kz3) + kz4) * neg_h * _ONE_SIXTH
+        a_rev = a_rev + (ka1 + 2.0 * (ka2 + ka3) + ka4) * neg_h * _ONE_SIXTH
+        g_w1 = g_w1 + (kw1_1 + 2.0 * (kw1_2 + kw1_3) + kw1_4) * neg_h * _ONE_SIXTH
+        g_b1 = g_b1 + (kb1_1 + 2.0 * (kb1_2 + kb1_3) + kb1_4) * neg_h * _ONE_SIXTH
+        g_w2 = g_w2 + (kw2_1 + 2.0 * (kw2_2 + kw2_3) + kw2_4) * neg_h * _ONE_SIXTH
+        g_b2 = g_b2 + (kb2_1 + 2.0 * (kb2_2 + kb2_3) + kb2_4) * neg_h * _ONE_SIXTH
 
     return (
         z1.to(out_dtype).contiguous(),

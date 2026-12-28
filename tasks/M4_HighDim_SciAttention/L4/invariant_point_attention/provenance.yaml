@@ -1,0 +1,15 @@
+upstream_repo: aqlaboratory/openfold
+commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
+source_file: openfold/model/structure_module.py
+source_sha256: 06ee0665e071d491348de357755655ff17b51014371564404c1bbafe8403173b
+symbol: InvariantPointAttention
+license: Apache-2.0
+extraction_notes: >-
+  Extracted line-by-line from OpenFold InvariantPointAttention (Algorithm 22). Fixed two major
+  discrepancies vs v0.1: (1) replaced key-only -inf masking + post-concat valid_q zeroing with
+  OpenFold's square_mask = inf * (mask_i * mask_j - 1) (default inf=1e5); (2) aligned output
+  concatenation layout to OpenFold's exact (o_scalar, *unbind(o_pt, dim=-1), o_pt_norm, o_pair)
+  with xyz coordinate unbinding instead of v0.1's (o_pair, o_scalar, interleaved_xyz, o_pt_norm).
+  Pure PyTorch, max tensor rank 6.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 8.881784197001252e-16

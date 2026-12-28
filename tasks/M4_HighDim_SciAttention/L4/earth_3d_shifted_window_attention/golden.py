@@ -1,5 +1,16 @@
 """Golden reference for M4-L4-05: earth_3d_shifted_window_attention.
 
+Source-grounded v1.0 extracted from:
+  microsoft/aurora @ 52c7c1ef001a20a9bd128ed232173014de0cc583
+  aurora/model/swin3d.py :: WindowAttention / Swin3DTransformerBlock /
+                            compute_3d_shifted_window_mask / window_partition_3d /
+                            window_reverse_3d / pad_3d / crop_3d
+
+ASCEND NPU COMPATIBILITY:
+  All intermediate tensors strictly obey max rank <= 8 (Ascend CANN 8.3 rejects
+  >8D reshapes). `(NH, D)` is merged into `C_total = NH * D` during 3D window
+  partition/unpartition so peak tensor rank is exactly 8.
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`earth_3d_shifted_window_attention` /
 `earth_3d_shifted_window_attention_oracle`) and ASK standalone runner
@@ -8,6 +19,7 @@ Compatible with Huawei CANN Bench (`earth_3d_shifted_window_attention` /
 
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Any
 
@@ -31,11 +43,119 @@ def _sample_tensor(
     return t.to(device=device, dtype=dtype)
 
 
+def _get_two_sided_padding(h_pad: int, w_pad: int) -> tuple[int, int, int, int]:
+    if h_pad:
+        pad_top = h_pad // 2
+        pad_bottom = h_pad - pad_top
+    else:
+        pad_top = pad_bottom = 0
+    if w_pad:
+        pad_left = w_pad // 2
+        pad_right = w_pad - pad_left
+    else:
+        pad_left = pad_right = 0
+    return pad_left, pad_right, pad_top, pad_bottom
+
+
+def _get_three_sided_padding(
+    p_pad: int, h_pad: int, w_pad: int
+) -> tuple[int, int, int, int, int, int]:
+    if p_pad:
+        pad_front = p_pad // 2
+        pad_back = p_pad - pad_front
+    else:
+        pad_front = pad_back = 0
+    return (*_get_two_sided_padding(h_pad, w_pad), pad_front, pad_back)
+
+
+def _pad_3d(x: torch.Tensor, pad_size: tuple[int, int, int], value: float = 0.0) -> torch.Tensor:
+    # x: [B, P, H, W, C_total] (5D)
+    return F.pad(x, (0, 0, *_get_three_sided_padding(*pad_size)), value=value)
+
+
+def _crop_3d(x: torch.Tensor, pad_size: tuple[int, int, int]) -> torch.Tensor:
+    # x: [B, P_pad, H_pad, W_pad, C_total] (5D)
+    _, P_pad, H_pad, W_pad, _ = x.shape
+    pleft, pright, ptop, pbottom, pfront, pback = _get_three_sided_padding(*pad_size)
+    return x[:, pfront : P_pad - pback, ptop : H_pad - pbottom, pleft : W_pad - pright, :]
+
+
+def _window_partition_3d(x: torch.Tensor, ws: tuple[int, int, int]) -> torch.Tensor:
+    # x: [B, P_pad, H_pad, W_pad, C_total] (5D) -> [B * nW, wp, wh, ww, C_total] (5D)
+    # Peak tensor rank = 8 (Ascend CANN 8.3 safe!)
+    B, P, H, W, C_total = x.shape
+    wp, wh, ww = ws
+    n_pw, n_hw, n_ww = P // wp, H // wh, W // ww
+    x8 = x.view(B, n_pw, wp, n_hw, wh, n_ww, ww, C_total)
+    return x8.permute(0, 1, 3, 5, 2, 4, 6, 7).reshape(B * n_pw * n_hw * n_ww, wp, wh, ww, C_total)
+
+
+def _window_reverse_3d(
+    windows: torch.Tensor,
+    ws: tuple[int, int, int],
+    P: int,
+    H: int,
+    W: int,
+) -> torch.Tensor:
+    # windows: [B * nW, wp, wh, ww, C_total] (5D) -> [B, P, H, W, C_total] (5D)
+    # Peak tensor rank = 8 (Ascend CANN 8.3 safe!)
+    wp, wh, ww = ws
+    n_pw, n_hw, n_ww = P // wp, H // wh, W // ww
+    B = windows.shape[0] // (n_pw * n_hw * n_ww)
+    C_total = windows.shape[-1]
+    x8 = windows.reshape(B, n_pw, n_hw, n_ww, wp, wh, ww, C_total)
+    return x8.permute(0, 1, 4, 2, 5, 3, 6, 7).reshape(B, P, H, W, C_total)
+
+
+def _get_3d_merge_groups() -> list[tuple[int, int]]:
+    merge_groups_2d = [(1, 2), (4, 5), (7, 8)]
+    merge_groups_3d = []
+    for i_p_slice in range(3):
+        offset = i_p_slice * 9
+        for grp1, grp2 in merge_groups_2d:
+            merge_groups_3d.append((grp1 + offset, grp2 + offset))
+    return merge_groups_3d
+
+
+def _compute_3d_shifted_window_mask(
+    P: int,
+    H: int,
+    W: int,
+    ws: tuple[int, int, int],
+    ss: tuple[int, int, int],
+    device: torch.device,
+    dtype: torch.dtype,
+    warped: bool = True,
+) -> torch.Tensor:
+    # Exact port of microsoft/aurora aurora/model/swin3d.py :: compute_3d_shifted_window_mask
+    img_mask = torch.zeros((1, P, H, W, 1), device=device, dtype=dtype)
+    p_slices = (slice(0, -ws[0]), slice(-ws[0], -ss[0]), slice(-ss[0], None))
+    h_slices = (slice(0, -ws[1]), slice(-ws[1], -ss[1]), slice(-ss[1], None))
+    w_slices = (slice(0, -ws[2]), slice(-ws[2], -ss[2]), slice(-ss[2], None))
+
+    cnt = 0
+    for p_sl, h_sl, w_sl in itertools.product(p_slices, h_slices, w_slices):
+        img_mask[:, p_sl, h_sl, w_sl, :] = cnt
+        cnt += 1
+
+    if warped:
+        for grp1, grp2 in _get_3d_merge_groups():
+            img_mask = img_mask.masked_fill(img_mask == grp1, grp2)
+
+    pad_size = ((-P) % ws[0], (-H) % ws[1], (-W) % ws[2])
+    img_mask = _pad_3d(img_mask, pad_size, value=float(cnt))
+
+    mask_windows = _window_partition_3d(img_mask, ws)  # [nW, wp, wh, ww, 1]
+    mask_windows = mask_windows.reshape(-1, ws[0] * ws[1] * ws[2])  # [nW, M]
+    attn_mask = mask_windows.unsqueeze(1) - mask_windows.unsqueeze(2)  # [nW, M, M]
+    attn_mask = attn_mask.masked_fill(attn_mask != 0, -100.0).masked_fill(attn_mask == 0, 0.0)
+    return attn_mask
+
+
 def _core(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    earth_bias: torch.Tensor,
     wp: int,
     wh: int,
     ww: int,
@@ -56,124 +176,67 @@ def _core(
     qc = q.to(acc_dtype)
     kc = k.to(acc_dtype)
     vc = v.to(acc_dtype)
-    bc = earth_bias.to(acc_dtype)
 
     B, P, H, W, NH, D = qc.shape
     assert wp >= 1 and wh >= 1 and ww >= 1, "Window dimensions must be >= 1"
-    assert W % ww == 0, f"Periodic longitude W={W} must be divisible by ww={ww}"
     assert 0 <= shift_p < wp and 0 <= shift_h < wh and 0 <= shift_w < ww, "Invalid shifts"
 
-    N_pw = (P + wp - 1) // wp
-    N_hw = (H + wh - 1) // wh
-    N_ww = W // ww
-    P_pad = N_pw * wp
-    H_pad = N_hw * wh
-    pad_p = P_pad - P
-    pad_h = H_pad - H
+    ws = (wp, wh, ww)
+    ss = (shift_p, shift_h, shift_w)
+    C_total = NH * D
     M = wp * wh * ww
-
-    assert bc.shape == (N_pw, N_hw, NH, 2 * wp - 1, 2 * wh - 1, 2 * ww - 1), (
-        f"earth_bias shape {bc.shape} mismatch"
-    )
-
     sc = float(scale) if float(scale) > 0.0 else (1.0 / math.sqrt(D))
-    device = qc.device
 
-    # 1. Zero-pad non-periodic P and H axes to window multiples
-    if pad_p > 0 or pad_h > 0:
-        # F.pad pads from last dim backward: (D, NH, W, H, P)
-        pad_spec = (0, 0, 0, 0, 0, 0, 0, pad_h, 0, pad_p)
-        qc = F.pad(qc, pad_spec)
-        kc = F.pad(kc, pad_spec)
-        vc = F.pad(vc, pad_spec)
+    # Merge (NH, D) -> C_total so window partition/reverse never exceeds 8D (Ascend CANN 8.3 safe)
+    q5 = qc.reshape(B, P, H, W, C_total)
+    k5 = kc.reshape(B, P, H, W, C_total)
+    v5 = vc.reshape(B, P, H, W, C_total)
 
-    # 2. Build non-cyclic region IDs (P and H only; longitude W wraps cyclically!) & validity mask
-    p_idx = torch.arange(P_pad, device=device)
-    h_idx = torch.arange(H_pad, device=device)
-    valid_ph = (p_idx[:, None] < P) & (h_idx[None, :] < H)  # [P_pad, H_pad]
+    # 1. Cyclic shift BEFORE padding (Aurora Swin3DTransformerBlock.forward lines 411-419)
+    has_shift = any(s != 0 for s in ss)
+    if has_shift:
+        q5 = torch.roll(q5, shifts=(-ss[0], -ss[1], -ss[2]), dims=(1, 2, 3))
+        k5 = torch.roll(k5, shifts=(-ss[0], -ss[1], -ss[2]), dims=(1, 2, 3))
+        v5 = torch.roll(v5, shifts=(-ss[0], -ss[1], -ss[2]), dims=(1, 2, 3))
+        attn_mask = _compute_3d_shifted_window_mask(
+            P, H, W, ws, ss, q5.device, acc_dtype, warped=True
+        )  # [nW, M, M]
+    else:
+        attn_mask = None
 
-    # Cyclic shift along (P, H, W)
-    if shift_p > 0 or shift_h > 0 or shift_w > 0:
-        qc = torch.roll(qc, shifts=(-shift_p, -shift_h, -shift_w), dims=(1, 2, 3))
-        kc = torch.roll(kc, shifts=(-shift_p, -shift_h, -shift_w), dims=(1, 2, 3))
-        vc = torch.roll(vc, shifts=(-shift_p, -shift_h, -shift_w), dims=(1, 2, 3))
-        valid_ph = torch.roll(valid_ph, shifts=(-shift_p, -shift_h), dims=(0, 1))
+    # 2. Symmetric two-sided padding to window multiples (Aurora pad_3d)
+    pad_size = ((-P) % wp, (-H) % wh, (-W) % ww)
+    q5 = _pad_3d(q5, pad_size)
+    k5 = _pad_3d(k5, pad_size)
+    v5 = _pad_3d(v5, pad_size)
+    _, P_pad, H_pad, W_pad, _ = q5.shape
 
-    reg_p = (p_idx >= (P_pad - shift_p)).to(torch.int64) if shift_p > 0 else torch.zeros_like(p_idx)
-    reg_h = (h_idx >= (H_pad - shift_h)).to(torch.int64) if shift_h > 0 else torch.zeros_like(h_idx)
-    reg_ph = reg_p[:, None] * 2 + reg_h[None, :]  # [P_pad, H_pad]
+    # 3. Partition into 3D windows: [B * nW, M, C_total] -> [B * nW, NH, M, D] (max rank = 8)
+    qw = _window_partition_3d(q5, ws).reshape(-1, M, NH, D).transpose(1, 2)
+    kw = _window_partition_3d(k5, ws).reshape(-1, M, NH, D).transpose(1, 2)
+    vw = _window_partition_3d(v5, ws).reshape(-1, M, NH, D).transpose(1, 2)
 
-    # Expand to [P_pad, H_pad, W] and partition into 3D windows: [N_pw, N_hw, N_ww, M]
-    reg_win = (
-        reg_ph.unsqueeze(-1)
-        .expand(P_pad, H_pad, W)
-        .reshape(N_pw, wp, N_hw, wh, N_ww, ww)
-        .permute(0, 2, 4, 1, 3, 5)
-        .reshape(N_pw, N_hw, N_ww, M)
-    )
-    valid_win = (
-        valid_ph.unsqueeze(-1)
-        .expand(P_pad, H_pad, W)
-        .reshape(N_pw, wp, N_hw, wh, N_ww, ww)
-        .permute(0, 2, 4, 1, 3, 5)
-        .reshape(N_pw, N_hw, N_ww, M)
-    )
+    # 4. WindowAttention scaled dot-product attention (Aurora lines 163-186)
+    logits = torch.matmul(qw, kw.transpose(-2, -1)) * sc  # [B * nW, NH, M, M]
+    if attn_mask is not None:
+        # [1, nW, 1, M, M] -> repeat B -> [B * nW, 1, M, M]
+        nW = attn_mask.shape[0]
+        mask_b = attn_mask.view(1, nW, 1, M, M).expand(B, nW, 1, M, M).reshape(B * nW, 1, M, M)
+        logits = logits + mask_b
 
-    # Attention allowed iff same (P, H) region AND key is valid (not P/H padding)
-    # Shape: [1, N_pw, N_hw, N_ww, 1, M, M]
-    same_reg = reg_win.unsqueeze(-1) == reg_win.unsqueeze(-2)
-    key_ok = same_reg & valid_win.unsqueeze(-2)
-    key_ok = key_ok.unsqueeze(0).unsqueeze(4)
+    attn = torch.softmax(logits, dim=-1)
+    out_w = torch.matmul(attn, vw)  # [B * nW, NH, M, D]
 
-    # 3. Partition Q, K, V into windows: [B, N_pw, N_hw, N_ww, NH, M, D]
-    def _part(t: torch.Tensor) -> torch.Tensor:
-        return (
-            t.reshape(B, N_pw, wp, N_hw, wh, N_ww, ww, NH, D)
-            .permute(0, 1, 3, 5, 7, 2, 4, 6, 8)
-            .reshape(B, N_pw, N_hw, N_ww, NH, M, D)
-        )
+    # 5. Unpartition windows back to [B, P_pad, H_pad, W_pad, C_total] (max rank = 8)
+    out_w = out_w.transpose(1, 2).reshape(-1, wp, wh, ww, C_total)
+    out5 = _window_reverse_3d(out_w, ws, P_pad, H_pad, W_pad)
 
-    qw = _part(qc)
-    kw = _part(kc)
-    vw = _part(vc)
+    # 6. Crop padding & reverse cyclic shift (Aurora crop_3d + roll)
+    out5 = _crop_3d(out5, pad_size)
+    if has_shift:
+        out5 = torch.roll(out5, shifts=(ss[0], ss[1], ss[2]), dims=(1, 2, 3))
 
-    # 4. Gather Earth-specific 3D relative position bias (invariant along longitude windows N_ww)
-    cp = torch.arange(wp, device=device)
-    ch = torch.arange(wh, device=device)
-    cw = torch.arange(ww, device=device)
-    gp, gh, gw = torch.meshgrid(cp, ch, cw, indexing="ij")
-    fp, fh, fw = gp.reshape(-1), gh.reshape(-1), gw.reshape(-1)
-    dp = fp[:, None] - fp[None, :] + (wp - 1)  # [M, M]
-    dh = fh[:, None] - fh[None, :] + (wh - 1)
-    dw = fw[:, None] - fw[None, :] + (ww - 1)
-    # [N_pw, N_hw, NH, M, M] -> [1, N_pw, N_hw, 1, NH, M, M]
-    bias_win = bc[:, :, :, dp, dh, dw].unsqueeze(0).unsqueeze(3)
-
-    # 5. Windowed multi-head attention with safe masking
-    logits = torch.matmul(qw, kw.transpose(-2, -1)) * sc + bias_win
-    has_valid = key_ok.any(dim=-1, keepdim=True)
-    zeros = torch.zeros_like(logits)
-    neg_inf = torch.full_like(logits, float("-inf"))
-    safe_logits = torch.where(key_ok, logits, torch.where(has_valid, neg_inf, zeros))
-    attn = torch.softmax(safe_logits, dim=-1)
-    attn = torch.where(has_valid & key_ok, attn, zeros)
-
-    out_w = torch.matmul(attn, vw)  # [B, N_pw, N_hw, N_ww, NH, M, D]
-    q_valid = valid_win.to(acc_dtype).view(1, N_pw, N_hw, N_ww, 1, M, 1)
-    out_w = out_w * q_valid
-
-    # 6. Unpartition windows back to [B, P_pad, H_pad, W, NH, D]
-    out = (
-        out_w.reshape(B, N_pw, N_hw, N_ww, NH, wp, wh, ww, D)
-        .permute(0, 1, 5, 2, 6, 3, 7, 4, 8)
-        .reshape(B, P_pad, H_pad, W, NH, D)
-    )
-
-    # 7. Reverse cyclic shift & slice back to original [B, P, H, W, NH, D]
-    if shift_p > 0 or shift_h > 0 or shift_w > 0:
-        out = torch.roll(out, shifts=(shift_p, shift_h, shift_w), dims=(1, 2, 3))
-
-    out = out[:, :P, :H, :, :, :]
+    out = out5.reshape(B, P, H, W, NH, D)
     return out.to(out_dtype).contiguous()
 
 
@@ -181,7 +244,6 @@ def earth_3d_shifted_window_attention(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    earth_bias: torch.Tensor,
     wp: int = 2,
     wh: int = 6,
     ww: int = 12,
@@ -195,7 +257,6 @@ def earth_3d_shifted_window_attention(
         q,
         k,
         v,
-        earth_bias,
         int(wp),
         int(wh),
         int(ww),
@@ -211,7 +272,6 @@ def earth_3d_shifted_window_attention_oracle(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    earth_bias: torch.Tensor,
     wp: int = 2,
     wh: int = 6,
     ww: int = 12,
@@ -225,7 +285,6 @@ def earth_3d_shifted_window_attention_oracle(
         q,
         k,
         v,
-        earth_bias,
         int(wp),
         int(wh),
         int(ww),
@@ -261,21 +320,14 @@ def get_inputs(
     scale = float(case_cfg.get("scale", 0.0))
     vr = case_cfg.get("value_range")
 
-    N_pw = (P + wp - 1) // wp
-    N_hw = (H + wh - 1) // wh
-
     q = _sample_tensor((B, P, H, W, NumHeads, D), g, vr, device, dtype)
     k = _sample_tensor((B, P, H, W, NumHeads, D), g, vr, device, dtype)
     v = _sample_tensor((B, P, H, W, NumHeads, D), g, vr, device, dtype)
-    earth_bias = _sample_tensor(
-        (N_pw, N_hw, NumHeads, 2 * wp - 1, 2 * wh - 1, 2 * ww - 1), g, vr, device, dtype, scale=0.4
-    )
 
     return {
         "q": q,
         "k": k,
         "v": v,
-        "earth_bias": earth_bias,
         "wp": wp,
         "wh": wh,
         "ww": ww,
@@ -294,7 +346,6 @@ def golden_forward(
         inputs["q"],
         inputs["k"],
         inputs["v"],
-        inputs["earth_bias"],
         int(inputs.get("wp", 2)),
         int(inputs.get("wh", 6)),
         int(inputs.get("ww", 12)),
@@ -308,7 +359,7 @@ def golden_forward(
 
 
 def self_test() -> None:
-    # Unaligned P=3, H=7 (tests padding), cyclic W=12 with ww=4, shift_w=2
+    # Unaligned P=3, H=7 (tests symmetric pad_3d/crop_3d), cyclic W=12 with ww=4, shift_w=2
     cfg = {
         "B": 1,
         "P": 3,
@@ -326,7 +377,7 @@ def self_test() -> None:
     }
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
     out = earth_3d_shifted_window_attention_oracle(
-        inp["q"], inp["k"], inp["v"], inp["earth_bias"], 2, 4, 4, 1, 2, 2, 0.0
+        inp["q"], inp["k"], inp["v"], 2, 4, 4, 1, 2, 2, 0.0
     )
     assert out.shape == inp["q"].shape
 
@@ -335,7 +386,6 @@ def self_test() -> None:
         torch.roll(inp["q"], shifts=4, dims=3),
         torch.roll(inp["k"], shifts=4, dims=3),
         torch.roll(inp["v"], shifts=4, dims=3),
-        inp["earth_bias"],
         2,
         4,
         4,
@@ -347,19 +397,18 @@ def self_test() -> None:
     lon_eq_err = (torch.roll(out, shifts=4, dims=3) - out_lon_shift).abs().max().item()
     assert lon_eq_err < 1e-13, f"Longitude shift equivariance failed: err={lon_eq_err}"
 
-    # 2. Physical topology check:
+    # 2. Physical topology check (Aurora warped=True):
     #    - Longitude wraps cyclically: v at w=W-1 (11) MUST influence out at w=0!
-    #    - Latitude does NOT wrap: v at h=H-1 (6) MUST NOT influence out at h=0!
+    #    - Latitude does NOT wrap: v at h=H-1 (6) is masked (-100.0) from out at h=0!
     v_req = inp["v"].clone().requires_grad_(True)
     out_req = earth_3d_shifted_window_attention_oracle(
-        inp["q"], inp["k"], v_req, inp["earth_bias"], 2, 4, 4, 1, 2, 2, 0.0
+        inp["q"], inp["k"], v_req, 2, 4, 4, 1, 2, 2, 0.0
     )
-    # Gradient of out[:, 0, 0, 0] w.r.t. v
     out_req[0, 0, 0, 0].sum().backward()
     grad_lon_wrap = v_req.grad[0, 0, 0, -1].abs().max().item()
     grad_pole_wrap = v_req.grad[0, :, -1, :].abs().max().item()
     assert grad_lon_wrap > 1e-6, f"Cyclic longitude wrap missing! grad={grad_lon_wrap}"
-    assert grad_pole_wrap == 0.0, f"Poles leaked across non-cyclic latitude! grad={grad_pole_wrap}"
+    assert grad_pole_wrap < 1e-35, f"Poles leaked across non-cyclic latitude! grad={grad_pole_wrap}"
 
     # 3. Gradcheck on compact grid
     cfg_g = {
@@ -381,10 +430,9 @@ def self_test() -> None:
     qg = ig["q"].clone().requires_grad_(True)
     kg = ig["k"].clone().requires_grad_(True)
     vg = ig["v"].clone().requires_grad_(True)
-    bg = ig["earth_bias"].clone().requires_grad_(True)
     assert torch.autograd.gradcheck(
-        lambda q_, k_, v_, b_: earth_3d_shifted_window_attention_oracle(q_, k_, v_, b_, 2, 2, 2, 1, 1, 1, 0.0),
-        (qg, kg, vg, bg),
+        lambda q_, k_, v_: earth_3d_shifted_window_attention_oracle(q_, k_, v_, 2, 2, 2, 1, 1, 1, 0.0),
+        (qg, kg, vg),
         eps=1e-6,
         atol=1e-6,
     )

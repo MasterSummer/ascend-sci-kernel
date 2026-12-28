@@ -1,0 +1,19 @@
+upstream_repo: https://github.com/HazyResearch/flash-fft-conv
+commit_sha: b8771028717f46d5b22cbb8e12833f35033d621b
+source_file: flashfftconv/conv.py
+source_sha256: 0f34c2c3ea0d2606f9fa2fa2d0ffab260cc0cedd6162d6ff5e7bd6d909a8ef03
+supporting_files:
+  - path: flashfftconv/depthwise_1d.py
+    sha256: d4f739f400d5c86e55028c379aa6c5daad22a39297afa30c02c8c8f73e7b6500
+symbol: FlashFFTConv.forward, FlashFFTConvFunc, GatedFlashFFTConvFunc, monarch_outer_dft, monarch_outer_idft
+license: Apache-2.0
+extraction_notes: |
+  Extracted from HazyResearch/flash-fft-conv FlashFFTConv.forward (both ungated FlashFFTConvFunc
+  and fused pregate/postgate GatedFlashFFTConvFunc paths). Uses mathematically exact zero-padded
+  1D RFFT/IRFFT causal convolution of length N_fft >= L + L_k - 1 (matching FlashFFTConv(seqlen=N)
+  2-factor/3-factor Monarch DFT/IDFT decomposition constructed from conv.py fft_matrix, ifft_matrix,
+  compute_twiddle_factors_fft/ifft, monarch_outer_dft/idft).
+  Ascend CANN 8.3 safe equivalent transform: computes complex frequency-domain pointwise
+  multiplication via explicit real/imag arithmetic (zero complex bmm/matmul/einsum).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.563194e-13

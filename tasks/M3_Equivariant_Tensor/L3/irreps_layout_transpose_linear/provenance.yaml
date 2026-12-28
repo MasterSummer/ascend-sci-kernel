@@ -1,0 +1,13 @@
+upstream_repo: e3nn/e3nn
+commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
+source_file: e3nn/o3/_linear.py
+source_sha256: 3bbf193f3c75353ea1c3482d23cc8386e4b77f456cec849e1f7ef2271d9aa51b
+symbol: Linear / _codegen_linear
+license: MIT
+extraction_notes: >
+  Extracted exact `e3nn.o3.Linear` instruction forward equation (`path_weight = C_in ** (-0.5)`
+  under default `path_normalization="element"`, scalar-only bias on `l=0` with `path_weight=1.0`,
+  `einsum("uw,zui->zwi", w, x)`) fused with bidirectional `mul_ir <-> ir_mul` packed layout
+  transpose. Verified 1:1 in FP64 against `e3nn/o3/_linear.py` codegen forward equations.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.332e-15

@@ -29,9 +29,11 @@ ascend-sci-kernel/
 ├── catalog/
 │   ├── operators_v2.csv                    # 69 个纯 PyTorch 主基准算子总表（64 Core_NPU_Native + 5 Extended_FP64_Deferred）
 │   ├── operators_backlog_non_pytorch.csv   # 10 个仅含 C/C++/CUDA 上游库的库存备用算子（不列入主基准，确保 100% 兼容 CANN Bench）
+│   ├── upstream_models_v1.yaml             # ★ v1.0 Stage 1：18 个真实 AI4Sci 生产模型/权威库登记表（锁定 40 位 Commit SHA 与真实源码路径）
 │   └── schema.md                           # CSV 字段字典与枚举值规范
 ├── docs/
 │   ├── ask_overview.md              # ★ ASK（ascend-sci-kernel）一页式精简总览（Task / Case / Golden）
+│   ├── v1_pipeline_stage1_models.md # ★ v1.0 业界四步流水线 Stage 1 报告（真实模型遴选、SHA 锁定、30 题源码级 1:1 抽离规范）
 │   ├── design_report_v2.md          # ★ 综合设计总报告（遴选标准、来源查重、分类体系、纯 PyTorch 金标准方案）
 │   ├── taxonomy_v2.md               # v2 分类总纲、查重审计与华为 CANN Bench 分批合入路线图
 │   ├── operator_domains_and_works.md# 69 个主基准算子适用领域与知名代表工作（Nature/Science/ICML/SC 等）全景表
@@ -39,11 +41,17 @@ ascend-sci-kernel/
 │   ├── flagship_m1_fft.md           # ★ 旗舰主线 1：FFT & 谱变换 L1-L5 全阶梯设计与优化要点
 │   └── flagship_m2_pinn.md          # ★ 旗舰主线 2：PINN / ODE / PDE L1-L5 全阶梯设计
 ├── scripts/
-│   ├── cann_precision.py            # 华为 CANN Bench 官方三分区精度判定（MERE/MARE + 小值/相消回退）
+│   ├── cann_precision.py            # 华为 CANN Bench 官方 §4.4 三分区精度判定（正常区三方比值 + 小值/相消回退）
 │   ├── verify_goldens.py            # 64 题全量自测、AST 纯 Torch 检查、5 件套契约与 cases.csv 校验
-│   ├── eval_candidate.py            # 官方口径 CPU/CUDA/Ascend NPU 评测器（三分区精度 + L2 flush + 事件计时）
-│   └── export_cann_bench_suite.py   # 一键导出标准 CANN Bench 目录（level1..5 + suite_manifest.json），直连 SEAM
-├── tasks/                           # 已落地全部 64 道昇腾原生主线题（每题 5 件套 + 20 Public + 30 Hidden = 3,200 测例）
+│   ├── eval_candidate.py            # 官方口径 CPU/CUDA/Ascend NPU 评测器（默认关 HF32、compare:false、L2 flush + 事件计时）
+│   ├── export_cann_bench_suite.py   # 一键导出标准 CANN Bench 目录（level1..5 + suite_manifest.json），直连 SEAM
+│   └── fetch_upstream_sources.py    # 按 catalog/upstream_models_v1.yaml 锁定 SHA 拉取上游真实 .py 源码并生成 SHA256 清单
+├── tasks/                           # 64 道昇腾原生主线题（每题 5 件套 + 20 Public + 30 Hidden = 3,200 测例；其中 30 道核心旗舰题已附 provenance.yaml 完成源码 1:1 对齐）
 │   └── README.md                    # 64 题清单、CANN Bench 5 件套契约与 SEAM 导出命令说明
 └── research/                        # v1 早期调研归档（历史记录）
 ```
+
+## 版本里程碑
+
+* **`v0.1`（Git Tag [`v0.1`](https://github.com/MasterSummer/ascend-sci-kernel/tree/v0.1)）**：首批 64 道纯 PyTorch 昇腾原生主线题 + 3,200 测例 + CANN Bench / SEAM 全量适配基线，已在昇腾 910B3 完成端到端验证。
+* **`v1.0-stage1`（当前 `main`）**：按照业界四步 Kernel Benchmark 构建流水线启动 Stage 1——锁定 **18 个真实 AI4Sci 生产模型/权威开源库**（40 位 Commit SHA），拉取 30 份真实 `.py` 上游源码，完成 **30 道核心旗舰算子**的逐行纯 PyTorch 抽离（`provenance.yaml` 全量留痕，与上游原码 FP64 1:1 误差 $0 \sim 2.76 \times 10^{-12}$），并同步补齐 `CANN Bench` §4.4 官方正常区三方比值判定、`eval_candidate.py` 910B3 HF32/OpenBLAS 修复及 `earth_3d_shifted_window_attention` $\le 8\text{D}$ 约束。

@@ -1,0 +1,15 @@
+upstream_repo: HazyResearch/safari
+commit_sha: 02220c69d247e5473616cd053a443ad99fd2559b
+source_file: standalone_hyena.py
+source_sha256: 9ec3561a229cf2493a393e8a7fd06a189e8c6e4d61d57f4586558a45cb443965
+symbol: HyenaOperator / fftconv
+license: Apache-2.0
+extraction_notes: >-
+  Extracted line-by-line from HazyResearch/safari standalone_hyena.py (order=2 HyenaOperator
+  short_filter + recurrence and fftconv). Fixed discrepancies vs v0.1: (1) aligned short_filter
+  to PyTorch Conv1d(3*D, 3*D, K_s, padding=K_s-1, groups=3*D)[..., :L] with bias short_b
+  (removed v0.1's manual weight flip); (2) aligned fftconv to exact fft_size = 2 * seqlen with
+  k_f = rfft(k, n=fft_size) / fft_size and irfft(u_f * k_f, n=fft_size, norm='forward')[..., :L].
+  Pure PyTorch, zero einops dependencies, max tensor rank 3.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

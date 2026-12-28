@@ -1,0 +1,14 @@
+upstream_repo: jwohlwend/boltz
+commit_sha: b1ebfc46ecf57f5414e0d1a6f9027bbb122c53bc
+source_file: src/boltz/model/layers/pairformer.py
+source_sha256: 794efe7648927a1681a236cb54bb65cb3125acc48a89a72cf205bbc551be2f2e
+symbol: PairformerLayer / AttentionPairBias
+license: MIT
+extraction_notes: >-
+  Aligned to Boltz PairformerLayer's AttentionPairBias (with FP32 accumulation matching
+  PairformerLayer's autocast(enabled=False) block). Replaced v0.1's -inf key masking and
+  non-upstream query output masking with Boltz's finite additive mask bias
+  (1 - mask[:, None, None, :]) * (-inf) (default inf=1e6), preserving NaN-free forward and
+  backward behavior on all-masked inputs. Pure PyTorch, max tensor rank 4.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 3.3306690738754696e-16

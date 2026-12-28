@@ -1,5 +1,9 @@
 """Golden reference for M4-L4-02: triangle_self_attention.
 
+Source-grounded v1.0 extracted from:
+  aqlaboratory/openfold @ be2ec1841f16c966c65ae0e7599ebbadc725757d
+  openfold/model/triangular_attention.py :: TriangleAttention
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`triangle_self_attention` /
 `triangle_self_attention_oracle`) and ASK standalone runner
@@ -38,38 +42,36 @@ def _starting_node_core(
     mask: torch.Tensor,
     gate: torch.Tensor,
     sc: float,
+    inf: float,
 ) -> torch.Tensor:
+    # OpenFold TriangleAttention (starting=True) core attention + gating:
     # q/k/v/gate: [B, N, N, H, D], pair_bias: [B, H, N, N], mask: [B, N, N]
     B, N, _, H, D = q.shape
-    acc_dtype = q.dtype
-    bias_exp = pair_bias.unsqueeze(1)  # [B, 1, H, N, N]
+    # triangle_bias: [B, 1, H, N, N]
+    bias_exp = pair_bias.unsqueeze(1)
 
-    # Chunk along starting-node row axis i to avoid O(B*H*N^3) peak memory
+    # Chunk along starting-node row axis i to bound O(B*H*N^3) peak memory
     chunk = max(1, min(N, 32))
     out_chunks = []
     for i0 in range(0, N, chunk):
         i1 = min(N, i0 + chunk)
         # [B, ci, H, N, D]
-        q_blk = q[:, i0:i1].permute(0, 1, 3, 2, 4)
+        q_blk = q[:, i0:i1].permute(0, 1, 3, 2, 4) * sc
         k_blk = k[:, i0:i1].permute(0, 1, 3, 2, 4)
         v_blk = v[:, i0:i1].permute(0, 1, 3, 2, 4)
         g_blk = gate[:, i0:i1]  # [B, ci, N, H, D]
         m_blk = mask[:, i0:i1]  # [B, ci, N]
 
-        logits = torch.matmul(q_blk, k_blk.transpose(-2, -1)) * sc + bias_exp  # [B, ci, H, N, N]
+        # OpenFold line 125: mask_bias = (self.inf * (mask - 1))[..., :, None, None, :]
+        # Finite additive mask_bias is inherently NaN-free in both forward and backward
+        # even when an entire row is masked (Protenix #379).
+        mask_bias = (inf * (m_blk - 1.0)).unsqueeze(2).unsqueeze(3)  # [B, ci, 1, 1, N]
 
-        key_valid = (m_blk >= 0.5).unsqueeze(2).unsqueeze(3)  # [B, ci, 1, 1, N]
-        has_valid = key_valid.any(dim=-1, keepdim=True)  # [B, ci, 1, 1, 1]
-        zeros = torch.zeros_like(logits)
-        neg_inf = torch.full_like(logits, float("-inf"))
-        # NaN-safe in BOTH forward and backward when an entire row is masked (Protenix #379)
-        safe_logits = torch.where(key_valid, logits, torch.where(has_valid, neg_inf, zeros))
-        attn = torch.softmax(safe_logits, dim=-1)
-        attn = torch.where(has_valid & key_valid, attn, zeros)
+        logits = torch.matmul(q_blk, k_blk.transpose(-2, -1)) + mask_bias + bias_exp
+        attn = torch.softmax(logits, dim=-1)
 
         ctx = torch.matmul(attn, v_blk).permute(0, 1, 3, 2, 4)  # [B, ci, N, H, D]
-        q_valid = (m_blk >= 0.5).to(acc_dtype).unsqueeze(-1).unsqueeze(-1)
-        out_blk = torch.sigmoid(g_blk) * ctx * q_valid
+        out_blk = ctx * torch.sigmoid(g_blk)
         out_chunks.append(out_blk)
 
     return torch.cat(out_chunks, dim=1)
@@ -84,6 +86,7 @@ def _core(
     gate: torch.Tensor,
     mode: str,
     scale: float,
+    inf: float,
     compute_dtype: torch.dtype | None,
 ) -> torch.Tensor:
     out_dtype = q.dtype
@@ -105,9 +108,10 @@ def _core(
     sc = float(scale) if float(scale) > 0.0 else (1.0 / math.sqrt(D))
 
     if mode == "starting":
-        out = _starting_node_core(qc, kc, vc, bc, mc, gc, sc)
+        out = _starting_node_core(qc, kc, vc, bc, mc, gc, sc, float(inf))
     elif mode == "ending":
-        # AF2 Algorithm 14: transpose (i, j) <-> (j, i) and bias (j, k) <-> (k, j)
+        # OpenFold TriangleAttentionEndingNode (starting=False):
+        # transpose (i, j) <-> (j, i) on activations & mask, and transpose triangle_bias (-2, -1)
         out_t = _starting_node_core(
             qc.transpose(1, 2),
             kc.transpose(1, 2),
@@ -116,6 +120,7 @@ def _core(
             mc.transpose(1, 2),
             gc.transpose(1, 2),
             sc,
+            float(inf),
         )
         out = out_t.transpose(1, 2)
     else:
@@ -133,9 +138,10 @@ def triangle_self_attention(
     gate: torch.Tensor,
     mode: str = "starting",
     scale: float = 0.0,
+    inf: float = 1e9,
 ) -> torch.Tensor:
     """Plain CANN-Bench golden."""
-    return _core(q, k, v, pair_bias, mask, gate, str(mode), float(scale), None)
+    return _core(q, k, v, pair_bias, mask, gate, str(mode), float(scale), float(inf), None)
 
 
 def triangle_self_attention_oracle(
@@ -147,9 +153,10 @@ def triangle_self_attention_oracle(
     gate: torch.Tensor,
     mode: str = "starting",
     scale: float = 0.0,
+    inf: float = 1e9,
 ) -> torch.Tensor:
     """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
-    return _core(q, k, v, pair_bias, mask, gate, str(mode), float(scale), None)
+    return _core(q, k, v, pair_bias, mask, gate, str(mode), float(scale), float(inf), None)
 
 
 def get_inputs(
@@ -167,6 +174,7 @@ def get_inputs(
     D = int(case_cfg["D"])
     mode = str(case_cfg.get("mode", "starting"))
     scale = float(case_cfg.get("scale", 0.0))
+    inf = float(case_cfg.get("inf", 1e9))
     vr = case_cfg.get("value_range")
 
     q = _sample_tensor((B, N, N, H, D), g, vr, device, dtype)
@@ -200,6 +208,7 @@ def get_inputs(
         "gate": gate,
         "mode": mode,
         "scale": scale,
+        "inf": inf,
     }
 
 
@@ -216,71 +225,69 @@ def golden_forward(
         inputs["gate"],
         str(inputs.get("mode", "starting")),
         float(inputs.get("scale", 0.0)),
+        float(inputs.get("inf", 1e9)),
         compute_dtype,
     )
     return {"out": out}
 
 
 def self_test() -> None:
-    # Protenix #379 test: non-16/32-multiple N=7 with explicit full-masked rows & cols
+    # Non-16/32-multiple N=7 with explicit full-masked rows & cols
     cfg = {"B": 2, "N": 7, "H": 3, "D": 4, "mode": "starting", "full_mask_rows": 2, "seed": 91}
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
 
-    # 1. Explicit elementwise reference for starting & ending modes
     B, N, _, H, D = inp["q"].shape
     sc = 1.0 / math.sqrt(D)
+    inf = 1e9
     for mode in ("starting", "ending"):
         q_r = inp["q"].clone().requires_grad_(True)
         k_r = inp["k"].clone().requires_grad_(True)
         v_r = inp["v"].clone().requires_grad_(True)
         b_r = inp["pair_bias"].clone().requires_grad_(True)
         g_r = inp["gate"].clone().requires_grad_(True)
-        out = triangle_self_attention_oracle(q_r, k_r, v_r, b_r, inp["mask"], g_r, mode, 0.0)
+        out = triangle_self_attention_oracle(q_r, k_r, v_r, b_r, inp["mask"], g_r, mode, 0.0, inf)
         assert torch.isfinite(out).all(), f"{mode}: non-finite forward on full-masked rows"
 
-        # Backward NaN check on full-masked rows (Protenix #379 regression test!)
+        # Backward NaN check on full-masked rows
         out.sum().backward()
         for name, t in (("q", q_r), ("k", k_r), ("v", v_r), ("bias", b_r), ("gate", g_r)):
             assert torch.isfinite(t.grad).all(), f"{mode}: NaN/Inf gradient in {name}"
 
-        # Direct formula check
+        # Direct OpenFold formula check
         ref = torch.zeros_like(out)
         for b in range(B):
             for i in range(N):
                 for j in range(N):
-                    if inp["mask"][b, i, j] < 0.5:
-                        continue
-                    if mode == "starting":
-                        keys = [kk for kk in range(N) if inp["mask"][b, i, kk] >= 0.5]
-                        for h in range(H):
+                    for h in range(H):
+                        if mode == "starting":
                             scores = torch.tensor(
                                 [
                                     sc * torch.dot(inp["q"][b, i, j, h], inp["k"][b, i, kk, h]).item()
+                                    + inf * (inp["mask"][b, i, kk].item() - 1.0)
                                     + inp["pair_bias"][b, h, j, kk].item()
-                                    for kk in keys
+                                    for kk in range(N)
                                 ],
                                 dtype=torch.float64,
                             )
                             w = torch.softmax(scores, dim=0)
-                            acc = sum(w[idx] * inp["v"][b, i, kk, h] for idx, kk in enumerate(keys))
-                            ref[b, i, j, h] = torch.sigmoid(inp["gate"][b, i, j, h]) * acc
-                    else:
-                        keys = [kk for kk in range(N) if inp["mask"][b, kk, j] >= 0.5]
-                        for h in range(H):
+                            acc = sum(w[kk] * inp["v"][b, i, kk, h] for kk in range(N))
+                            ref[b, i, j, h] = acc * torch.sigmoid(inp["gate"][b, i, j, h])
+                        else:
                             scores = torch.tensor(
                                 [
                                     sc * torch.dot(inp["q"][b, i, j, h], inp["k"][b, kk, j, h]).item()
+                                    + inf * (inp["mask"][b, kk, j].item() - 1.0)
                                     + inp["pair_bias"][b, h, kk, i].item()
-                                    for kk in keys
+                                    for kk in range(N)
                                 ],
                                 dtype=torch.float64,
                             )
                             w = torch.softmax(scores, dim=0)
-                            acc = sum(w[idx] * inp["v"][b, kk, j, h] for idx, kk in enumerate(keys))
-                            ref[b, i, j, h] = torch.sigmoid(inp["gate"][b, i, j, h]) * acc
+                            acc = sum(w[kk] * inp["v"][b, kk, j, h] for kk in range(N))
+                            ref[b, i, j, h] = acc * torch.sigmoid(inp["gate"][b, i, j, h])
         assert (out.detach() - ref).abs().max().item() < 1e-13, f"{mode}: formula mismatch"
 
-    # 2. Gradcheck on small non-aligned N=5 with full-masked row
+    # Gradcheck on small non-aligned N=5 with full-masked row
     qg = inp["q"][:1, :5, :5, :2, :2].clone().requires_grad_(True)
     kg = inp["k"][:1, :5, :5, :2, :2].clone().requires_grad_(True)
     vg = inp["v"][:1, :5, :5, :2, :2].clone().requires_grad_(True)
@@ -290,8 +297,9 @@ def self_test() -> None:
     mg[:, -1, :] = 0.0
     mg[:, :, -1] = 0.0
     for mode in ("starting", "ending"):
+        # Use inf=1e4 in finite-difference gradcheck so (logits - inf) retains full FP64 mantissa
         assert torch.autograd.gradcheck(
-            lambda q_, k_, v_, b_, g_: triangle_self_attention_oracle(q_, k_, v_, b_, mg, g_, mode, 0.0),
+            lambda q_, k_, v_, b_, g_: triangle_self_attention_oracle(q_, k_, v_, b_, mg, g_, mode, 0.0, 1e4),
             (qg, kg, vg, bg, gg),
             eps=1e-6,
             atol=1e-6,

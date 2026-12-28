@@ -1,0 +1,19 @@
+upstream_repo: e3nn/e3nn
+commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
+source_file: e3nn/o3/_wigner.py
+source_sha256: 42b9744e6481437ff3e294a3a93088e4b56a593a3386c3bcf22eb3fec8a6423d
+symbol: wigner_D / so3_generators / su2_generators / change_basis_real_to_complex
+license: MIT
+secondary_upstream_repo: facebookresearch/fairchem
+secondary_commit_sha: 881a9a24c3c295fbe066d081055a9e3b43d88cc4
+secondary_source_file: packages/fairchem-core/src/fairchem/core/models/uma/common/quaternion/quaternion_wigner_utils.py
+secondary_source_sha256: 07d38a4a04864457da4dd62c9cfab852b85ab81b38f5725f06325394193ad1b6
+secondary_symbol: wigner_d_matrix_real / wigner_d_pair_to_real
+extraction_notes: >
+  Extracted exact `su2_generators`, `change_basis_real_to_complex`, and `so3_generators` from
+  `e3nn/o3/_wigner.py` and implemented trig-free YXY Pinchon-Hoggan factorization
+  `D^(l)(R) = D_y^(l)(alpha) J^(l) D_y^(l)(beta) (J^(l))^T D_y^(l)(gamma)` with
+  `J^(l) = exp((-pi/2)*X_e3nn[2])`. Verified 1:1 in FP64 against both `e3nn.o3.wigner_D`
+  and `facebookresearch/fairchem` quaternion Wigner-D (`wigner_d_matrix_real` + `wigner_d_pair_to_real`).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.048e-13

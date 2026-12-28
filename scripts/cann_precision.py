@@ -140,28 +140,69 @@ def check_tensor_cann(
 
     normal_mask = ~sv_mask & ~cancel_mask
     if normal_mask.any():
-        normal_mere = float(re[normal_mask].mean().item())
+        normal_re_cand = re[normal_mask]
+        normal_mere = float(normal_re_cand.mean().item())
+        normal_mare = float(normal_re_cand.max().item())
         normal_fail = fail_mask & normal_mask
-        if normal_mere >= tau:
-            return Verdict(
-                False,
-                f"normal_mere_exceeded:{normal_mere:.3e}>={tau:.3e}",
-                normal_mere,
-                mare,
-                max_abs,
-                tau,
-                {"normal_mere": normal_mere},
-            )
-        if normal_fail.any():
-            return Verdict(
-                False,
-                f"normal_region_mare_fail:{int(normal_fail.sum().item())}_elems",
-                normal_mere,
-                mare,
-                max_abs,
-                tau,
-                {"normal_fail_count": int(normal_fail.sum().item())},
-            )
+        direct_normal_ok = (normal_mere < tau) and (not normal_fail.any())
+        if not direct_normal_ok:
+            if cpu_native is None:
+                if normal_mere >= tau:
+                    return Verdict(
+                        False,
+                        f"normal_mere_exceeded:{normal_mere:.3e}>={tau:.3e}",
+                        normal_mere,
+                        normal_mare,
+                        max_abs,
+                        tau,
+                        {"normal_mere": normal_mere},
+                    )
+                return Verdict(
+                    False,
+                    f"normal_region_mare_fail:{int(normal_fail.sum().item())}_elems",
+                    normal_mere,
+                    normal_mare,
+                    max_abs,
+                    tau,
+                    {"normal_fail_count": int(normal_fail.sum().item())},
+                )
+
+            # Official CANN-Bench §4.4 three-way ratio fallback on normal finite points
+            c_all = cpu_native.to(device="cpu", dtype=torch.float64)[valid]
+            c_norm = c_all[normal_mask]
+            c_finite = torch.isfinite(c_norm)
+            if c_finite.any():
+                c_re_norm = (c_norm[c_finite] - g_eval[valid][normal_mask][c_finite]).abs() / (
+                    g_abs[normal_mask][c_finite] + EPS_RE
+                )
+                cand_re_fin = normal_re_cand[c_finite]
+                mere_npu_fin = float(cand_re_fin.mean().item())
+                mare_npu_fin = float(cand_re_fin.max().item())
+                mere_nat_fin = float(c_re_norm.mean().item())
+                mare_nat_fin = float(c_re_norm.max().item())
+
+                t_default = DEFAULT_TAU.get(dname, 2.0**-13)
+                s_ratio = tau_sv * min(1.0, tau / t_default) if t_default > 0 else tau_sv
+                mere_ratio = mere_npu_fin / max(mere_nat_fin, s_ratio)
+                mare_ratio = mare_npu_fin / max(mare_nat_fin, s_ratio)
+                if mere_ratio > 1.5 + 1e-9 or mare_ratio > 5.0 + 1e-9:
+                    return Verdict(
+                        False,
+                        f"normal_ratio_fail:mere_r={mere_ratio:.2f}(<=1.5),mare_r={mare_ratio:.2f}(<=5.0)",
+                        mere_npu_fin,
+                        mare_npu_fin,
+                        max_abs,
+                        tau,
+                        {
+                            "mere_npu": mere_npu_fin,
+                            "mere_native": mere_nat_fin,
+                            "mere_ratio": mere_ratio,
+                            "mare_npu": mare_npu_fin,
+                            "mare_native": mare_nat_fin,
+                            "mare_ratio": mare_ratio,
+                            "s_ratio": s_ratio,
+                        },
+                    )
 
     # Compare against CPU same-precision reference if provided
     if cpu_native is None:

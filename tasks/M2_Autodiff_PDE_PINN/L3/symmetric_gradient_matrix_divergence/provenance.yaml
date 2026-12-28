@@ -1,0 +1,15 @@
+upstream_repo: Qewton-Labs/torchphysics
+commit_sha: fc2219419686ed717a3e2840c505012f65394ad6
+source_file: src/torchphysics/utils/differentialoperators/differentialoperators.py
+source_sha256: 10db4d76706b117d730c5b44c9ece96a288c60750ffbcd9cddd40ad452a67b26
+symbol: sym_grad, matrix_div
+license: Apache-2.0
+extraction_notes: >
+  Extracted sym_grad() and matrix_div() (with helper jac() and div()) verbatim into
+  _tp_sym_grad() and _tp_matrix_div(), coupled with linear-elastic Hooke stress
+  sigma = lam * tr(strain) * I + 2 * mu * strain under packed MLP tensor signature.
+  Preserves model_out.dtype and autograd graph via torch.cat (avoiding upstream
+  torch.zeros default-dtype truncation in FP64); verified bit-for-bit 1:1 against
+  upstream torchphysics.sym_grad and torchphysics.matrix_div.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

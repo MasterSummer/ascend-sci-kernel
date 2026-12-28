@@ -1,5 +1,9 @@
 """Golden reference for M4-L3-06: hyena_short_long_gated_conv.
 
+Source-grounded v1.0 extracted from:
+  HazyResearch/safari @ 02220c69d247e5473616cd053a443ad99fd2559b
+  standalone_hyena.py :: HyenaOperator / fftconv
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`hyena_short_long_gated_conv` /
 `hyena_short_long_gated_conv_oracle`) and ASK standalone runner
@@ -31,13 +35,20 @@ def _sample_tensor(
     return t.to(device=device, dtype=dtype)
 
 
-def _causal_short_dwconv(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
-    # x: [B, D, L], w: [D, K_s] with w[d, tau] multiplying x[b, d, t - tau]
-    D, K_s = w.shape
-    x_pad = F.pad(x, (K_s - 1, 0))
-    # Flip kernel along last dim so F.conv1d computes sum_tau w[tau] * x[t - tau]
-    w_conv = w.flip(-1).unsqueeze(1)  # [D, 1, K_s]
-    return F.conv1d(x_pad, w_conv, groups=D)
+def _fftconv(u: torch.Tensor, k: torch.Tensor, D: torch.Tensor) -> torch.Tensor:
+    # Exact port of HazyResearch/safari standalone_hyena.py :: fftconv (lines 13-24)
+    seqlen = u.shape[-1]
+    fft_size = 2 * seqlen
+
+    k_f = torch.fft.rfft(k, n=fft_size) / fft_size
+    u_f = torch.fft.rfft(u.to(dtype=k.dtype), n=fft_size)
+
+    if len(u.shape) > 3:
+        k_f = k_f.unsqueeze(1)
+    y = torch.fft.irfft(u_f * k_f, n=fft_size, norm="forward")[..., :seqlen]
+
+    out = y + u * D.unsqueeze(-1)
+    return out.to(dtype=u.dtype)
 
 
 def _core(
@@ -45,6 +56,7 @@ def _core(
     k: torch.Tensor,
     v: torch.Tensor,
     short_w: torch.Tensor,
+    short_b: torch.Tensor,
     long_h: torch.Tensor,
     d_skip: torch.Tensor,
     use_short_conv: bool,
@@ -62,28 +74,29 @@ def _core(
     kc = k.to(acc_dtype)
     vc = v.to(acc_dtype)
     swc = short_w.to(acc_dtype)
+    sbc = short_b.to(acc_dtype)
     lhc = long_h.to(acc_dtype)
     dsc = d_skip.to(acc_dtype)
 
     B, D, L = qc.shape
+    K_s = swc.shape[-1]
 
+    # HazyResearch/safari HyenaOperator.forward (order=2):
+    # short_filter = nn.Conv1d(3*D, 3*D, K_s, padding=K_s - 1, groups=3*D)
+    # uc = short_filter(cat([q, k, v], dim=1))[..., :L]
     if use_short_conv:
-        qt = _causal_short_dwconv(qc, swc[0])
-        kt = _causal_short_dwconv(kc, swc[1])
-        vt = _causal_short_dwconv(vc, swc[2])
+        uc_in = torch.cat((qc, kc, vc), dim=1)  # [B, 3*D, L]
+        w_dw = swc.reshape(3 * D, 1, K_s)
+        b_dw = sbc.reshape(3 * D)
+        uc = F.conv1d(uc_in, w_dw, b_dw, padding=K_s - 1, groups=3 * D)[..., :L]
+        qt, kt, vt = uc.split(D, dim=1)
     else:
         qt, kt, vt = qc, kc, vc
 
-    u = kt * vt  # [B, D, L]
-
-    # Exact linear causal long depthwise convolution via zero-padded RFFT
-    n_fft = max(2, 1 << (2 * L - 1).bit_length())
-    u_f = torch.fft.rfft(u, n=n_fft, dim=-1)
-    h_f = torch.fft.rfft(lhc, n=n_fft, dim=-1).unsqueeze(0)
-    conv_long = torch.fft.irfft(u_f * h_f, n=n_fft, dim=-1)[..., :L]
-
-    z = conv_long + dsc.view(1, D, 1) * u
-    out = qt * z
+    # Order-2 recurrence: v = fftconv(v * x_1, k_0, bias_0); y = v * x_0
+    u = vt * kt
+    z = _fftconv(u, lhc, dsc)
+    out = z * qt
     return out.to(out_dtype).contiguous()
 
 
@@ -92,12 +105,13 @@ def hyena_short_long_gated_conv(
     k: torch.Tensor,
     v: torch.Tensor,
     short_w: torch.Tensor,
+    short_b: torch.Tensor,
     long_h: torch.Tensor,
     d_skip: torch.Tensor,
     use_short_conv: bool = True,
 ) -> torch.Tensor:
     """Plain CANN-Bench golden."""
-    return _core(q, k, v, short_w, long_h, d_skip, bool(use_short_conv), None)
+    return _core(q, k, v, short_w, short_b, long_h, d_skip, bool(use_short_conv), None)
 
 
 def hyena_short_long_gated_conv_oracle(
@@ -105,12 +119,13 @@ def hyena_short_long_gated_conv_oracle(
     k: torch.Tensor,
     v: torch.Tensor,
     short_w: torch.Tensor,
+    short_b: torch.Tensor,
     long_h: torch.Tensor,
     d_skip: torch.Tensor,
     use_short_conv: bool = True,
 ) -> torch.Tensor:
     """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
-    return _core(q, k, v, short_w, long_h, d_skip, bool(use_short_conv), None)
+    return _core(q, k, v, short_w, short_b, long_h, d_skip, bool(use_short_conv), None)
 
 
 def get_inputs(
@@ -135,9 +150,10 @@ def get_inputs(
 
     sw_scale = 1.0 / math.sqrt(K_s)
     sw_vr = [vr[0] * sw_scale, vr[1] * sw_scale] if vr is not None else None
+    sb_vr = [vr[0] * 0.2, vr[1] * 0.2] if vr is not None else None
     short_w = _sample_tensor((3, D, K_s), g, sw_vr, device, dtype, scale=sw_scale)
+    short_b = _sample_tensor((3, D), g, sb_vr, device, dtype, scale=0.1)
 
-    # Exponentially decaying Hyena impulse response (realistic & well-conditioned for large L)
     decay = torch.exp(-torch.linspace(0.0, 4.0, L, dtype=torch.float64)).view(1, L)
     lh_scale = 1.0 / math.sqrt(min(L, 64))
     if vr is not None:
@@ -154,6 +170,7 @@ def get_inputs(
         "k": k,
         "v": v,
         "short_w": short_w,
+        "short_b": short_b,
         "long_h": long_h,
         "d_skip": d_skip,
         "use_short_conv": use_short_conv,
@@ -169,6 +186,7 @@ def golden_forward(
         inputs["k"],
         inputs["v"],
         inputs["short_w"],
+        inputs["short_b"],
         inputs["long_h"],
         inputs["d_skip"],
         bool(inputs.get("use_short_conv", True)),
@@ -181,27 +199,29 @@ def self_test() -> None:
     cfg = {"B": 2, "D": 4, "L": 15, "K_s": 4, "use_short_conv": True, "seed": 71}
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
     out = hyena_short_long_gated_conv_oracle(
-        inp["q"], inp["k"], inp["v"], inp["short_w"], inp["long_h"], inp["d_skip"], True
+        inp["q"], inp["k"], inp["v"], inp["short_w"], inp["short_b"], inp["long_h"], inp["d_skip"], True
     )
 
-    # 1. Exact O(L^2) time-domain causal convolution cross-check
+    # 1. Exact O(L^2) time-domain causal convolution cross-check (PyTorch Conv1d weight convention)
     B, D, L = inp["q"].shape
     K_s = inp["short_w"].shape[-1]
     streams = []
     for idx, x in enumerate((inp["q"], inp["k"], inp["v"])):
-        y = torch.zeros_like(x)
+        y = inp["short_b"][idx].view(1, D, 1).expand(B, D, L).clone()
         for t in range(L):
-            for tau in range(min(K_s, t + 1)):
-                y[:, :, t] += inp["short_w"][idx, :, tau].unsqueeze(0) * x[:, :, t - tau]
+            for j in range(K_s):
+                lag = (K_s - 1) - j
+                if t >= lag:
+                    y[:, :, t] += inp["short_w"][idx, :, j].unsqueeze(0) * x[:, :, t - lag]
         streams.append(y)
     qt, kt, vt = streams
-    u = kt * vt
+    u = vt * kt
     z = torch.zeros_like(u)
     for t in range(L):
         for tau in range(t + 1):
             z[:, :, t] += inp["long_h"][:, tau].unsqueeze(0) * u[:, :, t - tau]
         z[:, :, t] += inp["d_skip"].unsqueeze(0) * u[:, :, t]
-    ref = qt * z
+    ref = z * qt
     err = (out - ref).abs().max().item()
     assert err < 1e-12, f"Time-domain causal conv mismatch: err={err}"
 
@@ -213,7 +233,7 @@ def self_test() -> None:
     k_p[:, :, 8:] -= 3.0
     v_p[:, :, 8:] *= -2.0
     out_p = hyena_short_long_gated_conv_oracle(
-        q_p, k_p, v_p, inp["short_w"], inp["long_h"], inp["d_skip"], True
+        q_p, k_p, v_p, inp["short_w"], inp["short_b"], inp["long_h"], inp["d_skip"], True
     )
     causal_err = (out[:, :, :8] - out_p[:, :, :8]).abs().max().item()
     assert causal_err < 1e-12, f"Causality violated: err={causal_err}"
@@ -223,11 +243,14 @@ def self_test() -> None:
     kg = inp["k"][:1, :2, :6].clone().requires_grad_(True)
     vg = inp["v"][:1, :2, :6].clone().requires_grad_(True)
     swg = inp["short_w"][:, :2, :3].clone().requires_grad_(True)
+    sbg = inp["short_b"][:, :2].clone().requires_grad_(True)
     lhg = inp["long_h"][:2, :6].clone().requires_grad_(True)
     dsg = inp["d_skip"][:2].clone().requires_grad_(True)
     assert torch.autograd.gradcheck(
-        lambda q_, k_, v_, sw_, lh_, ds_: hyena_short_long_gated_conv_oracle(q_, k_, v_, sw_, lh_, ds_, True),
-        (qg, kg, vg, swg, lhg, dsg),
+        lambda q_, k_, v_, sw_, sb_, lh_, ds_: hyena_short_long_gated_conv_oracle(
+            q_, k_, v_, sw_, sb_, lh_, ds_, True
+        ),
+        (qg, kg, vg, swg, sbg, lhg, dsg),
         eps=1e-6,
         atol=1e-6,
     )

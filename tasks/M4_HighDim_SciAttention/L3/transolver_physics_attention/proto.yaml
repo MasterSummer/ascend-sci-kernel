@@ -5,13 +5,13 @@ operator:
   category: Attention
   difficulty: L3
   formula: |
-    W = softmax(slice_logits / temperature, dim=-1)                  # [B, N, H, G]
-    Z = einsum('bnhg,bnhd->bhgd', W, x) / (W.sum(dim=1).T + eps)     # [B, H, G, D]
-    Q, K, V = Z @ w_q, Z @ w_k, Z @ w_v
-    Z_hat = softmax(Q @ K^T / sqrt(D), dim=-1) @ V                   # [B, H, G, D]
-    out = einsum('bnhg,bhgd->bnhd', W, Z_hat)                        # [B, N, H, D]
-  description: Transolver 非规则物理网格软切片-隐空间物理状态多头注意力-反切片融合算子
-  shape_support: "x [B, N, H, D], slice_logits [B, N, H, G], w_q/w_k/w_v [H, D, D], out [B, N, H, D]"
+    W = softmax(slice_logits / temperature, dim=-1)                  # [B, H, N, G]
+    Z = einsum('bhnc,bhng->bhgc', fx, W) / (W.sum(dim=2)[..., None] + eps)
+    Q, K, V = Z @ w_q, Z @ w_k, Z @ w_v                              # shared [D, D] projections
+    Z_hat = softmax(Q @ K^T * D**-0.5, dim=-1) @ V                   # [B, H, G, D]
+    out = einsum('bhgc,bhng->bhnc', Z_hat, W).permute(0, 2, 1, 3)    # [B, N, H, D]
+  description: Transolver (`Physics_Attention_Irregular_Mesh`) 非规则物理网格软切片-隐空间物理状态多头注意力-反切片融合算子
+  shape_support: "x [B, N, H, D], slice_logits [B, N, H, G], w_q/w_k/w_v [D, D], out [B, N, H, D]"
   precision_thresholds:
     float32: 0.001
     bfloat16: 0.015625
@@ -29,7 +29,7 @@ operator:
     required: false
   inputs:
   - name: x
-    description: 网格点多头特征张量
+    description: 网格点多头特征张量 (fx_mid)
     dtype:
     - float32
     - bfloat16
@@ -43,26 +43,26 @@ operator:
     - float16
     shape: "[B, N, H, G]"
   - name: w_q
-    description: 物理切片 Token 查询投影权重
+    description: 物理切片 Token 跨头共享查询投影权重 (to_q)
     dtype:
     - float32
     - bfloat16
     - float16
-    shape: "[H, D, D]"
+    shape: "[D, D]"
   - name: w_k
-    description: 物理切片 Token 键投影权重
+    description: 物理切片 Token 跨头共享键投影权重 (to_k)
     dtype:
     - float32
     - bfloat16
     - float16
-    shape: "[H, D, D]"
+    shape: "[D, D]"
   - name: w_v
-    description: 物理切片 Token 值投影权重
+    description: 物理切片 Token 跨头共享值投影权重 (to_v)
     dtype:
     - float32
     - bfloat16
     - float16
-    shape: "[H, D, D]"
+    shape: "[D, D]"
   outputs:
   - name: out
     description: 反切片回投至网格点的物理注意力输出

@@ -1,0 +1,15 @@
+upstream_repo: microsoft/folx
+commit_sha: f4ac05202decf02df06463bee106434d6c9164ec
+source_file: folx/ad.py
+source_sha256: 1825cf2578097781659a3c64a810f9052abc3eb238b2b5215c4de2ec4a3c2dcf
+symbol: jacfwd, hessian
+license: MIT
+extraction_notes: >
+  Pure-PyTorch Forward Laplacian propagation (Li et al., Nature Machine Intelligence 2024,
+  microsoft/folx) propagating the exact (value, spatial Jacobian, spatial Laplacian) tuple
+  across packed MLP layers in a single forward pass for tanh, sin, and silu activations.
+  Verified 1:1 in FP64 against folx/ad.py's jacfwd(f) and trace(hessian(f) = jacfwd(jacrev(f)))
+  oracle semantics via torch.func.vmap(jacfwd) and torch.func.vmap(jacfwd(jacrev))
+  (max_abs_err = 4.996e-16 across tanh, sin, silu and 1- and 3-hidden-layer MLPs).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 4.996004e-16

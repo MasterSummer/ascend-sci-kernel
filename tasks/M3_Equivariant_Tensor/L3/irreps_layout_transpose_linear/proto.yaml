@@ -5,10 +5,10 @@ operator:
   category: Contraction
   difficulty: L3
   formula: |
-    For each degree l in 0..lmax:
-      Y^(l)[n, m, o] = sum_i X^(l)[n, i, m] * weight[l, i, o] + (bias_l0[o] if l == 0 else 0)
+    For each degree l in 0..lmax (e3nn.o3.Linear element-wise path_weight = C_in^(-1/2)):
+      Y^(l)[n, m, o] = (1 / sqrt(C_in)) * sum_i X^(l)[n, i, m] * weight[l, i, o] + (bias_l0[o] if l == 0 else 0)
     Fused with mul_ir <-> ir_mul packed layout transpose across all degrees l=0..lmax
-  description: 不可约表示 mul_ir <-> ir_mul 内存布局转换与 SO(3) 等变线性通道混合融合算子
+  description: 不可约表示 mul_ir <-> ir_mul 内存布局转换与 e3nn O(3) 等变线性通道混合融合算子
   shape_support: "x [N, C_in * (lmax+1)^2], weight [lmax+1, C_in, C_out], bias_l0 [C_out], out [N, C_out * (lmax+1)^2]"
   precision_thresholds:
     float32: 0.001

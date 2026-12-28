@@ -6,12 +6,12 @@ operator:
   difficulty: L4
   formula: |
     x = LayerNorm(z, ln_in_w, ln_in_b, eps)
-    a = mask * sigmoid(x @ w_a_gate) * (x @ w_a_proj)
-    b = mask * sigmoid(x @ w_b_gate) * (x @ w_b_proj)
+    a = (mask * sigmoid(x @ w_a_gate + b_a_gate)) * (x @ w_a_proj + b_a_proj)
+    b = (mask * sigmoid(x @ w_b_gate + b_b_gate)) * (x @ w_b_proj + b_b_proj)
     t = einsum('bikc,bjkc->bijc', a, b) if mode == 'outgoing' else einsum('bkic,bkjc->bijc', a, b)
-    out = sigmoid(x @ w_g_out) * (LayerNorm(t, ln_out_w, ln_out_b, eps) @ w_out)
-  description: AlphaFold 2/3 / Boltz 门控三角乘法更新算子（支持 outgoing 与 incoming 双模式）
-  shape_support: "z [B, N, N, C], mask [B, N, N], weights [C, C_h]/[C_h, C]/[C, C], out [B, N, N, C]"
+    out = (LayerNorm(t, ln_out_w, ln_out_b, eps) @ w_out + b_out) * sigmoid(x @ w_g_out + b_g_out)
+  description: OpenFold / AlphaFold 2/3 门控三角乘法更新算子（支持 outgoing 与 incoming 双模式，含完整线性偏置）
+  shape_support: "z [B, N, N, C], mask [B, N, N], weights [C, C_h]/[C_h, C]/[C, C], biases [C_h]/[C], out [B, N, N, C]"
   precision_thresholds:
     float32: 0.001
     bfloat16: 0.015625
@@ -63,6 +63,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C, C_h]"
+  - name: b_a_proj
+    description: 左分支线性投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_h]"
   - name: w_a_gate
     description: 左分支门控投影权重
     dtype:
@@ -70,6 +77,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C, C_h]"
+  - name: b_a_gate
+    description: 左分支门控投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_h]"
   - name: w_b_proj
     description: 右分支线性投影权重
     dtype:
@@ -77,6 +91,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C, C_h]"
+  - name: b_b_proj
+    description: 右分支线性投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_h]"
   - name: w_b_gate
     description: 右分支门控投影权重
     dtype:
@@ -84,6 +105,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C, C_h]"
+  - name: b_b_gate
+    description: 右分支门控投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_h]"
   - name: ln_out_w
     description: 缩并后 LayerNorm 缩放权重
     dtype:
@@ -105,6 +133,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C_h, C]"
+  - name: b_out
+    description: 输出线性投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C]"
   - name: w_g_out
     description: 输出 Sigmoid 门控投影权重
     dtype:
@@ -112,6 +147,13 @@ operator:
     - bfloat16
     - float16
     shape: "[C, C]"
+  - name: b_g_out
+    description: 输出 Sigmoid 门控投影偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C]"
   outputs:
   - name: out
     description: 三角乘法更新后的 2D 残基对表征
@@ -120,4 +162,4 @@ operator:
     - bfloat16
     - float16
     shape: "[B, N, N, C]"
-  schema: triangle_multiplicative_update(Tensor z, Tensor mask, Tensor ln_in_w, Tensor ln_in_b, Tensor w_a_proj, Tensor w_a_gate, Tensor w_b_proj, Tensor w_b_gate, Tensor ln_out_w, Tensor ln_out_b, Tensor w_out, Tensor w_g_out, string mode="outgoing", float eps=1e-5) -> Tensor out
+  schema: triangle_multiplicative_update(Tensor z, Tensor mask, Tensor ln_in_w, Tensor ln_in_b, Tensor w_a_proj, Tensor b_a_proj, Tensor w_a_gate, Tensor b_a_gate, Tensor w_b_proj, Tensor b_b_proj, Tensor w_b_gate, Tensor b_b_gate, Tensor ln_out_w, Tensor ln_out_b, Tensor w_out, Tensor b_out, Tensor w_g_out, Tensor b_g_out, string mode="outgoing", float eps=1e-5) -> Tensor out

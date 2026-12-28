@@ -1,0 +1,16 @@
+upstream_repo: microsoft/aurora
+commit_sha: 52c7c1ef001a20a9bd128ed232173014de0cc583
+source_file: aurora/model/swin3d.py
+source_sha256: 25346145b07adee3ea0f584765fa9bdc66cb3a70c7f28d448874cbf8547a5bab
+symbol: WindowAttention / Swin3DTransformerBlock
+license: MIT
+extraction_notes: >-
+  Extracted line-by-line from Microsoft Aurora Swin3DTransformerBlock / WindowAttention /
+  compute_3d_shifted_window_mask / pad_3d / crop_3d / window_partition_3d / window_reverse_3d.
+  Aligned shift-before-pad order, two-sided symmetric pad_3d/crop_3d, warped=True cyclic
+  longitude merge groups with -100.0 attention mask, and removed non-Aurora Pangu earth_bias.
+  CRITICAL ASCEND FIX: merged (NumHeads, D) -> C_total during 3D window partition/reverse so
+  peak tensor rank is strictly <= 8 (verified max_rank_seen = 8; fixes Ascend CANN 8.3 >8D
+  reshape error). Pure PyTorch, zero einops/timm dependencies.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 4.440892098500626e-16

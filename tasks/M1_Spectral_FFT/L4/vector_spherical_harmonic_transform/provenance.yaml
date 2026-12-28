@@ -1,0 +1,22 @@
+upstream_repo: https://github.com/NVIDIA/torch-harmonics
+commit_sha: 4a1c0165b8ea47bf6249306df32ff4cdfbd5e254
+source_file: torch_harmonics/sht.py
+source_sha256: 690ad1fcf8a9963a2759c1d73a627e3667505bf4b07e36162a85e6154dee9096
+supporting_files:
+  - path: torch_harmonics/legendre.py
+    sha256: af1aacfcdf43222503a3295939c5630fe7e625d9774d6f7efad95164361b04ce
+  - path: torch_harmonics/quadrature.py
+    sha256: 690bf8ce8d0c9a04ae0ec87094637e6819715eacde3a4a9f060e842ef34ab81e
+symbol: RealVectorSHT.forward, InverseRealVectorSHT.forward, dlegpoly, legpoly
+license: BSD-3-Clause
+extraction_notes: |
+  Extracted line-by-line from NVIDIA/torch-harmonics RealVectorSHT / InverseRealVectorSHT and
+  legendre.dlegpoly: singularity-free Legendre derivative recurrence (finite at poles without
+  1/sin(theta)), 1/(l*(l+1)) degree normalization and negated weights[1] in forward analysis
+  (unscaled positive dpct in inverse synthesis), exact (2, mmax, lmax, nlat) / (2, mmax, nlat, lmax)
+  table layouts, exact spheroidal/toroidal real-imag coupling (s_re=x0_re-z1_im, s_im=x0_im+z1_re,
+  t_re=-z0_im-x1_re, t_im=z0_re-x1_im), _scale_nyquist, and folded Clenshaw-Curtis vector analysis
+  with tangential parity (-1)^(m+1) on extended equiangular grids. Pure-PyTorch Golub-Welsch
+  replaces numpy leggauss; all contractions are pure real einsums (Ascend CANN 8.3 safe).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 2.756906e-12

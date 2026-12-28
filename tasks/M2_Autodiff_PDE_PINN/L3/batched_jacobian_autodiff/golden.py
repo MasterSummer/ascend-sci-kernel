@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-02: batched_jacobian_autodiff.
+"""Golden reference for M2-L3-02: batched_jacobian_autodiff (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: jac
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -29,6 +36,24 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
+def _tp_jac(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.jac."""
+    du_rows = []
+    for i in range(model_out.shape[-1]):
+        du_i = torch.autograd.grad(
+            model_out[..., i].sum(),
+            vari,
+            create_graph=create_graph,
+            retain_graph=True,
+        )[0]
+        du_rows.append(du_i)
+    return torch.stack(du_rows, dim=-2)
+
+
 def _core(
     x_in: torch.Tensor,
     w_in: torch.Tensor,
@@ -53,17 +78,7 @@ def _core(
     with torch.enable_grad():
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
-        d_out = u.shape[1]
-        jac_rows = []
-        for o in range(d_out):
-            (du_o,) = torch.autograd.grad(
-                u[:, o].sum(),
-                x_req,
-                create_graph=need_graph,
-                retain_graph=True,
-            )
-            jac_rows.append(du_o)
-        jacobian = torch.stack(jac_rows, dim=1)
+        jacobian = _tp_jac(u, x_req, create_graph=need_graph)
 
     return u.to(out_dtype).contiguous(), jacobian.to(out_dtype).contiguous()
 

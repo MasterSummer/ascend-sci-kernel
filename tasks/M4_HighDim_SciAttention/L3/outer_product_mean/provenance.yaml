@@ -1,0 +1,14 @@
+upstream_repo: aqlaboratory/openfold
+commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
+source_file: openfold/model/outer_product_mean.py
+source_sha256: c46d405b1beda1b0e2d4bd85761b7b66fb3d16dddc123c47dc819e7b1b833e42
+symbol: OuterProductMean
+license: Apache-2.0
+extraction_notes: >-
+  Extracted line-by-line from OpenFold OuterProductMean (_opm and _forward, Algorithm 10).
+  Fixed critical ordering discrepancy vs v0.1: OpenFold applies linear_out (including b_out)
+  BEFORE dividing by norm = einsum('...abc,...adc->...bdc', mask, mask) + eps (eps=1e-3),
+  so b_out is also divided by norm. Uses chunked matmul along residue axis i to avoid
+  materializing 5D [B, S, N, N, C_h^2]. Pure PyTorch, max tensor rank 5.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 2.220446049250313e-16

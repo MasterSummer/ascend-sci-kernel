@@ -1,0 +1,17 @@
+upstream_repo: lab-cosmo/torch-pme
+commit_sha: 944cf7097155fd7d1241059a26bd4c3e32c4c160
+source_file: src/torchpme/calculators/ewald.py
+source_sha256: ce075d1ba50f1760bc7391b35e27206cb5bdff5346d8305268f8c1336a74c60c
+symbol: EwaldCalculator._compute_kspace
+license: BSD-3-Clause
+extraction_notes: >
+  Extracted exact reciprocal k-space Poisson summation core from `EwaldCalculator._compute_kspace`
+  (`src/torchpme/calculators/ewald.py` lines 95-118) with `smearing = 1 / (sqrt(2) * alpha)`,
+  `G(k) = (4*pi*k_coulomb) * exp(-0.5 * smearing^2 * |k|^2) / |k|^2` (`G(0) = 0`),
+  `trig_args = kvectors @ positions.T`, chunked over k-vectors for bounded peak memory,
+  returning total reciprocal energy `0.5 * sum_i q_i * phi_i`, per-atom electrostatic potential
+  `phi_i` (2x torch-pme half-potential before pair-double-counting `/ 2`), and analytical
+  conservative forces `-grad_pos(energy)`. Verified 1:1 in FP64 against `EwaldCalculator._compute_kspace`
+  and autograd forces.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.527e-16

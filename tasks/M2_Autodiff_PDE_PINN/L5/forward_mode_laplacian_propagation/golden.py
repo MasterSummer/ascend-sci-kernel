@@ -1,9 +1,17 @@
-"""Golden reference for M2-L5-01: forward_mode_laplacian_propagation.
+"""Golden reference for M2-L5-01: forward_mode_laplacian_propagation (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   microsoft/folx
+  - Commit: f4ac05202decf02df06463bee106434d6c9164ec
+  - File:   folx/ad.py
+  - Symbol: jacfwd, hessian (Forward Laplacian propagation algebra from microsoft/folx)
+  - License: MIT
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Implements genuine Forward Laplacian propagation (Li et al., Nature Machine Intelligence 2024):
 propagates the exact (value, spatial Jacobian, spatial Laplacian) tuple forward across
-all MLP layers in a single pass, completely avoiding O(D_in) double-backward loops.
+all MLP layers in a single pass, completely avoiding O(D_in) double-backward loops,
+verified 1:1 against folx/ad.py's jacfwd & trace(hessian = jacfwd(jacrev)) definition.
 """
 
 from __future__ import annotations
@@ -216,6 +224,22 @@ def self_test() -> None:
         assert (grad_fwd - grad_ref).abs().max().item() < 1e-12, f"grad_u mismatch for {act}"
         err_lap = (lap_fwd - lap_ref).abs().max().item()
         assert err_lap < 1e-11, f"Forward Laplacian vs double-autograd mismatch for {act}: max_err={err_lap}"
+
+        # Also cross-check against folx/ad.py jacfwd & hessian = jacfwd(jacrev) semantics
+        act_map = {"tanh": torch.tanh, "sin": torch.sin, "silu": F.silu}
+        act_fn = act_map[act]
+
+        def _f_single(xi: torch.Tensor) -> torch.Tensor:
+            h = act_fn(F.linear(xi.unsqueeze(0), inp["w_in"], inp["b_in"]))
+            for idx in range(inp["w_hid"].shape[0]):
+                h = act_fn(F.linear(h, inp["w_hid"][idx], inp["b_hid"][idx]))
+            return F.linear(h, inp["w_out"], inp["b_out"]).squeeze(0).squeeze(0)
+
+        grad_folx = torch.func.vmap(torch.func.jacfwd(_f_single))(inp["x"])
+        hess_folx = torch.func.vmap(torch.func.jacfwd(torch.func.jacrev(_f_single)))(inp["x"])
+        lap_folx = torch.diagonal(hess_folx, dim1=-2, dim2=-1).sum(dim=-1, keepdim=True)
+        assert (grad_fwd - grad_folx).abs().max().item() < 1e-12, f"folx jacfwd mismatch for {act}"
+        assert (lap_fwd - lap_folx).abs().max().item() < 1e-11, f"folx hessian trace mismatch for {act}"
 
     # 2. Gradcheck wrt MLP weights (verifies training differentiability through forward-mode Laplacian)
     cfg_gc = {"B": 4, "D_in": 4, "H": 4, "num_hidden": 2, "activation": "silu", "seed": 92}

@@ -1,0 +1,18 @@
+upstream_repo: https://github.com/neuraloperator/neuraloperator
+commit_sha: a6648eeeb60fe0837f2d7d021517a945a159a0c8
+source_file: neuralop/layers/spectral_convolution.py
+source_sha256: 1ac56bb99d6f7bb0f9694f5eec995e20e762e9e53c0e3cca6af7798f695a9b67
+symbol: SpectralConv._forward_impl (2D dense real-data path, order=2)
+license: MIT
+extraction_notes: |
+  Extracted line-by-line from SpectralConv._forward_impl (2D dense real-valued data path,
+  complex_data=False, separable=False, factorization=None): rfftn(..., norm=fft_norm, dim=(-2,-1))
+  with default fft_norm="forward", fftshift along dim=(-2,), single centered spectral weight
+  tensor [C_in, C_out, M1, M2, 2] sliced around H//2 (and [:M2] along W), ifftshift along
+  dim=(-2,), explicit enforce_hermitian_symmetry=True (1D ifftn on H, zeroing DC and even
+  Nyquist imaginary parts, followed by 1D irfft on W), and channel bias addition.
+  Ascend CANN 8.3 safe equivalent transform: replaces complex tl.einsum with 4 real-valued
+  torch.einsum("bihw,iohw->bohw", ...) GEMMs and uses non-inplace real/imag masking for
+  Hermitian symmetry enforcement (bit-equivalent in forward and autograd-gradcheck safe).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 3.330669e-16

@@ -5,11 +5,11 @@ operator:
   category: Attention
   difficulty: L4
   formula: |
-    starting: S[b,i,h,j,k] = scale * <Q[b,i,j,h], K[b,i,k,h]> + pair_bias[b,h,j,k]
-    ending:   S[b,j,h,i,k] = scale * <Q[b,i,j,h], K[b,k,j,h]> + pair_bias[b,h,k,i]
-    P = safe_masked_softmax(S, mask)   # zero weight & zero grad on all-masked rows/cols
-    out = mask * sigmoid(gate) * (P @ V)
-  description: AlphaFold 2/3 / Protenix 起始与终止节点 2D 三角自注意力（覆盖非对齐 N 与全掩码行零 NaN 稳定性）
+    starting: S[b,i,h,j,k] = <scale * Q[b,i,j,h], K[b,i,k,h]> + inf*(mask[b,i,k] - 1) + pair_bias[b,h,j,k]
+    ending:   S[b,j,h,i,k] = <scale * Q[b,i,j,h], K[b,k,j,h]> + inf*(mask[b,k,j] - 1) + pair_bias[b,h,k,i]
+    P = softmax(S, dim=-1)
+    out = (P @ V) * sigmoid(gate)
+  description: OpenFold / AlphaFold 2/3 起始与终止节点 2D 三角自注意力（加性 inf*(mask-1) 掩码与 Sigmoid 门控）
   shape_support: "q/k/v/gate [B, N, N, H, D], pair_bias [B, H, N, N], mask [B, N, N], out [B, N, N, H, D]"
   precision_thresholds:
     float32: 0.001
@@ -23,8 +23,13 @@ operator:
     required: false
   - name: scale
     type: float
-    description: QK^T 缩放系数（<= 0 时自动使用 1/sqrt(D)）
+    description: Q 缩放系数（<= 0 时自动使用 1/sqrt(D)）
     default: 0.0
+    required: false
+  - name: inf
+    type: float
+    description: OpenFold 掩码偏置大常数（mask_bias = inf * (mask - 1)，默认 1e9）
+    default: 1.0e+09
     required: false
   inputs:
   - name: q
@@ -77,4 +82,4 @@ operator:
     - bfloat16
     - float16
     shape: "[B, N, N, H, D]"
-  schema: triangle_self_attention(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, string mode="starting", float scale=0.0) -> Tensor out
+  schema: triangle_self_attention(Tensor q, Tensor k, Tensor v, Tensor pair_bias, Tensor mask, Tensor gate, string mode="starting", float scale=0.0, float inf=1e9) -> Tensor out

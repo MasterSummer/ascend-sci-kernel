@@ -30,28 +30,45 @@ def _build_spherical_disco_csr(
     # Spherical area element sin(theta) dtheta dphi
     area_in = torch.sin(theta_in) * dtheta_in * dphi_in
 
-    # Precompute geodesic distances from (theta_p, 0) to all (theta_q, phi_d)
-    # cos(gamma) = cos(tp)*cos(tq) + sin(tp)*sin(tq)*cos(phi_d)
-    cos_tp = torch.cos(theta_out)[:, None, None]
-    sin_tp = torch.sin(theta_out)[:, None, None]
-    cos_tq = torch.cos(theta_in)[None, :, None]
-    sin_tq = torch.sin(theta_in)[None, :, None]
-    cos_phi = torch.cos(phi_in)[None, None, :]
-    sin_phi = torch.sin(phi_in)[None, None, :]
+    # Precompute per-latitude sparse support without materializing [Lat_out, Lat_in, Lon_in]
+    # Since geodesic distance gamma >= |theta_out[p] - theta_in[q]|, filter candidate q bands first.
+    cos_tq_all = torch.cos(theta_in)
+    sin_tq_all = torch.sin(theta_in)
+    cos_phi = torch.cos(phi_in)[None, :]  # [1, Lon_in]
+    sin_phi = torch.sin(phi_in)[None, :]  # [1, Lon_in]
 
-    cos_g = torch.clamp(cos_tp * cos_tq + sin_tp * sin_tq * cos_phi, -1.0, 1.0)
-    gamma = torch.acos(cos_g)  # [Lat_out, Lat_in, Lon_in]
-    # Local azimuth beta around kernel center
-    y_az = sin_tq * sin_phi
-    x_az = sin_tp * cos_tq - cos_tp * sin_tq * cos_phi
-    beta = torch.atan2(y_az, x_az)
-
-    # Support mask (guarantee at least 1 nearest point per output latitude)
-    support = gamma < cutoff_rad
+    per_p_data: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]] = []
     for p in range(lat_out):
-        if not support[p].any():
-            min_idx = int(torch.argmin(gamma[p]).item())
-            support[p, min_idx // lon_in, min_idx % lon_in] = True
+        tp = theta_out[p]
+        cos_tp = torch.cos(tp)
+        sin_tp = torch.sin(tp)
+        cand_q = torch.nonzero(torch.abs(theta_in - tp) < cutoff_rad, as_tuple=False).squeeze(-1)
+        if cand_q.numel() == 0:
+            cand_q = torch.argmin(torch.abs(theta_in - tp)).unsqueeze(0)
+
+        cos_tq = cos_tq_all[cand_q][:, None]  # [M, 1]
+        sin_tq = sin_tq_all[cand_q][:, None]  # [M, 1]
+        cos_g = torch.clamp(cos_tp * cos_tq + sin_tp * sin_tq * cos_phi, -1.0, 1.0)
+        gamma_p = torch.acos(cos_g)  # [M, Lon_in]
+
+        sup_p = gamma_p < cutoff_rad
+        if not sup_p.any():
+            min_idx = int(torch.argmin(gamma_p).item())
+            sup_p[min_idx // lon_in, min_idx % lon_in] = True
+
+        nz = torch.nonzero(sup_p, as_tuple=False)
+        loc_q = nz[:, 0]
+        d_idx = nz[:, 1]
+        q_idx = cand_q[loc_q]
+        g_loc = gamma_p[loc_q, d_idx]
+
+        # Local azimuth beta around kernel center at sparse support points only
+        s_tq = sin_tq_all[q_idx]
+        c_tq = cos_tq_all[q_idx]
+        s_ph = sin_phi[0, d_idx]
+        c_ph = cos_phi[0, d_idx]
+        b_loc = torch.atan2(s_tq * s_ph, sin_tp * c_tq - cos_tp * s_tq * c_ph)
+        per_p_data.append((q_idx, d_idx, g_loc, b_loc))
 
     row_ptr = [0]
     col_lat_list: list[torch.Tensor] = []
@@ -61,11 +78,7 @@ def _build_spherical_disco_csr(
     # Basis functions: k=0 isotropic hat; k>=1 radial/angular harmonic-modulated localized hats
     for k in range(K):
         for p in range(lat_out):
-            nz = torch.nonzero(support[p], as_tuple=False)  # [nnz_p, 2] -> (q, dlon)
-            q_idx = nz[:, 0]
-            d_idx = nz[:, 1]
-            g_loc = gamma[p, q_idx, d_idx]
-            b_loc = beta[p, q_idx, d_idx]
+            q_idx, d_idx, g_loc, b_loc = per_p_data[p]
             env = torch.clamp(1.0 - g_loc / max(cutoff_rad, 1e-6), min=0.0)
             if k == 0:
                 raw = env * area_in[q_idx]
@@ -83,7 +96,7 @@ def _build_spherical_disco_csr(
             col_lat_list.append(q_idx)
             col_dlon_list.append(d_idx)
             vals_list.append(v)
-            row_ptr.append(row_ptr[-1] + int(nz.shape[0]))
+            row_ptr.append(row_ptr[-1] + int(q_idx.numel()))
 
     return (
         torch.tensor(row_ptr, dtype=torch.int64),

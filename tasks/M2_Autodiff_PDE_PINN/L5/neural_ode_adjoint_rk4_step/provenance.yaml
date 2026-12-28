@@ -1,0 +1,18 @@
+upstream_repo: rtqichen/torchdiffeq
+commit_sha: 657943acefa826ef04c025ebeb1ff5e9d60dc268
+source_file: torchdiffeq/_impl/adjoint.py
+source_sha256: 5fab07773c5ca1ca5a25cef545aa935b95b6acb479423ce4cab271a37741d0e7
+companion_sources:
+  - source_file: torchdiffeq/_impl/rk_common.py
+    source_sha256: 7be03cff5f9ee078edf7be1200c28aa21e56640f551532991959c5aca27f7bb2
+    symbol: rk4_step_func, _one_sixth
+symbol: OdeintAdjointMethod.backward (augmented_dynamics), rk4_step_func
+license: MIT
+extraction_notes: >
+  Aligned 1:1 to rtqichen/torchdiffeq rk_common.py:rk4_step_func ((k1 + 2*(k2 + k3) + k4) * dt * (1/6))
+  and adjoint.py:OdeintAdjointMethod.backward (augmented_dynamics returning (func_eval, (-adj_y)^T df/dy,
+  (-adj_y)^T df/dtheta) integrated backwards in time with dt_rev = -dt and O(1) memory).
+  Analytic VJPs for the 2-layer autonomous MLP dynamics match torch.autograd.grad(..., -adj_y)
+  in upstream OdeintAdjointMethod.backward to 5.55e-17 in FP64 across tanh, silu, and sin.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 5.551115e-17

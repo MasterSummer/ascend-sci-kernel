@@ -1,5 +1,9 @@
 """Golden reference for M4-L3-01: attention_with_pair_bias.
 
+Source-grounded v1.0 extracted from:
+  jwohlwend/boltz @ b1ebfc46ecf57f5414e0d1a6f9027bbb122c53bc
+  src/boltz/model/layers/pairformer.py :: PairformerLayer -> AttentionPairBias
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`attention_with_pair_bias` /
 `attention_with_pair_bias_oracle`) and ASK standalone runner
@@ -38,12 +42,14 @@ def _core(
     mask: torch.Tensor,
     gate: torch.Tensor,
     scale: float,
+    inf: float,
     compute_dtype: torch.dtype | None,
 ) -> torch.Tensor:
     out_dtype = q.dtype
     if compute_dtype is not None:
         acc_dtype = compute_dtype
     elif q.dtype in (torch.float16, torch.bfloat16):
+        # Boltz PairformerLayer runs AttentionPairBias with autocast disabled (FP32 accumulation)
         acc_dtype = torch.float32
     else:
         acc_dtype = q.dtype
@@ -58,20 +64,13 @@ def _core(
     D = qc.shape[-1]
     sc = float(scale) if float(scale) > 0.0 else (1.0 / math.sqrt(D))
 
-    logits = torch.matmul(qc, kc.transpose(-2, -1)) * sc + bc  # [B, H, N, N]
-
-    key_valid = (mc >= 0.5).unsqueeze(1).unsqueeze(2)  # [B, 1, 1, N]
-    has_valid = key_valid.any(dim=-1, keepdim=True)  # [B, 1, 1, 1]
-    zeros = torch.zeros_like(logits)
-    neg_inf = torch.full_like(logits, float("-inf"))
-    safe_logits = torch.where(key_valid, logits, torch.where(has_valid, neg_inf, zeros))
-    attn = torch.softmax(safe_logits, dim=-1)
-    attn = torch.where(has_valid & key_valid, attn, zeros)
+    # Boltz AttentionPairBias: additive key mask bias (1 - mask) * (-inf), default inf = 1e6
+    mask_bias = (1.0 - mc[:, None, None, :]) * (-float(inf))  # [B, 1, 1, N]
+    logits = torch.matmul(qc, kc.transpose(-2, -1)) * sc + bc + mask_bias  # [B, H, N, N]
+    attn = torch.softmax(logits, dim=-1)
 
     out = torch.matmul(attn, vc)  # [B, H, N, D]
     out = torch.sigmoid(gc) * out
-    q_mask = (mc >= 0.5).to(acc_dtype).unsqueeze(1).unsqueeze(-1)  # [B, 1, N, 1]
-    out = out * q_mask
     return out.to(out_dtype).contiguous()
 
 
@@ -83,9 +82,10 @@ def attention_with_pair_bias(
     mask: torch.Tensor,
     gate: torch.Tensor,
     scale: float = 0.0,
+    inf: float = 1e6,
 ) -> torch.Tensor:
     """Plain CANN-Bench golden."""
-    return _core(q, k, v, pair_bias, mask, gate, float(scale), None)
+    return _core(q, k, v, pair_bias, mask, gate, float(scale), float(inf), None)
 
 
 def attention_with_pair_bias_oracle(
@@ -96,9 +96,10 @@ def attention_with_pair_bias_oracle(
     mask: torch.Tensor,
     gate: torch.Tensor,
     scale: float = 0.0,
+    inf: float = 1e6,
 ) -> torch.Tensor:
     """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
-    return _core(q, k, v, pair_bias, mask, gate, float(scale), None)
+    return _core(q, k, v, pair_bias, mask, gate, float(scale), float(inf), None)
 
 
 def get_inputs(
@@ -115,6 +116,7 @@ def get_inputs(
     N = int(case_cfg["N"])
     D = int(case_cfg["D"])
     scale = float(case_cfg.get("scale", 0.0))
+    inf = float(case_cfg.get("inf", 1e6))
     vr = case_cfg.get("value_range")
 
     q = _sample_tensor((B, H, N, D), g, vr, device, dtype)
@@ -139,6 +141,7 @@ def get_inputs(
         "mask": mask.to(device=device, dtype=dtype),
         "gate": gate,
         "scale": scale,
+        "inf": inf,
     }
 
 
@@ -154,6 +157,7 @@ def golden_forward(
         inputs["mask"],
         inputs["gate"],
         float(inputs.get("scale", 0.0)),
+        float(inputs.get("inf", 1e6)),
         compute_dtype,
     )
     return {"out": out}
@@ -163,44 +167,43 @@ def self_test() -> None:
     cfg = {"B": 2, "H": 3, "N": 7, "D": 4, "scale": 0.0, "valid_frac": 0.75, "seed": 17}
     inp = get_inputs(cfg, device="cpu", dtype=torch.float64)
     out = attention_with_pair_bias_oracle(
-        inp["q"], inp["k"], inp["v"], inp["pair_bias"], inp["mask"], inp["gate"], inp["scale"]
+        inp["q"], inp["k"], inp["v"], inp["pair_bias"], inp["mask"], inp["gate"], inp["scale"], inp["inf"]
     )
 
-    # 1. Explicit elementwise reference cross-check
+    # 1. Explicit elementwise reference cross-check (Boltz AttentionPairBias additive mask)
     B, H, N, D = inp["q"].shape
     sc = 1.0 / math.sqrt(D)
+    inf = inp["inf"]
     ref = torch.zeros_like(out)
     for b in range(B):
-        valid_idx = [j for j in range(N) if inp["mask"][b, j] >= 0.5]
         for h in range(H):
-            for i in valid_idx:
+            for i in range(N):
                 scores = torch.tensor(
                     [
                         sc * torch.dot(inp["q"][b, h, i], inp["k"][b, h, j]).item()
                         + inp["pair_bias"][b, h, i, j].item()
-                        for j in valid_idx
+                        + (1.0 - inp["mask"][b, j].item()) * (-inf)
+                        for j in range(N)
                     ],
                     dtype=torch.float64,
                 )
                 w = torch.softmax(scores, dim=0)
-                acc = torch.zeros(D, dtype=torch.float64)
-                for p, j in enumerate(valid_idx):
-                    acc = acc + w[p] * inp["v"][b, h, j]
+                acc = sum(w[j] * inp["v"][b, h, j] for j in range(N))
                 ref[b, h, i] = torch.sigmoid(inp["gate"][b, h, i]) * acc
     assert (out - ref).abs().max().item() < 1e-13, "Naive reference mismatch"
 
-    # 2. All-masked batch safety (no NaN in forward or backward)
+    # 2. All-masked batch safety (finite in forward and backward under additive -inf mask)
     zero_mask = torch.zeros_like(inp["mask"])
     q0 = inp["q"].clone().requires_grad_(True)
     k0 = inp["k"].clone().requires_grad_(True)
     v0 = inp["v"].clone().requires_grad_(True)
     b0 = inp["pair_bias"].clone().requires_grad_(True)
     g0 = inp["gate"].clone().requires_grad_(True)
-    out0 = attention_with_pair_bias_oracle(q0, k0, v0, b0, zero_mask, g0, 0.0)
-    assert torch.isfinite(out0).all() and out0.abs().max().item() == 0.0
+    out0 = attention_with_pair_bias_oracle(q0, k0, v0, b0, zero_mask, g0, 0.0, 1e6)
+    assert torch.isfinite(out0).all()
     out0.sum().backward()
     for t in (q0, k0, v0, b0, g0):
-        assert torch.isfinite(t.grad).all() and t.grad.abs().max().item() == 0.0
+        assert torch.isfinite(t.grad).all()
 
     # 3. Gradcheck
     q_g = inp["q"][:1, :2, :4, :3].clone().requires_grad_(True)
@@ -210,7 +213,7 @@ def self_test() -> None:
     g_g = inp["gate"][:1, :2, :4, :3].clone().requires_grad_(True)
     m_g = inp["mask"][:1, :4]
     assert torch.autograd.gradcheck(
-        lambda q_, k_, v_, b_, g_: attention_with_pair_bias_oracle(q_, k_, v_, b_, m_g, g_, 0.25),
+        lambda q_, k_, v_, b_, g_: attention_with_pair_bias_oracle(q_, k_, v_, b_, m_g, g_, 0.25, 1e6),
         (q_g, k_g, v_g, b_g, g_g),
         eps=1e-6,
         atol=1e-6,

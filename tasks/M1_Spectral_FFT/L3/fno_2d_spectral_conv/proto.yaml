@@ -5,35 +5,50 @@ operator:
   category: FusedComposite
   difficulty: L3
   formula: |
-    X = rfft2(x, dim=(-2, -1), norm="ortho")
-    Y[:, :, :M1, :M2]  = sum_i X[:, i, :M1, :M2]  *_C W1[i, :, :M1, :M2]
-    Y[:, :, -M1:, :M2] = sum_i X[:, i, -M1:, :M2] *_C W2[i, :, :M1, :M2]
-    out = irfft2(Y, s=(H, W), dim=(-2, -1), norm="ortho")
-  description: 2D 傅里叶神经算子（FNO）谱卷积：2D RFFT + 低频截断复数 CGEMM + 2D IRFFT 融合
-  shape_support: "x [B, C_in, H, W], w1/w2 [C_in, C_out, M1, M2, 2], out [B, C_out, H, W]"
+    X = fftshift(rfftn(x, dim=(-2, -1), norm=fft_norm), dim=(-2,))
+    sl_h = [H//2 - M1//2 : H//2 + M1//2 + M1%2],  sl_w = [:M2]
+    Y[:, :, sl_h, sl_w] = sum_i X[:, i, sl_h, sl_w] *_C weight[i, :, :, :]
+    Y = ifftshift(Y, dim=(-2,))
+    if enforce_hermitian_symmetry:
+      Y = ifftn(Y, s=(H,), dim=(-2,), norm=fft_norm); Y[..., 0].imag = 0; (Y[..., -1].imag = 0 if W%2==0)
+      out = irfft(Y, n=W, dim=-1, norm=fft_norm) + bias.view(1, C_out, 1, 1)
+    else:
+      out = irfftn(Y, s=(H, W), dim=(-2, -1), norm=fft_norm) + bias.view(1, C_out, 1, 1)
+  description: 2D 傅里叶神经算子（neuraloperator SpectralConv）核心谱卷积：2D RFFT + fftshift 居中低频截断单权重复数 CGEMM + Hermitian 对称逆 FFT + 偏置
+  shape_support: "x [B, C_in, H, W], weight [C_in, C_out, M1, M2, 2], bias [C_out] -> out [B, C_out, H, W] (M1 <= H, M2 <= W//2+1)"
   precision_thresholds:
     float32: 0.001
-  attrs: []
+  attrs:
+  - name: enforce_hermitian_symmetry
+    type: bool
+    description: 逆 FFT 前是否按 neuraloperator 默认显式强制 0 频与 Nyquist 频虚部为零
+    default: true
+    required: false
+  - name: fft_norm
+    type: str
+    description: FFT 归一化模式（neuraloperator SpectralConv 默认为 "forward"，亦支持 "ortho"/"backward"）
+    default: forward
+    required: false
   inputs:
   - name: x
     description: 2D 实数空间场输入
     dtype:
     - float32
     shape: "[B, C_in, H, W]"
-  - name: w1
-    description: 正频率（上角）实虚打包复数权重
+  - name: weight
+    description: fftshift 居中单张量复数谱权重（实虚打包；M1 为 H 轴总保留模式数，M2 为 W 轴 RFFT 保留模式数）
     dtype:
     - float32
     shape: "[C_in, C_out, M1, M2, 2]"
-  - name: w2
-    description: 负频率（下角）实虚打包复数权重
+  - name: bias
+    description: 输出通道空间偏置
     dtype:
     - float32
-    shape: "[C_in, C_out, M1, M2, 2]"
+    shape: "[C_out]"
   outputs:
   - name: out
     description: 2D 谱卷积实数空间场输出
     dtype:
     - float32
     shape: "[B, C_out, H, W]"
-  schema: fno_2d_spectral_conv(Tensor x, Tensor w1, Tensor w2) -> Tensor out
+  schema: fno_2d_spectral_conv(Tensor x, Tensor weight, Tensor bias, bool enforce_hermitian_symmetry=true, str fft_norm="forward") -> Tensor out

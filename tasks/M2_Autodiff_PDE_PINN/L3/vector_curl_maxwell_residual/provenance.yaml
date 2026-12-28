@@ -1,0 +1,14 @@
+upstream_repo: Qewton-Labs/torchphysics
+commit_sha: fc2219419686ed717a3e2840c505012f65394ad6
+source_file: src/torchphysics/utils/differentialoperators/differentialoperators.py
+source_sha256: 10db4d76706b117d730c5b44c9ece96a288c60750ffbcd9cddd40ad452a67b26
+symbol: rot
+license: Apache-2.0
+extraction_notes: >
+  Extracted rot() (and helper jac()) verbatim into _tp_rot() with exact 3D curl component
+  ordering (J[...,2,1]-J[...,1,2], J[...,0,2]-J[...,2,0], J[...,1,0]-J[...,0,1]) applied
+  twice for the time-harmonic Maxwell double-curl residual curl(curl(E)) - omega^2*mu*eps*E.
+  Uses torch.stack instead of un-typed CPU torch.zeros to preserve device, dtype, and
+  higher-order autograd graph; verified bit-for-bit 1:1 against upstream torchphysics.rot.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

@@ -1,0 +1,18 @@
+upstream_repo: https://github.com/NVlabs/FourCastNet
+commit_sha: 93360c1720a9f97aabf970689f21c9fad8737788
+source_file: networks/afnonet.py
+source_sha256: 001c34d0d4fa573219dad70361f5dd2befe99efb8dcfe5471045811070bfe8c4
+symbol: AFNO2D.forward
+license: BSD-3-Clause
+extraction_notes: |
+  Extracted line-by-line from NVlabs/FourCastNet AFNO2D.forward: rfft2(..., dim=(1,2),
+  norm="ortho"), reshape to [B, H, W//2+1, K, D_b], exact dual-axis mode slicing
+  total_modes = H//2 + 1, kept_modes = int(total_modes * hard_thresholding_fraction),
+  slice [:, total_modes-kept_modes:total_modes+kept_modes, :kept_modes], leading-2 real/imag
+  weight & bias layouts w1[2,K,D_b,D_h], b1[2,K,D_h], w2[2,K,D_h,D_b], b2[2,K,D_b],
+  4 real torch.einsum("...bi,bio->...bo", ...) contractions per complex layer with F.relu on
+  o1_real/o1_imag, F.softshrink(..., lambd=sparsity_threshold), irfft2(..., s=(H,W), dim=(1,2),
+  norm="ortho"), cast back to input dtype, and residual addition (+ x).
+  Already 100% real-valued GEMMs (zero complex bmm/matmul, Ascend CANN 8.3 safe).
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

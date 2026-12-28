@@ -17,11 +17,14 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import statistics
 import sys
 import time
 from pathlib import Path
 from typing import Any
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "8")
 
 import torch
 import yaml
@@ -96,11 +99,19 @@ def main() -> None:
     parser.add_argument("--repeat", type=int, default=20)
     parser.add_argument("--l2-flush-mb", type=int, default=256)
     parser.add_argument("--no-perf", action="store_true")
+    parser.add_argument(
+        "--allow-hf32",
+        action="store_true",
+        help="Keep Ascend NPU HF32 (10-bit mantissa) enabled for fp32 conv/matmul (disabled by default for strict fp32 accuracy)",
+    )
     parser.add_argument("--json", type=str, default="", help="Optional path to save JSON report")
     args = parser.parse_args()
 
     if args.device.startswith("npu"):
         import torch_npu  # type: ignore  # noqa: F401
+        if not args.allow_hf32:
+            torch.npu.matmul.allow_hf32 = False
+            torch.npu.conv.allow_hf32 = False
 
     device = torch.device(args.device)
     task_dir = Path(args.task).resolve()
@@ -153,7 +164,11 @@ def main() -> None:
 
             ok = True
             per_out = {}
+            out_compare_map = {o["name"]: bool(o.get("compare", True)) for o in proto["outputs"]}
             for k, g64 in gold_fp64.items():
+                if not out_compare_map.get(k, True):
+                    per_out[k] = {"passed": True, "reason": "skipped_compare_false"}
+                    continue
                 v = check_tensor_cann(
                     cand_out[k],
                     g64,

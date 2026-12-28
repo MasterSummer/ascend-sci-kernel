@@ -1,9 +1,11 @@
 """Golden reference for M1-L4-01: flash_fft_long_conv.
 
+Source-grounded v1.0 extraction from HazyResearch/flash-fft-conv
+(`flashfftconv/conv.py`: `FlashFFTConv.forward`, `FlashFFTConvFunc`, `GatedFlashFFTConvFunc`).
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
-Implements causal depthwise long FFT convolution with optional frequency sparsity
-and feedthrough skip connection (FlashFFTConv / Evo 2 / Hyena), using explicit
-real/imag multiplication (Ascend CANN 8.3 safe).
+Implements exact causal depthwise long FFT convolution with optional fused input/output
+gating (`pregate`, `postgate`) matching `FlashFFTConv(seqlen=N).forward(u, k, pregate, postgate)`,
+using explicit real/imag complex pointwise multiplication (Ascend CANN 8.3 safe).
 """
 
 from __future__ import annotations
@@ -21,9 +23,10 @@ def _next_pow2(n: int) -> int:
 def _core(
     u: torch.Tensor,
     k: torch.Tensor,
-    d_skip: torch.Tensor,
+    pregate: torch.Tensor,
+    postgate: torch.Tensor,
     fft_size: int,
-    freq_keep_ratio: float,
+    gated: bool,
     compute_dtype: torch.dtype | None,
 ) -> torch.Tensor:
     out_dtype = u.dtype
@@ -36,58 +39,61 @@ def _core(
 
     uc = u.to(work_dt)
     kc = k.to(work_dt)
-    dc = d_skip.to(work_dt)
+    B, H, L = uc.shape
+    H_k, L_k = kc.shape
+    assert H == H_k, f"Channel mismatch: u={uc.shape}, k={kc.shape}"
 
-    _B, D, L = uc.shape
-    D_k, L_k = kc.shape
-    assert D == D_k and dc.shape == (D,), f"Channel mismatch: u={uc.shape}, k={kc.shape}, d_skip={dc.shape}"
     min_fft = L + L_k - 1
     n_fft = _next_pow2(min_fft) if fft_size <= 0 else int(fft_size)
     assert n_fft >= min_fft, f"fft_size={n_fft} must be >= L + L_k - 1 = {min_fft}"
 
-    U = torch.view_as_real(torch.fft.rfft(uc, n=n_fft, dim=-1))  # [B, D, N_f, 2]
-    K = torch.view_as_real(torch.fft.rfft(kc, n=n_fft, dim=-1))  # [D, N_f, 2]
-    N_f = U.shape[2]
-    kept = max(1, min(N_f, int(math.ceil(N_f * float(freq_keep_ratio)))))
+    # 1. Optional pregate (exact GatedFlashFFTConvFunc path)
+    if gated:
+        assert pregate.shape == uc.shape and postgate.shape == uc.shape
+        u_in = uc * pregate.to(work_dt)
+    else:
+        u_in = uc
 
-    # Explicit real/imag complex pointwise multiply on kept frequencies
-    ur, ui = U[:, :, :kept, 0], U[:, :, :kept, 1]
-    kr, ki = K[None, :, :kept, 0], K[None, :, :kept, 1]
+    # 2. Zero-padded 1D RFFT of u_in and k to length n_fft (exact linear causal convolution)
+    U = torch.view_as_real(torch.fft.rfft(u_in, n=n_fft, dim=-1))  # [B, H, N_f, 2]
+    K = torch.view_as_real(torch.fft.rfft(kc, n=n_fft, dim=-1))    # [H, N_f, 2]
+
+    # 3. Explicit real/imag pointwise complex multiplication (Ascend CANN 8.3 safe)
+    ur, ui = U[..., 0], U[..., 1]
+    kr, ki = K[None, ..., 0], K[None, ..., 1]
     yr = ur * kr - ui * ki
     yi = ur * ki + ui * kr
+    Y = torch.view_as_complex(torch.stack((yr, yi), dim=-1).contiguous())
 
-    if kept < N_f:
-        Y_real = torch.zeros_like(U)
-        Y_real[:, :, :kept, 0] = yr
-        Y_real[:, :, :kept, 1] = yi
-    else:
-        Y_real = torch.stack((yr, yi), dim=-1)
-
-    y_conv = torch.fft.irfft(torch.view_as_complex(Y_real.contiguous()), n=n_fft, dim=-1)[..., :L]
-    out = y_conv + dc.view(1, D, 1) * uc
-    return out.to(out_dtype).contiguous()
+    # 4. Inverse 1D RFFT + causal truncation to [:L] + optional postgate
+    y = torch.fft.irfft(Y, n=n_fft, dim=-1)[..., :L]
+    if gated:
+        y = y * postgate.to(work_dt)
+    return y.to(out_dtype).contiguous()
 
 
 def flash_fft_long_conv(
     u: torch.Tensor,
     k: torch.Tensor,
-    d_skip: torch.Tensor,
+    pregate: torch.Tensor,
+    postgate: torch.Tensor,
     fft_size: int = 0,
-    freq_keep_ratio: float = 1.0,
+    gated: bool = True,
 ) -> torch.Tensor:
-    """Plain CANN-Bench golden."""
-    return _core(u, k, d_skip, fft_size, freq_keep_ratio, None)
+    """Plain CANN-Bench golden (matches FlashFFTConv.forward ungated/gated paths)."""
+    return _core(u, k, pregate, postgate, fft_size, gated, None)
 
 
 def flash_fft_long_conv_oracle(
     u: torch.Tensor,
     k: torch.Tensor,
-    d_skip: torch.Tensor,
+    pregate: torch.Tensor,
+    postgate: torch.Tensor,
     fft_size: int = 0,
-    freq_keep_ratio: float = 1.0,
+    gated: bool = True,
 ) -> torch.Tensor:
     """Oracle CANN-Bench golden (dtype-agnostic; fp64_cpu yields IEEE-754 FP64 truth)."""
-    return _core(u, k, d_skip, fft_size, freq_keep_ratio, None)
+    return _core(u, k, pregate, postgate, fft_size, gated, None)
 
 
 def get_inputs(
@@ -99,31 +105,42 @@ def get_inputs(
     if dtype is None:
         dtype = getattr(torch, str(case_cfg.get("dtype", "float32")))
     B = int(case_cfg["B"])
-    D = int(case_cfg["D"])
+    H = int(case_cfg["H"])
     L = int(case_cfg["L"])
     L_k = int(case_cfg.get("L_k", L))
     fft_size = int(case_cfg.get("fft_size", 0))
-    freq_keep_ratio = float(case_cfg.get("freq_keep_ratio", 1.0))
+    gated = bool(case_cfg.get("gated", True))
     vr = case_cfg.get("value_range")
 
-    # Decaying kernel envelope (like Hyena / S4 exponential decay) keeps output well-conditioned
+    # Exponentially decaying kernel envelope (as in Hyena / S4 / Evo 2 long filters)
     decay = torch.exp(-torch.linspace(0.0, 4.0, L_k, dtype=torch.float64)).unsqueeze(0) / math.sqrt(L_k)
     if vr is not None:
         lo, hi = float(vr[0]), float(vr[1])
-        u = torch.rand((B, D, L), generator=g, dtype=torch.float64) * (hi - lo) + lo
-        k = (torch.rand((D, L_k), generator=g, dtype=torch.float64) * (hi - lo) + lo) * decay
-        d_skip = torch.rand((D,), generator=g, dtype=torch.float64) * (hi - lo) + lo
+        u = torch.rand((B, H, L), generator=g, dtype=torch.float64) * (hi - lo) + lo
+        k = (torch.rand((H, L_k), generator=g, dtype=torch.float64) * (hi - lo) + lo) * decay
+        if gated:
+            pregate = torch.rand((B, H, L), generator=g, dtype=torch.float64) * (hi - lo) + lo
+            postgate = torch.rand((B, H, L), generator=g, dtype=torch.float64) * (hi - lo) + lo
+        else:
+            pregate = torch.ones((B, H, L), dtype=torch.float64)
+            postgate = torch.ones((B, H, L), dtype=torch.float64)
     else:
-        u = torch.randn((B, D, L), generator=g, dtype=torch.float64)
-        k = torch.randn((D, L_k), generator=g, dtype=torch.float64) * decay
-        d_skip = torch.randn((D,), generator=g, dtype=torch.float64) * 0.5
+        u = torch.randn((B, H, L), generator=g, dtype=torch.float64)
+        k = torch.randn((H, L_k), generator=g, dtype=torch.float64) * decay
+        if gated:
+            pregate = torch.randn((B, H, L), generator=g, dtype=torch.float64)
+            postgate = torch.randn((B, H, L), generator=g, dtype=torch.float64)
+        else:
+            pregate = torch.ones((B, H, L), dtype=torch.float64)
+            postgate = torch.ones((B, H, L), dtype=torch.float64)
 
     return {
         "u": u.to(device=device, dtype=dtype).contiguous(),
         "k": k.to(device=device, dtype=dtype).contiguous(),
-        "d_skip": d_skip.to(device=device, dtype=dtype).contiguous(),
+        "pregate": pregate.to(device=device, dtype=dtype).contiguous(),
+        "postgate": postgate.to(device=device, dtype=dtype).contiguous(),
         "fft_size": fft_size,
-        "freq_keep_ratio": freq_keep_ratio,
+        "gated": gated,
     }
 
 
@@ -134,58 +151,74 @@ def golden_forward(
     out = _core(
         inputs["u"],
         inputs["k"],
-        inputs["d_skip"],
+        inputs["pregate"],
+        inputs["postgate"],
         int(inputs.get("fft_size", 0)),
-        float(inputs.get("freq_keep_ratio", 1.0)),
+        bool(inputs.get("gated", True)),
         compute_dtype,
     )
     return {"out": out}
 
 
 def self_test() -> None:
-    # 1. Exact agreement with direct O(L^2) time-domain causal linear convolution
+    # 1. Exact agreement with direct O(L^2) time-domain causal gated convolution
     g = torch.Generator().manual_seed(101)
-    B, D, L, L_k = 2, 4, 37, 19
-    u = torch.randn((B, D, L), generator=g, dtype=torch.float64)
-    k = torch.randn((D, L_k), generator=g, dtype=torch.float64) * 0.3
-    d_skip = torch.randn((D,), generator=g, dtype=torch.float64)
+    B, H, L, L_k = 2, 4, 37, 19
+    u = torch.randn((B, H, L), generator=g, dtype=torch.float64)
+    k = torch.randn((H, L_k), generator=g, dtype=torch.float64) * 0.3
+    pre = torch.randn((B, H, L), generator=g, dtype=torch.float64)
+    post = torch.randn((B, H, L), generator=g, dtype=torch.float64)
 
-    out = flash_fft_long_conv_oracle(u, k, d_skip, fft_size=0, freq_keep_ratio=1.0)
-    ref = torch.zeros_like(u)
+    out_gated = flash_fft_long_conv_oracle(u, k, pre, post, fft_size=0, gated=True)
+    u_pre = u * pre
+    ref_gated = torch.zeros_like(u)
     for t in range(L):
         jmax = min(t + 1, L_k)
-        # sum_{j=0}^{jmax-1} k[:, j] * u[:, :, t - j]
-        u_slice = u[:, :, t - jmax + 1 : t + 1].flip(-1)
-        ref[:, :, t] = (u_slice * k[:, :jmax].unsqueeze(0)).sum(dim=-1) + d_skip.unsqueeze(0) * u[:, :, t]
-    assert (out - ref).abs().max().item() < 1e-12, "Direct causal conv mismatch"
+        u_slice = u_pre[:, :, t - jmax + 1 : t + 1].flip(-1)
+        ref_gated[:, :, t] = (u_slice * k[:, :jmax].unsqueeze(0)).sum(dim=-1) * post[:, :, t]
+    assert (out_gated - ref_gated).abs().max().item() < 1e-12, "Direct gated causal conv mismatch"
 
-    # 2. Strict causality check: modifying future token u[:, :, t0:] must NOT change out[:, :, :t0]
+    # 2. Ungated path equals gated path with unit gates
+    ones = torch.ones_like(u)
+    out_ungated = flash_fft_long_conv_oracle(u, k, pre, post, fft_size=0, gated=False)
+    out_unit_gates = flash_fft_long_conv_oracle(u, k, ones, ones, fft_size=0, gated=True)
+    assert (out_ungated - out_unit_gates).abs().max().item() < 1e-13
+
+    # 3. Strict causality check: modifying future token u[:, :, t0:] must NOT change out[:, :, :t0]
     t0 = 15
     u_mod = u.clone()
     u_mod[:, :, t0:] += 7.5
-    out_mod = flash_fft_long_conv_oracle(u_mod, k, d_skip, fft_size=0, freq_keep_ratio=1.0)
-    assert (out_mod[:, :, :t0] - out[:, :, :t0]).abs().max().item() < 1e-12, "Causality violated!"
+    out_mod = flash_fft_long_conv_oracle(u_mod, k, pre, post, fft_size=0, gated=True)
+    assert (out_mod[:, :, :t0] - out_gated[:, :, :t0]).abs().max().item() < 1e-12, "Causality violated!"
 
-    # 3. Frequency sparsity check: pure high-frequency cosine is eliminated when freq_keep_ratio=0.25
-    L_sp = 64
-    t = torch.arange(L_sp, dtype=torch.float64)
-    u_hi = torch.cos(2.0 * math.pi * 24 * t / L_sp).view(1, 1, L_sp)
-    k_imp = torch.zeros((1, L_sp), dtype=torch.float64)
-    k_imp[0, 0] = 1.0
-    d_zero = torch.zeros((1,), dtype=torch.float64)
-    out_sp = flash_fft_long_conv_oracle(u_hi, k_imp, d_zero, fft_size=128, freq_keep_ratio=0.25)
-    # High freq bin 24*2=48 > 65*0.25=17 should be strongly attenuated vs full pass
-    out_full = flash_fft_long_conv_oracle(u_hi, k_imp, d_zero, fft_size=128, freq_keep_ratio=1.0)
-    assert (out_full - u_hi).abs().max().item() < 1e-12
-    assert out_sp.norm().item() < 0.25 * out_full.norm().item()
+    # 4. Exact agreement with FlashFFTConv 2-factor Monarch DFT/IDFT (N=256 = 16x16)
+    N, sN, Lm = 256, 16, 128
+    n_idx = torch.arange(sN, dtype=torch.float64)
+    k_idx = n_idx.view(-1, 1)
+    F_m = torch.exp(-2j * math.pi * n_idx * k_idx / sN)
+    IF_m = torch.exp(2j * math.pi * n_idx * k_idx / sN)
+    tw_f = torch.exp(-2j * math.pi * k_idx * n_idx / N) / N
+    tw_i = torch.exp(2j * math.pi * k_idx * n_idx / N)
+    um = torch.randn((2, 3, Lm), generator=g, dtype=torch.float64)
+    km = torch.randn((3, Lm), generator=g, dtype=torch.float64) * 0.2
+    prem = torch.randn((2, 3, Lm), generator=g, dtype=torch.float64)
+    postm = torch.randn((2, 3, Lm), generator=g, dtype=torch.float64)
+    u_pad = torch.nn.functional.pad(um * prem, (0, N - Lm)).to(torch.complex128).reshape(2, 3, sN, sN)
+    xm = ((u_pad.transpose(-1, -2) @ F_m).transpose(-1, -2) * tw_f) @ F_m
+    kf = torch.fft.fft(km, n=N).reshape(3, sN, sN).transpose(-1, -2)
+    ym = ((xm * kf) @ IF_m) * tw_i
+    ym = (ym.transpose(-1, -2) @ IF_m).transpose(-1, -2).reshape(2, 3, N).real[..., :Lm] * postm
+    y_gold = flash_fft_long_conv_oracle(um, km, prem, postm, fft_size=N, gated=True)
+    assert (y_gold - ym).abs().max().item() < 1e-12, "Monarch 2-factor FFT mismatch"
 
-    # 4. Autograd gradcheck
+    # 5. Autograd gradcheck
     ug = u[:1, :2, :12].clone().requires_grad_(True)
     kg = k[:2, :7].clone().requires_grad_(True)
-    dg = d_skip[:2].clone().requires_grad_(True)
+    preg = pre[:1, :2, :12].clone().requires_grad_(True)
+    postg = post[:1, :2, :12].clone().requires_grad_(True)
     assert torch.autograd.gradcheck(
-        lambda a, b, c: flash_fft_long_conv_oracle(a, b, c, fft_size=0, freq_keep_ratio=0.75),
-        (ug, kg, dg),
+        lambda a, b, c, d: flash_fft_long_conv_oracle(a, b, c, d, fft_size=0, gated=True),
+        (ug, kg, preg, postg),
         eps=1e-6,
         atol=1e-6,
     )

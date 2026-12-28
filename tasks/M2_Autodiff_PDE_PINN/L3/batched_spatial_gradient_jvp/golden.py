@@ -1,4 +1,11 @@
-"""Golden reference for M2-L3-09: batched_spatial_gradient_jvp.
+"""Golden reference for M2-L3-09: batched_spatial_gradient_jvp (v1.0 source-grounded).
+
+Upstream provenance:
+  - Repo:   Qewton-Labs/torchphysics
+  - Commit: fc2219419686ed717a3e2840c505012f65394ad6
+  - File:   src/torchphysics/utils/differentialoperators/differentialoperators.py
+  - Symbol: grad (with directional projection v . grad matching normal_derivative)
+  - License: Apache-2.0
 
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 """
@@ -29,6 +36,21 @@ def _mlp_packed(
     return F.linear(h, w_out, b_out)
 
 
+def _tp_grad(
+    model_out: torch.Tensor,
+    vari: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Faithful extraction of Qewton-Labs/torchphysics differentialoperators.grad."""
+    new_grad = torch.autograd.grad(
+        model_out.sum(),
+        vari,
+        create_graph=create_graph,
+        retain_graph=create_graph,
+    )[0]
+    return new_grad
+
+
 def _core(
     x_in: torch.Tensor,
     v_in: torch.Tensor,
@@ -56,8 +78,8 @@ def _core(
     with torch.enable_grad():
         x_req = x if x.requires_grad else x.detach().requires_grad_(True)
         u = _mlp_packed(x_req, w_in, b_in, w_hid, b_hid, w_out, b_out, activation)
-        (grad_u,) = torch.autograd.grad(u.sum(), x_req, create_graph=need_graph, retain_graph=need_graph)
-        jvp = (grad_u * v).sum(dim=1, keepdim=True)
+        grad_u = _tp_grad(u, x_req, create_graph=need_graph)
+        jvp = (grad_u * v).sum(dim=-1, keepdim=True)
 
     return (
         u.to(out_dtype).contiguous(),

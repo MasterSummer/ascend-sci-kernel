@@ -1,5 +1,9 @@
 """Golden reference for M4-L3-05: transolver_physics_attention.
 
+Source-grounded v1.0 extracted from:
+  thuml/Transolver @ 75e0f67643806a81cd1d3f6adc88dd8c02416fe7
+  Physics_Attention.py :: Physics_Attention_Irregular_Mesh
+
 Pure PyTorch, zero third-party dependencies, device-agnostic (CPU/CUDA/NPU).
 Compatible with Huawei CANN Bench (`transolver_physics_attention` /
 `transolver_physics_attention_oracle`) and ASK standalone runner
@@ -56,28 +60,29 @@ def _core(
 
     assert float(temperature) > 0.0, f"temperature must be positive, got {temperature}"
     B, N, H, D = xc.shape
-    G = sc.shape[-1]
+    assert wq.shape == (D, D) and wk.shape == (D, D) and wv.shape == (D, D), (
+        f"Expected shared [D, D] Q/K/V weights matching Transolver to_q/to_k/to_v, got {wq.shape}"
+    )
 
-    # 1. Soft physics slice assignment weights: [B, N, H, G]
-    w_slice = torch.softmax(sc / float(temperature), dim=-1)
+    # Transolver Physics_Attention_Irregular_Mesh.forward (lines 38-55):
+    # (1) Slice: fx_mid [B, H, N, D], slice_weights [B, H, N, G]
+    fx_mid = xc.permute(0, 2, 1, 3)  # [B, H, N, D]
+    slice_weights = torch.softmax(sc.permute(0, 2, 1, 3) / float(temperature), dim=-1)  # [B, H, N, G]
+    slice_norm = slice_weights.sum(dim=2)  # [B, H, G]
+    slice_token = torch.einsum("bhnc,bhng->bhgc", fx_mid, slice_weights)
+    slice_token = slice_token / (slice_norm + float(eps)).unsqueeze(-1)  # [B, H, G, D]
 
-    # 2. Slice projection: [B, H, G, N] @ [B, H, N, D] -> [B, H, G, D]
-    w_bh = w_slice.permute(0, 2, 3, 1)  # [B, H, G, N]
-    x_bh = xc.permute(0, 2, 1, 3)  # [B, H, N, D]
-    slice_norm = w_bh.sum(dim=-1, keepdim=True) + float(eps)  # [B, H, G, 1]
-    z = torch.matmul(w_bh, x_bh) / slice_norm  # [B, H, G, D]
+    # (2) Attention among slice tokens (shared head projections to_q/to_k/to_v: nn.Linear(D, D, bias=False))
+    q_slice_token = torch.matmul(slice_token, wq)
+    k_slice_token = torch.matmul(slice_token, wk)
+    v_slice_token = torch.matmul(slice_token, wv)
+    dots = torch.matmul(q_slice_token, k_slice_token.transpose(-1, -2)) * (D ** -0.5)
+    attn = torch.softmax(dots, dim=-1)
+    out_slice_token = torch.matmul(attn, v_slice_token)  # [B, H, G, D]
 
-    # 3. Multi-head self-attention across G physics slice tokens
-    q = torch.einsum("bhgd,hde->bhge", z, wq)
-    k = torch.einsum("bhgd,hde->bhge", z, wk)
-    v = torch.einsum("bhgd,hde->bhge", z, wv)
-    attn_logits = torch.matmul(q, k.transpose(-2, -1)) * (1.0 / math.sqrt(D))  # [B, H, G, G]
-    attn = torch.softmax(attn_logits, dim=-1)
-    z_hat = torch.matmul(attn, v)  # [B, H, G, D]
-
-    # 4. Deslice back to N mesh points: [B, H, N, G] @ [B, H, G, D] -> [B, H, N, D]
-    out_bh = torch.matmul(w_bh.transpose(-2, -1), z_hat)
-    out = out_bh.permute(0, 2, 1, 3)  # [B, N, H, D]
+    # (3) Deslice back to N mesh points: [B, H, N, D] -> [B, N, H, D]
+    out_x = torch.einsum("bhgc,bhng->bhnc", out_slice_token, slice_weights)
+    out = out_x.permute(0, 2, 1, 3)  # [B, N, H, D]
     return out.to(out_dtype).contiguous()
 
 
@@ -126,7 +131,6 @@ def get_inputs(
     vr = case_cfg.get("value_range")
 
     x = _sample_tensor((B, N, H, D), g, vr, device, dtype)
-    # Keep slice_logits within well-conditioned range scaled gently when vr is huge
     if vr is not None:
         s_scale = min(1.0, 2.0 / max(1.0, max(abs(vr[0]), abs(vr[1]))))
         s_vr = [vr[0] * s_scale, vr[1] * s_scale]
@@ -136,9 +140,9 @@ def get_inputs(
 
     w_scale = 1.0 / math.sqrt(D)
     w_vr = [vr[0] * w_scale, vr[1] * w_scale] if vr is not None else None
-    w_q = _sample_tensor((H, D, D), g, w_vr, device, dtype, scale=w_scale)
-    w_k = _sample_tensor((H, D, D), g, w_vr, device, dtype, scale=w_scale)
-    w_v = _sample_tensor((H, D, D), g, w_vr, device, dtype, scale=w_scale)
+    w_q = _sample_tensor((D, D), g, w_vr, device, dtype, scale=w_scale)
+    w_k = _sample_tensor((D, D), g, w_vr, device, dtype, scale=w_scale)
+    w_v = _sample_tensor((D, D), g, w_vr, device, dtype, scale=w_scale)
 
     return {
         "x": x,
@@ -175,7 +179,7 @@ def self_test() -> None:
         inp["x"], inp["slice_logits"], inp["w_q"], inp["w_k"], inp["w_v"], inp["temperature"], inp["eps"]
     )
 
-    # 1. Mesh-point permutation equivariance (key unstructured-mesh PDE property)
+    # 1. Mesh-point permutation equivariance
     perm = torch.randperm(19, generator=torch.Generator(device="cpu").manual_seed(123))
     out_perm = transolver_physics_attention_oracle(
         inp["x"][:, perm],
@@ -192,7 +196,7 @@ def self_test() -> None:
     # 2. Constant physical field preservation when w_v = I and eps -> 0
     const_val = torch.tensor([1.5, -0.5, 2.0, 0.25], dtype=torch.float64).view(1, 1, 1, 4)
     x_const = const_val.expand_as(inp["x"]).clone()
-    eye = torch.eye(4, dtype=torch.float64).unsqueeze(0).expand(3, 4, 4).clone()
+    eye = torch.eye(4, dtype=torch.float64)
     out_const = transolver_physics_attention_oracle(
         x_const, inp["slice_logits"], inp["w_q"], inp["w_k"], eye, inp["temperature"], 1e-12
     )
@@ -201,9 +205,9 @@ def self_test() -> None:
     # 3. Gradcheck
     xg = inp["x"][:1, :6, :2, :3].clone().requires_grad_(True)
     sg = inp["slice_logits"][:1, :6, :2, :4].clone().requires_grad_(True)
-    wqg = inp["w_q"][:2, :3, :3].clone().requires_grad_(True)
-    wkg = inp["w_k"][:2, :3, :3].clone().requires_grad_(True)
-    wvg = inp["w_v"][:2, :3, :3].clone().requires_grad_(True)
+    wqg = inp["w_q"][:3, :3].clone().requires_grad_(True)
+    wkg = inp["w_k"][:3, :3].clone().requires_grad_(True)
+    wvg = inp["w_v"][:3, :3].clone().requires_grad_(True)
     assert torch.autograd.gradcheck(
         lambda x_, s_, wq_, wk_, wv_: transolver_physics_attention_oracle(x_, s_, wq_, wk_, wv_, 0.5, 1e-5),
         (xg, sg, wqg, wkg, wvg),

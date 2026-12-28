@@ -1,0 +1,14 @@
+upstream_repo: thuml/Transolver
+commit_sha: 75e0f67643806a81cd1d3f6adc88dd8c02416fe7
+source_file: Physics_Attention.py
+source_sha256: f7feffd40e21863a2bd5809d9548a3417a7221a817f9e675ea969712c1d45a36
+symbol: Physics_Attention_Irregular_Mesh
+license: MIT
+extraction_notes: >-
+  Extracted line-by-line from Transolver Physics_Attention_Irregular_Mesh. Fixed Q/K/V weight
+  sharing vs v0.1: upstream uses shared nn.Linear(dim_head, dim_head, bias=False) weights
+  [D, D] across all heads rather than per-head [H, D, D] projections. Preserved exact slice
+  softmax temperature division, (slice_norm + eps) denominator, D**-0.5 scaling, and deslice
+  einsum without einops dependency. Pure PyTorch, max tensor rank 4.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0
