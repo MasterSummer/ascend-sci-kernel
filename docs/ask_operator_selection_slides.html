@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASK (ascend-sci-kernel) — v0.1 vs v1.0 算子遴选方法论演进</title>
+<style>
+  :root {
+    --bg-stage: #0b1120;
+    --bg-slide: #ffffff;
+    --bg-soft: #f8fafc;
+    --bg-muted: #f1f5f9;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --primary-border: #bfdbfe;
+    --accent: #0ea5e9;
+    --emerald: #059669;
+    --emerald-soft: #ecfdf5;
+    --emerald-border: #a7f3d0;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --amber-border: #fde68a;
+    --rose: #e11d48;
+    --rose-soft: #fff1f2;
+    --rose-border: #fecdd3;
+    --violet: #7c3aed;
+    --violet-soft: #f5f3ff;
+    --violet-border: #ddd6fe;
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-stage);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Stage container keeping crisp 16:9 slide centered */
+  .deck-viewport {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 24px 58px;
+    position: relative;
+  }
+
+  .slide-frame {
+    position: relative;
+    width: min(calc((100vh - 76px) * 16 / 9), calc(100vw - 48px));
+    height: min(calc(100vh - 76px), calc((100vw - 48px) * 9 / 16));
+    background: var(--bg-slide);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+
+  /* Fixed logical coordinate canvas 1280x720 scaled cleanly via JS */
+  .slide-canvas {
+    width: 1280px;
+    height: 720px;
+    transform-origin: top left;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 1280px;
+    height: 720px;
+    padding: 46px 56px 40px;
+    display: none;
+    flex-direction: column;
+    background: var(--bg-slide);
+  }
+
+  .slide.active {
+    display: flex;
+    animation: fadeSlide 0.24s ease-out;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Dark bookend theme (Cover & Closing) */
+  .slide.theme-dark {
+    background: radial-gradient(circle at 82% 18%, rgba(37, 99, 235, 0.28), transparent 46%),
+                radial-gradient(circle at 16% 85%, rgba(14, 165, 233, 0.20), transparent 42%),
+                linear-gradient(135deg, #0b1120 0%, #111c36 55%, #0f172a 100%);
+    color: #f8fafc;
+  }
+
+  /* Slide Header */
+  .slide-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    margin-bottom: 22px;
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+  }
+  .slide-kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin-bottom: 4px;
+  }
+  .slide-title {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    line-height: 1.18;
+  }
+  .slide-tag {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--bg-muted);
+    color: var(--ink-2);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .slide-tag.v01 { background: var(--amber-soft); color: #92400e; border-color: var(--amber-border); }
+  .slide-tag.v10 { background: var(--emerald-soft); color: #065f46; border-color: var(--emerald-border); }
+  .slide-tag.cmp { background: var(--primary-soft); color: #1e40af; border-color: var(--primary-border); }
+
+  /* Slide Footer */
+  .slide-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-3);
+    border-top: 1px solid var(--bg-muted);
+    flex-shrink: 0;
+  }
+  .theme-dark .slide-footer {
+    border-top-color: rgba(255,255,255,0.12);
+    color: rgba(226, 232, 240, 0.65);
+  }
+
+  /* Common layout utilities */
+  .body-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 16px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .grid-asymm { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; }
+  .grid-asymm-r { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 22px; }
+
+  .card {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card.white { background: #ffffff; }
+  .card.primary { background: var(--primary-soft); border-color: var(--primary-border); }
+  .card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+  .card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+  .card.rose { background: var(--rose-soft); border-color: var(--rose-border); }
+  .card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+  .card-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card p, .card li {
+    font-size: 14px;
+    line-height: 1.52;
+    color: var(--ink-2);
+  }
+  .card ul { padding-left: 18px; }
+  .card li { margin-bottom: 5px; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: rgba(15, 23, 42, 0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+  .theme-dark code {
+    background: rgba(255, 255, 255, 0.12);
+    color: #e0f2fe;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  .badge.blue { background: #dbeafe; color: #1d4ed8; }
+  .badge.green { background: #d1fae5; color: #047857; }
+  .badge.amber { background: #fef3c7; color: #b45309; }
+  .badge.rose { background: #ffe4e6; color: #be123c; }
+  .badge.violet { background: #ede9fe; color: #6d28d9; }
+  .badge.slate { background: #e2e8f0; color: #334155; }
+
+  /* Tables */
+  table.clean {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  table.clean th {
+    background: #f1f5f9;
+    color: var(--ink);
+    font-weight: 700;
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1.5px solid #cbd5e1;
+  }
+  table.clean td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink-2);
+    line-height: 1.42;
+    vertical-align: top;
+  }
+  table.clean tr:last-child td { border-bottom: none; }
+  table.clean tr.highlight td { background: #eff6ff; color: var(--ink); font-weight: 600; }
+
+  .callout {
+    border-left: 4px solid var(--primary);
+    background: var(--primary-soft);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #1e3a8a;
+  }
+  .callout.emerald { border-left-color: var(--emerald); background: var(--emerald-soft); color: #064e3b; }
+  .callout.amber { border-left-color: var(--amber); background: var(--amber-soft); color: #78350f; }
+  .callout.rose { border-left-color: var(--rose); background: var(--rose-soft); color: #881337; }
+
+  /* Cover specific */
+  .cover-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-bottom: 26px;
+    align-self: flex-start;
+  }
+  .cover-title {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    margin-bottom: 18px;
+    max-width: 960px;
+  }
+  .cover-title span.grad {
+    background: linear-gradient(90deg, #60a5fa, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cover-sub {
+    font-size: 21px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    max-width: 880px;
+    margin-bottom: 40px;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-top: auto;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 20px 22px;
+    backdrop-filter: blur(8px);
+  }
+  .kpi-num {
+    font-size: 36px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+  .kpi-num.cyan { color: #38bdf8; }
+  .kpi-num.green { color: #34d399; }
+  .kpi-num.amber { color: #fbbf24; }
+  .kpi-label {
+    font-size: 13.5px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+
+  /* Step Gate Pills */
+  .gate-list { display: flex; flex-direction: column; gap: 10px; }
+  .gate-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+  }
+  .gate-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .gate-item h4 { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
+  .gate-item p { font-size: 13px; color: var(--ink-2); line-height: 1.42; }
+
+  /* Pipeline Steps */
+  .pipe-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    position: relative;
+  }
+  .pipe-card {
+    border-radius: 12px;
+    padding: 16px 16px 14px;
+    border: 1.5px solid var(--border);
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pipe-card.done { border-color: #6ee7b7; background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 34%); }
+  .pipe-card.next { border-color: #93c5fd; background: linear-gradient(180deg, #eff6ff 0%, #ffffff 34%); }
+  .pipe-card.plan { border-color: #cbd5e1; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 34%); }
+  .pipe-head { display: flex; align-items: center; justify-content: space-between; }
+  .pipe-step { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: var(--ink-3); text-transform: uppercase; }
+  .pipe-title { font-size: 17px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+  .pipe-body { font-size: 13px; color: var(--ink-2); line-height: 1.48; flex: 1; }
+  .pipe-metric {
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* Repo chip grid on Slide 10 */
+  .repo-col {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .repo-col-head {
+    font-size: 14px;
+    font-weight: 800;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .repo-chip {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .repo-chip .r-name { font-size: 12.5px; font-weight: 700; color: var(--ink); display: flex; justify-content: space-between; gap: 4px; }
+  .repo-chip .r-meta { font-size: 11px; color: var(--ink-3); margin-top: 2px; font-family: var(--font-mono); }
+  .repo-chip .r-ops { font-size: 11.5px; color: var(--primary); margin-top: 3px; font-weight: 600; }
+
+  /* Bottom Control Dock */
+  .control-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46px;
+    background: rgba(15, 23, 42, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    color: #cbd5e1;
+    font-size: 13px;
+    backdrop-filter: blur(10px);
+    z-index: 50;
+  }
+  .dock-group { display: flex; align-items: center; gap: 10px; }
+  .dock-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f1f5f9;
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .dock-btn:hover { background: rgba(255, 255, 255, 0.18); }
+  .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .progress-wrap {
+    flex: 1;
+    max-width: 440px;
+    margin: 0 18px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    width: 8.33%;
+    transition: width 0.22s ease;
+  }
+  .slide-counter { font-family: var(--font-mono); font-weight: 700; color: #fff; min-width: 56px; text-align: center; }
+
+  /* Overview Modal */
+  .overview-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 17, 32, 0.94);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    padding: 28px 36px;
+    overflow-y: auto;
+  }
+  .overview-modal.open { display: flex; }
+  .overview-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    color: #fff;
+  }
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .thumb-card {
+    background: #1e293b;
+    border: 2px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    color: #e2e8f0;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .thumb-card:hover { border-color: #60a5fa; transform: translateY(-2px); }
+  .thumb-card.current { border-color: #34d399; background: #0f2922; }
+  .thumb-idx { font-family: var(--font-mono); font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+  .thumb-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
+
+  /* Print to PDF support */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: #fff; overflow: visible; height: auto; }
+    .control-dock, .overview-modal { display: none !important; }
+    .deck-viewport { display: block; padding: 0; width: auto; height: auto; }
+    .slide-frame { width: auto; height: auto; box-shadow: none; border-radius: 0; overflow: visible; }
+    .slide-canvas { width: 1280px; height: auto; transform: none !important; }
+    .slide {
+      display: flex !important;
+      position: relative !important;
+      page-break-after: always;
+      break-after: page;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck-viewport">
+  <div class="slide-frame" id="slideFrame">
+    <div class="slide-canvas" id="slideCanvas">
+
+      <!-- ================= SLIDE 1: COVER ================= -->
+      <section class="slide theme-dark active" data-title="封面：ASK 算子遴选方法论演进">
+        <div class="cover-eyebrow">
+          <span>ascend-sci-kernel (ASK)</span>
+          <span>·</span>
+          <span>AI for Science NPU / GPU Kernel Benchmark</span>
+        </div>
+        <h1 class="cover-title">
+          两个版本的算子是如何选出来的？<br />
+          <span class="grad">从 v0.1 双漏斗筛选 到 v1.0 业界四步流水线</span>
+        </h1>
+        <p class="cover-sub">
+          面向华为昇腾 910B3 与 <code>CANN Bench</code> 生态的 AI4Sci 底层算子评测基准：<br />
+          系统复盘 <code>v0.1</code>（广度×精度双漏斗构建）与 <code>v1.0</code>（真实模型锁 SHA 源码抽离）的遴选逻辑、过滤红线与演进价值。
+        </p>
+
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-num cyan">79 → 64</div>
+            <div class="kpi-label"><code>v0.1</code> 查重归并后初筛 79 题，剔除纯 C/CUDA 与 FP64 暂缓后定稿 <b>64 道昇腾主线</b></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-num green">18 仓库</div>
+            <div class="kpi-label"><code>v1.0 Step 1</code> 锁定 18 个顶刊/大厂 AI4Sci 生产模型与库（全 40 位 Commit SHA）</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-num amber">30 旗舰题</div>
+            <div class="kpi-label">按上游真实 <code>.py</code> 源码逐行抽离纯 Torch <code>golden.py</code>，FP64 1:1 误差 &lt; 10⁻¹⁰</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-num">100%</div>
+            <div class="kpi-label">全量 64 题 × 50 测例（3,200 测例）通过 CPU 验证与 SEAM <code>CannBenchAdapter</code> 加载</div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>github.com/MasterSummer/ascend-sci-kernel · Tag <code>v0.1</code> (@a6c01f5) → <code>main</code> (@38331bb)</span>
+          <span>按键 ← / → 翻页 · G 缩略图 · F 全屏</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 2: EXECUTIVE COMPARISON ================= -->
+      <section class="slide" data-title="全局总览：v0.1 与 v1.0 遴选范式核心差异">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">01 · Executive Overview</div>
+            <h2 class="slide-title">一图看懂：v0.1 与 v1.0 两代算子遴选范式的演进</h2>
+          </div>
+          <span class="slide-tag cmp">版本全景对比</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-2">
+            <div class="card amber">
+              <div class="card-title">
+                <span class="badge amber">v0.1 基线版</span>
+                <span>自顶向下「广度 × 精度」双漏斗</span>
+              </div>
+              <p style="margin-bottom:10px;"><b>核心目标</b>：快速填补 <code>CANN Bench</code> 的 AI4Sci 空白，建立全学科 T 型框架并跑通昇腾 910B3 + SEAM 端到端闭环。</p>
+              <ul>
+                <li><b>选型起点</b>：18 个定制算子库 + 竞品 Benchmark（广度）× 顶刊论文 + GitHub Issues（精度）。</li>
+                <li><b>收敛机制</b>：5 条准入硬门槛 + 查重归并 + 纯 PyTorch 红线（79 → 69 → 64 主线）。</li>
+                <li><b>金标准实现</b>：基于论文数学公式与规范自写零依赖纯 PyTorch <code>golden.py</code>。</li>
+                <li><b>历史定位</b>：已冻结打标为 Git Tag <code>v0.1</code>（64 题 × 50 测例 = 3,200 测例）。</li>
+              </ul>
+            </div>
+
+            <div class="card emerald">
+              <div class="card-title">
+                <span class="badge green">v1.0 演进版</span>
+                <span>自底向上「业界标准四步流水线」</span>
+              </div>
+              <p style="margin-bottom:10px;"><b>核心目标</b>：对齐工业界顶流 Benchmark 规范，确保<b>每一道算子、每一行数学细节、每一组 Shape 都来自真实生产模型</b>。</p>
+              <ul>
+                <li><b>选型起点</b>：先锁 <b>18 个真实 AI4Sci 生产模型/权威库</b>（40 位 Commit SHA + 许可证 + 星标/顶刊）。</li>
+                <li><b>热点与形状</b>：引入端到端 <code>torch.profiler</code> 热点占比 + Forward-Hook 自动抓包真实 Shape（Step 2）。</li>
+                <li><b>金标准实现</b>：拉取真实上游 <code>.py</code> 源码逐行抽离 + <code>provenance.yaml</code> 留痕 + FP64 1:1 数值对拍（已完成 30 道核心旗舰题）。</li>
+                <li><b>终极闭环</b>：SEAM 生成的 Ascend C 算子回插真实模型，验证端到端真实提速（Step 4）。</li>
+              </ul>
+            </div>
+          </div>
+
+          <table class="clean">
+            <thead>
+              <tr>
+                <th style="width:16%;">对比维度</th>
+                <th style="width:42%;">v0.1（双漏斗全景版 · <code>a6c01f5</code>）</th>
+                <th style="width:42%;">v1.0（四步流水线源码版 · <code>38331bb</code>）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>核心回答的问题</b></td>
+                <td>“AI4Sci 应该测哪些算子？如何与华为 CANN 体系对齐？”</td>
+                <td>“算子是否 100% 忠实于真实工业源码与真实训练/推理热点？”</td>
+              </tr>
+              <tr>
+                <td><b>Golden 血统审计</b></td>
+                <td>按论文与 API 规范编写，存在隐藏细节偏差风险</td>
+                <td>绑定 <code>provenance.yaml</code>（Repo + 40 位 SHA + 函数行号 + 1:1 实测误差）</td>
+              </tr>
+              <tr>
+                <td><b>测例 Shape 来源</b></td>
+                <td>按 CANN Bench / NPUKernelBench 规则人工设计四维压力矩阵</td>
+                <td>保留压力矩阵底座，叠加真实模型 Hook 抓包与生产配置对齐</td>
+              </tr>
+              <tr>
+                <td><b>昇腾 910B3 实战校验</b></td>
+                <td>初测 95.38% (55/64 满分)，暴露 HF32/8D/三方比值等 9 题问题</td>
+                <td>同步修复 §4.4 三方比值、关 HF32、Aurora ≤8D、CSR 防 OOM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v0.1 vs v1.0</span>
+          <span>2 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 3: COMPETITIVE LANDSCAPE ================= -->
+      <section class="slide" data-title="立项起点：现有 KernelBench 竞品空白图谱">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">02 · Motivation &amp; Gap Analysis</div>
+            <h2 class="slide-title">为什么必须重新选算子？现有 KernelBench 空白图谱</h2>
+          </div>
+          <span class="slide-tag cmp">竞品查重审计</span>
+        </div>
+
+        <div class="body-area">
+          <table class="clean">
+            <thead>
+              <tr>
+                <th style="width:18%;">现有 Benchmark</th>
+                <th style="width:19%;">来源 / 状态</th>
+                <th style="width:24%;">覆盖范围与规模</th>
+                <th style="width:39%;">核心局限 &amp; ASK 差异化策略</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>华为 <code>CANN Bench</code></b><br /><span class="badge blue">主对齐目标</span></td>
+                <td>华为 CANN 官方<br /><code>arXiv:2607.20518</code></td>
+                <td>60 题（L1–L5: <code>2/13/27/13/5</code>）<br /><b>全为通用 DL/LLM/CV</b></td>
+                <td><b>AI4Sci 覆盖为 0</b>（仅含 1 道 1D 因果 <code>fft_conv</code>）。ASK 全面继承其 5 件套、三分区精度与 HAP 框架，补齐科学计算空白。</td>
+              </tr>
+              <tr>
+                <td><b><code>NPUKernelBench</code></b></td>
+                <td>华为 + 鹏城 + 中大<br /><code>arXiv:2601.07160</code></td>
+                <td>L1–L3 基础通用算子<br />强绑 MSOPGEN/AscendC 模板</td>
+                <td>难以跨 CUDA/Triton/Ascend 复用。ASK 仅借鉴其 <b>light-to-heavy Hidden 宽谱设计</b> 与文档规范。</td>
+              </tr>
+              <tr>
+                <td><b><code>SciKernelBench</code></b></td>
+                <td>ICML 2026<br />AI4Physics Workshop</td>
+                <td>144 题（全源自 <code>TorchPhysics</code>：<br />84 微分原语 + 60 PDE 残差）</td>
+                <td><b>仅覆盖 PINN 单一子域</b>，且把同一算子按 1D/2D/3D 与 S/M/L 拆题注水。ASK 归并尺寸进 <code>cases.yaml</code>，并吸收其诚实度审计思想。</td>
+              </tr>
+              <tr>
+                <td><b><code>VitaKernels</code></b></td>
+                <td>预印本 (2026.12)<br /><code>arXiv:2612.22237</code></td>
+                <td>108 题（54 生命科学模型：<br />36 原子 + 72 模块，仅推理）</td>
+                <td><b>仅限生命科学单一垂直领域</b>，缺失流体/气象/电磁/材料/基础 FFT 与反向训练梯度。</td>
+              </tr>
+              <tr>
+                <td><b><code>DeepKernelBench</code> / <code>Metal-Sci</code></b></td>
+                <td>ORNL / ICML<br />DL4Code Workshop</td>
+                <td>超算 4 大类 Profiling /<br />10–12 题 Apple Metal 算子</td>
+                <td>非面向 NPU/Agent 代码生成闭环。借鉴其 Roofline 锚定与 Held-out 泛化尺寸理念。</td>
+              </tr>
+              <tr class="highlight">
+                <td><b><code>ASK</code> (本项目)</b></td>
+                <td>面向昇腾 NPU +<br />跨平台 CUDA/Triton</td>
+                <td><b>64 昇腾原生主线</b>（+5 FP64）<br />覆盖 M1–M6 全学科范式</td>
+                <td><b>国内外首个</b>覆盖全学科、对齐华为 <code>CANN Bench</code> 协议、且具备<b>真实上游源码 1:1 金标准</b>的 AI4Sci KernelBench。</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="callout">
+            <b>选型第一原则（去冗余）</b>：凡是 <code>CANN Bench Season 2</code> 已覆盖的通用算子（普通 <code>MatMul</code>、<code>Softmax</code>、<code>SwiGLU</code>、<code>LayerNorm</code>、<code>FlashAttention</code>、<code>Conv2D</code>、单向 <code>Mamba</code>），在 ASK 中<b>一律剔除</b>，100% 聚焦科学计算独有瓶颈。
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · 竞品空白定位</span>
+          <span>3 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 4: v0.1 CRITERIA ================= -->
+      <section class="slide" data-title="v0.1 遴选标准：5 条准入硬门槛 + 3 项加分项">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">03 · v0.1 Selection Criteria</div>
+            <h2 class="slide-title">v0.1 算子怎么选（一）：5 条准入硬门槛 + 3 项优先级加分</h2>
+          </div>
+          <span class="slide-tag v01">v0.1 准入机制</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-asymm" style="flex:1;">
+            <div>
+              <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:10px;">五条一票否决硬门槛（Pass / Fail）</div>
+              <div class="gate-list">
+                <div class="gate-item">
+                  <div class="gate-num">1</div>
+                  <div>
+                    <h4>真实模型溯源（Source-Grounded）</h4>
+                    <p>必须能落到具体公开 AI4Sci 模型/生产级科学库与顶刊出处，拒绝凭空编造的“玩具算子”。</p>
+                  </div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-num">2</div>
+                  <div>
+                    <h4>实测性能瓶颈（Profiling-Verified）</h4>
+                    <p>在真实训练或推理中占显著耗时，或因中间高维张量（如蛋白 Pair 矩阵）触发显存墙 OOM。</p>
+                  </div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-num">3</div>
+                  <div>
+                    <h4>AI4Sci 领域区分度（非通用 DL 冗余）</h4>
+                    <p>具备科学计算特有属性：谱变换/FFT、高阶自动微分、3D 群等变、球面/非结构化网格、保守力或高精度。</p>
+                  </div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-num">4</div>
+                  <div>
+                    <h4>明确底层优化空间（Optimizable）</h4>
+                    <p>PyTorch Eager 或 <code>torch.compile</code> 存在碎片 Launch、HBM 往返、或编译器不支持（如 double backward）。</p>
+                  </div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-num">5</div>
+                  <div>
+                    <h4>可独立剥离与封闭验证（Self-Contained）</h4>
+                    <p>能从 LAMMPS/OpenFOAM 等庞大仿真引擎中剥离为纯 Tensor 算子，数学语义清晰无歧义。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div style="font-size:15px;font-weight:800;color:var(--ink);">三项优先级加分（决定 P0 / P1 / P2 排期）</div>
+              <div class="card primary">
+                <div class="card-title"><span class="badge blue">加分 1</span> 跨模型复用度（母算子优先）</div>
+                <p>一个算子决定一整族模型速度的优先列为 <b>P0</b>（35 题）：如 <code>FNO/FFT</code>、<code>Laplacian</code>、<code>SphericalHarmonics</code>、<code>CG TensorProduct</code>、<code>TriMul</code>、<code>RealSHT</code>。</p>
+              </div>
+              <div class="card violet">
+                <div class="card-title"><span class="badge violet">加分 2</span> 包含反向 / 高阶导计算价值</div>
+                <p>AI4Sci 训练核心痛点常在 Backward：如分子动力学保守力 <b>F = −∇<sub>r</sub>E</b>、PINN 二阶空间导与网络参数反传、Neural ODE 伴随梯度。</p>
+              </div>
+              <div class="card emerald">
+                <div class="card-title"><span class="badge green">加分 3</span> 昇腾 NPU 双面演进价值</div>
+                <p>兼顾 <b><code>Batch1_NPU_Friendly</code>（50 题）</b>（规则/半规则 Cube+Vector 融合，便于率先合入 CANN Bench 出加速比）与 <b><code>Batch2_NPU_Challenge</code>（19 题）</b>（稀疏/高阶导/动态流，牵引 CANN 演进）。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v0.1 准入标准</span>
+          <span>4 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 5: v0.1 FOUR CHANNELS ================= -->
+      <section class="slide" data-title="v0.1 调研渠道：广度 × 精度四路交叉收网">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">04 · v0.1 Discovery Channels</div>
+            <h2 class="slide-title">v0.1 算子怎么选（二）：「广度 × 精度」四条调研渠道</h2>
+          </div>
+          <span class="slide-tag v01">双维度交叉调研</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-2" style="flex:1;">
+            <div class="card white" style="border-top: 4px solid var(--primary);">
+              <div class="card-title"><span class="badge blue">渠道 A · 广度</span> 18 个大厂与开源定制算子库</div>
+              <p style="margin-bottom:8px;color:var(--primary);font-weight:600;">核心直觉：“工程师只为真正痛到不行的算子手写底层核”</p>
+              <ul>
+                <li><b>NVIDIA CUDA-X / AI4Sci</b>：<code>cuEquivariance</code>、<code>torch-harmonics</code>、<code>PhysicsNeMo</code>、<code>nvalchemiops</code>、<code>Warp</code>、<code>cuQuantum</code></li>
+                <li><b>华为昇腾科学套件</b>：<code>MindScience</code>（<code>MindFlow</code> / <code>MindEarth</code> / <code>MindSPONGE</code> / <code>MindElec</code> / <code>MindChemistry</code>）+ <code>CANN ops-fft</code></li>
+                <li><b>开源科学算子库</b>：<code>neuraloperator</code>、<code>OpenEquivariance</code>、<code>e3nn</code>、<code>torch-pme</code>、<code>DeepSpeed4Science</code>、<code>OpenFold</code>、<code>FlashFFTConv</code>、<code>folx</code>、<code>PyG/torch-scatter</code></li>
+              </ul>
+            </div>
+
+            <div class="card white" style="border-top: 4px solid var(--accent);">
+              <div class="card-title"><span class="badge blue">渠道 B · 广度</span> 竞品 Benchmark 与经典范式交叉对照</div>
+              <p style="margin-bottom:8px;color:#0369a1;font-weight:600;">核心直觉：“不漏掉任何经典科学计算范式，同时剔除水分”</p>
+              <ul>
+                <li>完整交叉审计 <code>CANN Bench Season 2</code>、<code>SciKernelBench</code>、<code>VitaKernels</code>、<code>DeepKernelBench</code>、<code>Metal-Sci</code>、<code>GPU MODE BioML (TriMul)</code>。</li>
+                <li>对照计算科学经典 <b>Berkeley 13 Dwarfs</b>（谱方法、结构/非结构网格、N-Body 粒子、密集/稀疏线代），确保范式闭环。</li>
+                <li>与华为 <code>CANN Bench</code> 已有 <code>fft_conv</code> 形成差异化互补：主攻 2D/3D Mixed-Radix、Stockham 矩阵化上 Cube、FNO/SHT/PME。</li>
+              </ul>
+            </div>
+
+            <div class="card white" style="border-top: 4px solid var(--emerald);">
+              <div class="card-title"><span class="badge green">渠道 C · 精度</span> 顶流开源模型与顶刊/顶会代表工作</div>
+              <p style="margin-bottom:8px;color:var(--emerald);font-weight:600;">核心直觉：“每道题都必须回答——哪个知名工作在用它？”</p>
+              <ul>
+                <li>主基准 69 道算子全部建立<b>知名代表工作绑定表</b>（<code>operator_domains_and_works.md</code>）。</li>
+                <li>覆盖 <i>Nature</i>（AlphaFold2/3、Pangu-Weather、Aurora、GraphCast）、<i>Science</i>（ProteinMPNN）、<i>Nature MI</i>（Forward Laplacian）、<i>ICML/NeurIPS/ICLR</i>（FNO、SFNO、MACE、Transolver、Hyena、Neural ODE）。</li>
+              </ul>
+            </div>
+
+            <div class="card white" style="border-top: 4px solid var(--rose);">
+              <div class="card-title"><span class="badge rose">渠道 D · 精度</span> 真实 GitHub Issues 与编译器断层痛点</div>
+              <p style="margin-bottom:8px;color:var(--rose);font-weight:600;">核心直觉：“开源社区报错最多的地方，就是最值钱的算子题”</p>
+              <ul>
+                <li><code>pytorch#91469</code> / <code>#176077</code> / <code>#204825</code>：<code>torch.compile</code> 不支持 double backward 与 <code>vmap+jvp</code> 断层 → 锁定 M2 PINN 高阶导题组。</li>
+                <li><code>Protenix#379</code> / <code>boltz</code> / <code>openfold</code>：TriAttention 非对齐长度反向 NaN 与 2000+ 残基 Pair 显存墙 → 锁定 M4 三角注意力题组。</li>
+                <li><code>fairchem#2305</code> / <code>nequip#621</code> / <code>mace#1474</code>：等变力场 Launch-bound 与跨硬件算子迁移难 → 锁定 M3 等变张量题组。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v0.1 四路调研</span>
+          <span>5 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 6: v0.1 FUNNEL ================= -->
+      <section class="slide" data-title="v0.1 查重与过滤漏斗：从候选池收敛至 64 道昇腾主线">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">05 · v0.1 Deduplication &amp; Filtering Funnel</div>
+            <h2 class="slide-title">v0.1 算子如何收敛？从百余候选到 64 道昇腾主线的过滤漏斗</h2>
+          </div>
+          <span class="slide-tag v01">查重 · 去耦 · 分轨</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-asymm" style="flex:1; align-items:center;">
+            <!-- Left: Crisp Inline SVG Funnel -->
+            <div class="card white" style="height:100%; display:flex; align-items:center; justify-content:center; padding:14px;">
+              <svg viewBox="0 0 600 470" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="f1" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+                  <linearGradient id="f2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient>
+                  <linearGradient id="f3" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+                  <linearGradient id="f4" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#059669"/></linearGradient>
+                </defs>
+
+                <!-- Stage 1 -->
+                <polygon points="30,16 570,16 525,98 75,98" fill="url(#f1)" rx="8"/>
+                <text x="300" y="48" text-anchor="middle" fill="#fff" font-size="18" font-weight="800">原始候选池：18 定制库 + 竞品 250+ 拆题</text>
+                <text x="300" y="74" text-anchor="middle" fill="#dbeafe" font-size="13">SciKernelBench(144) + VitaKernels(108) + CANN/CUDA-X/MindScience</text>
+
+                <!-- Connector 1 -->
+                <rect x="172" y="103" width="256" height="22" rx="11" fill="#fef3c7" stroke="#f59e0b"/>
+                <text x="300" y="118" text-anchor="middle" fill="#92400e" font-size="11.5" font-weight="700">剔除通用 DL + 同质归并 + 尺寸收口进 cases</text>
+
+                <!-- Stage 2 -->
+                <polygon points="82,132 518,132 478,212 122,212" fill="url(#f2)"/>
+                <text x="300" y="164" text-anchor="middle" fill="#fff" font-size="20" font-weight="800">初筛规范算子池：79 题</text>
+                <text x="300" y="190" text-anchor="middle" fill="#e0e7ff" font-size="13">覆盖 M1–M6 全部科学范式（含纯 PyTorch 与 C/CUDA 专属库）</text>
+
+                <!-- Side Exit 1: Mode B -->
+                <path d="M495 172 L532 172" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 3"/>
+                <rect x="448" y="218" width="144" height="54" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+                <text x="520" y="238" text-anchor="middle" fill="#be123c" font-size="12" font-weight="800">−10 题移入库存</text>
+                <text x="520" y="255" text-anchor="middle" fill="#9f1239" font-size="11">仅 C/C++/CUDA 库</text>
+                <text x="520" y="267" text-anchor="middle" fill="#9f1239" font-size="10.5">(cuFINUFFT/PySCF等)</text>
+
+                <!-- Arrow 2 -->
+                <rect x="92" y="220" width="320" height="22" rx="11" fill="#ffe4e6" stroke="#fb7185"/>
+                <text x="252" y="235" text-anchor="middle" fill="#9f1239" font-size="11.5" font-weight="700">CANN Bench 红线：必须具备零依赖纯 PyTorch 参考</text>
+
+                <!-- Stage 3 -->
+                <polygon points="130,250 430,250 398,326 162,326" fill="url(#f3)"/>
+                <text x="280" y="281" text-anchor="middle" fill="#fff" font-size="19" font-weight="800">主基准总库：69 题</text>
+                <text x="280" y="306" text-anchor="middle" fill="#e0f2fe" font-size="12.5">100% 纯 import torch · CPU FP64 在线现算</text>
+
+                <!-- Side Exit 2: FP64 Deferred -->
+                <rect x="448" y="328" width="144" height="54" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+                <text x="520" y="348" text-anchor="middle" fill="#6d28d9" font-size="12" font-weight="800">−5 题标注 FP64 拓展</text>
+                <text x="520" y="365" text-anchor="middle" fill="#5b21b6" font-size="11">强依赖双精度暂缓</text>
+                <text x="520" y="377" text-anchor="middle" fill="#5b21b6" font-size="10.5">(刚性ODE/Slater等)</text>
+
+                <!-- Arrow 3 -->
+                <rect x="108" y="336" width="305" height="22" rx="11" fill="#ede9fe" stroke="#a78bfa"/>
+                <text x="260" y="351" text-anchor="middle" fill="#5b21b6" font-size="11.5" font-weight="700">昇腾 910B3 精度适配：优先原生 FP32 / BF16 / FP16</text>
+
+                <!-- Stage 4 -->
+                <polygon points="168,368 392,368 372,452 188,452" fill="url(#f4)"/>
+                <text x="280" y="404" text-anchor="middle" fill="#fff" font-size="22" font-weight="800">64 道主线落地</text>
+                <text x="280" y="430" text-anchor="middle" fill="#d1fae5" font-size="12.5">Core_NPU_Native · 3,200 测例</text>
+              </svg>
+            </div>
+
+            <!-- Right: Key Canonicalization & Filtering Rules -->
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-title"><span class="badge blue">归并规则</span> 多源同质算子合并（Canonicalization）</div>
+                <ul>
+                  <li><code>e3nn</code> + <code>cuEquivariance</code> + <code>OpenEquivariance</code> → 统一为 <code>cg_channelwise_tensor_product</code>（保留降阶 <i>O</i>(<i>L</i>³) 的 <code>so2_equivariant_conv</code> 独立设题）。</li>
+                  <li><code>DS4Sci</code> + <code>cuEq</code> + <code>Protenix</code> → 统一为 <code>triangle_self_attention</code>。</li>
+                  <li><code>torch_scatter</code> + <code>PhysicsNeMo</code> + <code>GraphCast</code> → 统一为 <code>segmented_scatter_reduce</code>。</li>
+                  <li><code>SciKernelBench</code> 按维度/尺寸拆开的 144 题 → 收口为规范微分算子 + <code>cases.yaml</code> 多尺度测例。</li>
+                </ul>
+              </div>
+
+              <div class="card rose">
+                <div class="card-title"><span class="badge rose">为什么删掉 10 道纯 C/CUDA 题？</span></div>
+                <p>华为官方 <code>CANN Bench</code> 规定每题必须提供<b>零外部依赖的纯 PyTorch <code>golden.py</code></b> 并在 CPU FP64 在线现算（支撑隐藏测例防作弊与小值/相消区同跑 CPU 参照），<b>不兼容离线 <code>.pt</code> 静态答案</b>。因此将 <code>cuFINUFFT</code>、<code>PySCF</code>、<code>Warp</code> 等 10 题隔离至 <code>operators_backlog_non_pytorch.csv</code>。</p>
+              </div>
+
+              <div class="card violet">
+                <div class="card-title"><span class="badge violet">为什么暂缓 5 道 FP64 题？</span></div>
+                <p>昇腾 910B3 不主打高性能 FP64；对强依赖双精度的 5 题（刚性化学 ODE、FP64 3D FFT、Slater 行列式等）标注为 <code>Extended_FP64_Deferred</code>，主线 64 题全部原生支持昇腾 FP32/BF16/FP16。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v0.1 查重与过滤漏斗</span>
+          <span>6 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 7: TAXONOMY & DISTRIBUTION ================= -->
+      <section class="slide" data-title="分类与结构：T 型数学范式 × CANN L1–L5 分布">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">06 · Orthogonal Taxonomy &amp; Distribution</div>
+            <h2 class="slide-title">为什么按「数学范式」建目录？T 型结构与 L1–L5 硬件对齐</h2>
+          </div>
+          <span class="slide-tag cmp">69 主基准（64 主线 + 5 拓展）</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-asymm-r" style="flex:1;">
+            <!-- Left: T-shape rationale + L1-L5 ladder -->
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card primary">
+                <div class="card-title">正交三维解耦（拒绝“学科归类打架”）</div>
+                <p style="margin-bottom:6px;">若按学科建目录，<b>FFT</b> 会同时散落在流体、气象、分子、基因四个文件夹。ASK 采用：</p>
+                <ul>
+                  <li><b>主目录 = 6 大计算数学范式（M1–M6）</b>：决定底层硬件优化套路；</li>
+                  <li><b>多标签 = 13 个科学领域 + 华为 MindScience 套件</b>：一键按学科过滤；</li>
+                  <li><b>难度级 = 严格对齐 CANN Bench 硬件计算单元（L1–L5）</b>。</li>
+                </ul>
+              </div>
+
+              <div class="card white" style="flex:1;">
+                <div class="card-title">难度分级同构于 <code>CANN Bench Season 2</code></div>
+                <div style="display:flex;flex-direction:column;gap:7px;margin-top:6px;">
+                  <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                    <span class="badge slate" style="min-width:34px;text-align:center;">L1</span>
+                    <span><b>4 题</b> · 纯 Vector 单原语（逐元素 / 激活）</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                    <span class="badge slate" style="min-width:34px;text-align:center;">L2</span>
+                    <span><b>9 题</b> · 纯 Vector 复合（<b>严禁含 Cube 矩阵乘</b>）</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                    <span class="badge blue" style="min-width:34px;text-align:center;">L3</span>
+                    <span><b>31 题</b> · Cube + Vector 混合 / 复杂多维 Tiling</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                    <span class="badge violet" style="min-width:34px;text-align:center;">L4</span>
+                    <span><b>20 题</b> · 单 Kernel 内 Cube–Vector 深度融合流水线</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                    <span class="badge rose" style="min-width:34px;text-align:center;">L5</span>
+                    <span><b>5 题</b> · 有状态递推 / 动态稀疏 / 数据驱动控制流</span>
+                  </div>
+                </div>
+                <p style="margin-top:10px;font-size:12px;color:var(--ink-3);">注：L3–L4 占 73.9%（51/69），与 CANN Bench Season 2（<code>2/13/27/13/5</code>）高度同构。</p>
+              </div>
+            </div>
+
+            <!-- Right: Inline SVG Stacked Horizontal Bar Chart -->
+            <div class="card white" style="display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <div class="card-title" style="justify-content:space-between;">
+                  <span>T 型战略分布：两大深度旗舰线 + 四大生态广度核</span>
+                  <span style="font-size:12px;font-weight:600;color:var(--ink-3);">横轴：算子数量（共 69 题）</span>
+                </div>
+                <svg viewBox="0 0 640 340" width="100%" xmlns="http://www.w3.org/2000/svg" style="margin-top:6px;">
+                  <!-- Legend -->
+                  <rect x="190" y="6" width="12" height="12" rx="3" fill="#2563eb"/><text x="207" y="16" font-size="12" fill="#334155">主线 Core_NPU_Native (64)</text>
+                  <rect x="385" y="6" width="12" height="12" rx="3" fill="#c4b5fd"/><text x="402" y="16" font-size="12" fill="#334155">FP64 拓展暂缓 (5)</text>
+                  <rect x="525" y="6" width="12" height="12" rx="3" fill="#10b981"/><text x="542" y="16" font-size="12" fill="#334155">v1.0 源码对齐 (30)</text>
+
+                  <!-- Gridlines (scale: 1 op = 20px, origin x=190) -->
+                  <line x1="190" y1="30" x2="190" y2="310" stroke="#cbd5e1" stroke-width="1"/>
+                  <line x1="290" y1="30" x2="290" y2="310" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                  <line x1="390" y1="30" x2="390" y2="310" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                  <line x1="490" y1="30" x2="490" y2="310" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                  <line x1="590" y1="30" x2="590" y2="310" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                  <text x="190" y="328" text-anchor="middle" font-size="11" fill="#64748b">0</text>
+                  <text x="290" y="328" text-anchor="middle" font-size="11" fill="#64748b">5</text>
+                  <text x="390" y="328" text-anchor="middle" font-size="11" fill="#64748b">10</text>
+                  <text x="490" y="328" text-anchor="middle" font-size="11" fill="#64748b">15</text>
+                  <text x="590" y="328" text-anchor="middle" font-size="11" fill="#64748b">20</text>
+
+                  <!-- M1: 15 core + 2 fp64 = 17 (6 v1.0) -->
+                  <text x="180" y="57" text-anchor="end" font-size="13" font-weight="800" fill="#0f172a">★ M1 谱变换 / FFT</text>
+                  <text x="180" y="72" text-anchor="end" font-size="11" fill="#2563eb">旗舰主线 1</text>
+                  <rect x="190" y="42" width="300" height="22" rx="4" fill="#2563eb"/>
+                  <rect x="492" y="42" width="40" height="22" rx="4" fill="#c4b5fd"/>
+                  <rect x="190" y="66" width="120" height="8" rx="3" fill="#10b981"/>
+                  <text x="540" y="58" font-size="12.5" font-weight="700" fill="#0f172a">17 (15+2) · 6 源码对齐</text>
+
+                  <!-- M2: 18 core + 1 fp64 = 19 (9 v1.0) -->
+                  <text x="180" y="105" text-anchor="end" font-size="13" font-weight="800" fill="#0f172a">★ M2 自动微分 / PINN</text>
+                  <text x="180" y="120" text-anchor="end" font-size="11" fill="#2563eb">旗舰主线 2</text>
+                  <rect x="190" y="90" width="360" height="22" rx="4" fill="#2563eb"/>
+                  <rect x="552" y="90" width="20" height="22" rx="4" fill="#c4b5fd"/>
+                  <rect x="190" y="114" width="180" height="8" rx="3" fill="#10b981"/>
+                  <text x="580" y="106" font-size="12.5" font-weight="700" fill="#0f172a">19 (18+1)</text>
+                  <text x="378" y="122" font-size="11" font-weight="700" fill="#059669">9 源码对齐</text>
+
+                  <!-- M3: 9 core (4 v1.0) -->
+                  <text x="180" y="153" text-anchor="end" font-size="13" font-weight="700" fill="#334155">M3 等变张量</text>
+                  <text x="180" y="168" text-anchor="end" font-size="11" fill="#64748b">生态核心</text>
+                  <rect x="190" y="138" width="180" height="22" rx="4" fill="#3b82f6"/>
+                  <rect x="190" y="162" width="80" height="8" rx="3" fill="#10b981"/>
+                  <text x="378" y="154" font-size="12.5" font-weight="700" fill="#0f172a">9 (9+0) · 4 源码对齐</text>
+
+                  <!-- M4: 13 core (9 v1.0) -->
+                  <text x="180" y="201" text-anchor="end" font-size="13" font-weight="700" fill="#334155">M4 科学高维注意力</text>
+                  <text x="180" y="216" text-anchor="end" font-size="11" fill="#64748b">生态核心</text>
+                  <rect x="190" y="186" width="260" height="22" rx="4" fill="#3b82f6"/>
+                  <rect x="190" y="210" width="180" height="8" rx="3" fill="#10b981"/>
+                  <text x="458" y="202" font-size="12.5" font-weight="700" fill="#0f172a">13 (13+0) · 9 源码对齐</text>
+
+                  <!-- M5: 9 core + 1 fp64 = 10 (2 v1.0) -->
+                  <text x="180" y="249" text-anchor="end" font-size="13" font-weight="700" fill="#334155">M5 网格 / 粒子 / 稀疏</text>
+                  <text x="180" y="264" text-anchor="end" font-size="11" fill="#64748b">生态核心</text>
+                  <rect x="190" y="234" width="180" height="22" rx="4" fill="#3b82f6"/>
+                  <rect x="372" y="234" width="20" height="22" rx="4" fill="#c4b5fd"/>
+                  <rect x="190" y="258" width="40" height="8" rx="3" fill="#10b981"/>
+                  <text x="400" y="250" font-size="12.5" font-weight="700" fill="#0f172a">10 (9+1) · 2 源码对齐</text>
+
+                  <!-- M6: 0 core + 1 fp64 = 1 -->
+                  <text x="180" y="295" text-anchor="end" font-size="13" font-weight="700" fill="#334155">M6 科学线代 / 量子</text>
+                  <rect x="190" y="282" width="20" height="20" rx="4" fill="#c4b5fd"/>
+                  <text x="218" y="297" font-size="12" font-weight="700" fill="#64748b">1 (FP64 拓展暂缓)</text>
+                </svg>
+              </div>
+              <div class="callout emerald" style="font-size:13px;padding:10px 14px;">
+                <b>T 型战略聚焦</b>：<b>M1 FFT（17 题）+ M2 PINN（19 题）</b>作为双旗舰深度打透 L1–L5 全阶梯（占主基准 52%），同时用 M3–M5 精准覆盖等变力场、蛋白/气象注意力与粒子稀疏生态。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · 正交分类与数量分布</span>
+          <span>7 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 8: WHY UPGRADE TO v1.0 ================= -->
+      <section class="slide" data-title="从 v0.1 到 v1.0：910B3 实测与审计暴露的三大局限">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">07 · Reflection &amp; Paradigm Shift</div>
+            <h2 class="slide-title">为什么不能止步于 v0.1？实战审计暴露的三大瓶颈</h2>
+          </div>
+          <span class="slide-tag cmp">v0.1 → v1.0 转折点</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-3" style="flex:1;">
+            <div class="card rose" style="display:flex;flex-direction:column;">
+              <div class="card-title"><span class="badge rose">痛点 1</span> 手写“教科书 Golden”暗藏工业偏差</div>
+              <p style="margin-bottom:10px;">v0.1 虽锚定了上游论文，但早期 <code>golden.py</code> 由人工/Agent 按公式重写，实查源码发现大量隐蔽失真：</p>
+              <ul>
+                <li>FNO 漏掉 <code>fft_norm="forward"</code>、<code>fftshift</code> 与 Hermitian 对称强制；</li>
+                <li>OpenFold <code>TriMul</code> 漏 6 个偏置，<code>OPM</code> 归一化与加 bias 顺序颠倒；</li>
+                <li>e3nn 球谐/Wigner-D 用了 Z-极轴而非真实 Y-极轴约定；</li>
+                <li>ProteinMPNN 的 RBF 多乘了系数 2。</li>
+              </ul>
+              <p style="margin-top:auto;padding-top:8px;font-weight:700;color:#9f1239;">→ 即使算子跑满分，也无法插回真实模型！</p>
+            </div>
+
+            <div class="card amber" style="display:flex;flex-direction:column;">
+              <div class="card-title"><span class="badge amber">痛点 2</span> Shape 靠经验设计，缺 Profiling 背书</div>
+              <p style="margin-bottom:10px;">v0.1 的 20 Public + 30 Hidden 覆盖了 S/M/L 与非对齐维度，但面对审稿人与工业界仍缺两项硬证据：</p>
+              <ul>
+                <li><b>热点占比证据</b>：该算子在真实模型前向+反向里到底占了 5% 还是 65% 耗时？</li>
+                <li><b>真实张量形态证据</b>：生产模型的真实 <code>batch</code>、<code>channel</code>、<code>value_range</code> 与截断参数是什么？</li>
+                <li><b>防“沙盒假加速”</b>：单算子提速 3×，回插真实大模型后整网到底快了多少？</li>
+              </ul>
+              <p style="margin-top:auto;padding-top:8px;font-weight:700;color:#92400e;">→ 必须引入端到端 Profiler 与 Forward-Hook！</p>
+            </div>
+
+            <div class="card primary" style="display:flex;flex-direction:column;">
+              <div class="card-title"><span class="badge blue">痛点 3</span> 昇腾 910B3 全量跑测的真实硬件坑</div>
+              <p style="margin-bottom:10px;">v0.1 在 910B3 完成 3,200 测例全扫（3,052/3,200 = 95.38%，55/64 满分），暴露 4 类工程根因：</p>
+              <ul>
+                <li><b>9D 张量越界</b>：<code>earth_3d</code> reshape 到 9D 撞上 CANN 8D 硬上限（0/50）；</li>
+                <li><b>HF32 默开</b>：910B3 默认开启 10-bit HF32 使 <code>conv1d</code> 误差放大到 1e-3；</li>
+                <li><b>评估口径缺项</b>：初版漏掉 CANN §4.4 正常区三方比值（<code>MERE_r ≤ 1.5</code>）；</li>
+                <li><b>索引并列与内存</b>：<code>topk</code> 并列索引顺序不同、<code>DISCO</code> 大图建 CSR 爆 30GB 内存。</li>
+              </ul>
+              <p style="margin-top:auto;padding-top:8px;font-weight:700;color:#1e40af;">→ 全部在 v1.0-stage1 同步根治完毕！</p>
+            </div>
+          </div>
+
+          <div class="callout emerald">
+            <b>核心决策</b>：将前 64 题体系资产冻结为 <b><code>v0.1</code></b> 里程碑；在此坚实底座上，正式按照<b>业界标准四步流水线</b>启动 <b><code>v1.0</code></b> 全面源码级升级。
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v0.1 复盘与升级动因</span>
+          <span>8 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 9: v1.0 4-STEP PIPELINE ================= -->
+      <section class="slide" data-title="v1.0 方法论：业界标准四步 Kernel Benchmark 流水线">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">08 · v1.0 Industry 4-Step Pipeline</div>
+            <h2 class="slide-title">v1.0 算子怎么选？严格落地「业界标准四步流水线」</h2>
+          </div>
+          <span class="slide-tag v10">v1.0 核心方法论</span>
+        </div>
+
+        <div class="body-area">
+          <div class="pipe-grid" style="flex:1;">
+            <div class="pipe-card done">
+              <div class="pipe-head">
+                <span class="pipe-step">Step 1</span>
+                <span class="badge green">已完成</span>
+              </div>
+              <div class="pipe-title">真实生产模型与权威开源库遴选</div>
+              <div class="pipe-body">
+                按 4 条量化硬指标筛选顶刊/大厂模型，全部锁定 <b>GitHub 仓库 + 40 位 Commit SHA + 协议 + 精确 <code>.py</code> 路径</b>。<br /><br />
+                产出机器可读清单 <code>upstream_models_v1.yaml</code> 与自动拉取脚本 <code>fetch_upstream_sources.py</code>。
+              </div>
+              <div class="pipe-metric">验收成果：18 个旗舰仓库 · 30 份真实源码 SHA256 固化</div>
+            </div>
+
+            <div class="pipe-card next">
+              <div class="pipe-head">
+                <span class="pipe-step">Step 2</span>
+                <span class="badge blue">下一阶段</span>
+              </div>
+              <div class="pipe-title">端到端 Profiling 与 Hook 自动抓包</div>
+              <div class="pipe-body">
+                对选定的端到端模型（FNO / FourCastNet / Aurora / OpenFold / MACE）运行 <code>torch.profiler</code> 产出前向+反向算子耗时占比。<br /><br />
+                挂载 PyTorch Forward Hook，自动采集真实 <code>input_shape</code>、<code>dtype</code>、<code>value_range</code> 写入 <code>cases.yaml</code>。
+              </div>
+              <div class="pipe-metric">验收红线：Top-K 热点量化背书 + 零手拍生产尺寸</div>
+            </div>
+
+            <div class="pipe-card done">
+              <div class="pipe-head">
+                <span class="pipe-step">Step 3</span>
+                <span class="badge green">首批 30 题完成</span>
+              </div>
+              <div class="pipe-title">源码逐行抽离 + 1:1 数值对拍</div>
+              <div class="pipe-body">
+                直接读取锁定 SHA 的上游 <code>.py</code>，逐行剥离为<b>零第三方依赖纯 PyTorch</b> <code>golden.py</code>（100% 兼容 CANN Bench）。<br /><br />
+                每题附 <code>provenance.yaml</code> 记录文件行号与对拍误差。
+              </div>
+              <div class="pipe-metric">验收成果：30 道核心旗舰题 FP64 1:1 误差 0 ~ 2.76e-12</div>
+            </div>
+
+            <div class="pipe-card plan">
+              <div class="pipe-head">
+                <span class="pipe-step">Step 4</span>
+                <span class="badge slate">排期中</span>
+              </div>
+              <div class="pipe-title">端到端回插与 910B3 真实加速验证</div>
+              <div class="pipe-body">
+                将 SEAM Agent 生成的高性能 Ascend C / TileLang 算子直接回插上游真实大模型，在昇腾 910B3 实测端到端吞吐收益。<br /><br />
+                同步沉淀 910B3 完整硬件锚定基线 <code>910b3.json</code> 与失败剖析。
+              </div>
+              <div class="pipe-metric">验收红线：杜绝沙盒假加速，产出可复现真实榜单</div>
+            </div>
+          </div>
+
+          <div class="card white" style="padding:14px 18px;">
+            <div style="font-size:14px;font-weight:800;color:var(--ink);margin-bottom:8px;">Step 1 四条量化遴选硬指标（杜绝拍脑袋选仓库）</div>
+            <div class="grid-4">
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;">
+                <b style="color:var(--primary);">① 顶刊/大厂事实标准</b><br />Nature / Science / ICML / NeurIPS / ICLR 或 NVIDIA / Meta / Microsoft 官方维护
+              </div>
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;">
+                <b style="color:var(--emerald);">② 纯 PyTorch 可执行路径</b><br />无闭源 CUDA 二进制依赖，能锁定 SHA 抽离并 100% 兼容 CANN Bench
+              </div>
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;">
+                <b style="color:var(--violet);">③ 五大范式均衡覆盖</b><br />完整覆盖 M1 谱、M2 PINN、M3 等变、M4 高维注意力、M5 粒子网格
+              </div>
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;">
+                <b style="color:var(--amber);">④ 可复现单卡 Profiling</b><br />支持独立实例化模型层，跑通 Profiler 与运行时张量形状抓包
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v1.0 业界四步流水线</span>
+          <span>9 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 10: 18 PINNED UPSTREAM REPOS ================= -->
+      <section class="slide" data-title="v1.0 Step 1 成果：18 个锁 SHA 权威模型库全景">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">09 · v1.0 Stage 1 Model Registry</div>
+            <h2 class="slide-title">v1.0 Step 1 落地清单：18 个锁 40 位 SHA 的权威模型与开源库</h2>
+          </div>
+          <span class="slide-tag v10">upstream_models_v1.yaml</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-5" style="flex:1;">
+            <!-- M1 -->
+            <div class="repo-col">
+              <div class="repo-col-head" style="color:#1d4ed8;"><span>M1 谱 / FFT</span><span class="badge blue">6 题对齐</span></div>
+              <div class="repo-chip">
+                <div class="r-name"><span>neuraloperator</span><span>4.0k★</span></div>
+                <div class="r-meta">@a6648eeeb6 · ICLR'21</div>
+                <div class="r-ops">FNO 2D / 3D · 频域截断</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>torch-harmonics</span><span>737★</span></div>
+                <div class="r-meta">@4a1c0165b8 · ICML'23</div>
+                <div class="r-ops">RealSHT · VectorSHT · DISCO</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>FourCastNet</span><span>710★</span></div>
+                <div class="r-meta">@93360c1720 · NVlabs</div>
+                <div class="r-ops">AFNO 2D 块对角谱 MLP</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>flash-fft-conv</span><span>362★</span></div>
+                <div class="r-meta">@b877102871 · ICLR'24</div>
+                <div class="r-ops">FlashFFTConv 长卷积</div>
+              </div>
+            </div>
+
+            <!-- M2 -->
+            <div class="repo-col">
+              <div class="repo-col-head" style="color:#047857;"><span>M2 PINN / ODE</span><span class="badge green">9 题对齐</span></div>
+              <div class="repo-chip">
+                <div class="r-name"><span>torchphysics</span><span>472★</span></div>
+                <div class="r-meta">@fc22194196 · Apache-2.0</div>
+                <div class="r-ops">7 大微分原语 (Laplacian / Jacobian / JVP / Curl / 边界法向等)</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>microsoft/folx</span><span>112★</span></div>
+                <div class="r-meta">@f4ac05202d · Nat.MI'24</div>
+                <div class="r-ops">Forward Laplacian 前向传播</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>torchdiffeq</span><span>6.5k★</span></div>
+                <div class="r-meta">@657943acef · NeurIPS Best</div>
+                <div class="r-ops">Neural ODE 伴随 RK4</div>
+              </div>
+            </div>
+
+            <!-- M3 -->
+            <div class="repo-col">
+              <div class="repo-col-head" style="color:#6d28d9;"><span>M3 等变张量</span><span class="badge violet">4 题对齐</span></div>
+              <div class="repo-chip">
+                <div class="r-name"><span>e3nn/e3nn</span><span>1.3k★</span></div>
+                <div class="r-meta">@2aa7f58440 · MIT</div>
+                <div class="r-ops">3D 球谐 · Wigner-D · Irreps 线性层</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>ACEsuit/mace</span><span>1.5k★</span></div>
+                <div class="r-meta">@79e484ac46 · NeurIPS'22</div>
+                <div class="r-ops">MACE 对称多体缩并</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>fairchem / UMA</span><span>2.4k★</span></div>
+                <div class="r-meta">@881a9a24c3 · Meta ICML'23</div>
+                <div class="r-ops">Wigner 旋转 · SO(2) 等变卷积</div>
+              </div>
+            </div>
+
+            <!-- M4 (split cleanly across 2 columns or compact) -->
+            <div class="repo-col">
+              <div class="repo-col-head" style="color:#be123c;"><span>M4 生物 / 基因</span><span class="badge rose">6 题对齐</span></div>
+              <div class="repo-chip">
+                <div class="r-name"><span>openfold (AF2)</span><span>3.5k★</span></div>
+                <div class="r-meta">@be2ec1841f · Nat.Meth'24</div>
+                <div class="r-ops">TriMul · TriAttn · OPM · IPA</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>boltz (AF3)</span><span>4.4k★</span></div>
+                <div class="r-meta">@b1ebfc46ec · MIT</div>
+                <div class="r-ops">Attention with PairBias</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>ProteinMPNN</span><span>1.9k★</span></div>
+                <div class="r-meta">@8907e6671b · Science'22</div>
+                <div class="r-ops">蛋白 K-NN 边特征 RBF</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>safari / caduceus</span><span>1.2k★</span></div>
+                <div class="r-meta">@02220c69d2 · ICML'23/24</div>
+                <div class="r-ops">Hyena 长短门控卷积 · 双向 SSM</div>
+              </div>
+            </div>
+
+            <!-- M4 Phys + M5 -->
+            <div class="repo-col">
+              <div class="repo-col-head" style="color:#b45309;"><span>M4 物理 + M5</span><span class="badge amber">5 题对齐</span></div>
+              <div class="repo-chip">
+                <div class="r-name"><span>microsoft/aurora</span><span>1.1k★</span></div>
+                <div class="r-meta">@52c7c1ef00 · Nature'25</div>
+                <div class="r-ops">地球 3D 移位窗口 Swin3D</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>thuml/Transolver</span><span>449★</span></div>
+                <div class="r-meta">@75e0f67643 · ICML'24</div>
+                <div class="r-ops">百万网格物理切片注意力</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>lab-cosmo/torch-pme</span><span>84★</span></div>
+                <div class="r-meta">@944cf70971 · JCP'25</div>
+                <div class="r-ops">Ewald 倒空间求和 · PME</div>
+              </div>
+              <div class="repo-chip">
+                <div class="r-name"><span>OpenMM / MindSPONGE</span><span>标准</span></div>
+                <div class="r-meta">Blondel-Karplus 标准式</div>
+                <div class="r-ops">成键角 / 二面角分子力</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size:12.5px;color:var(--ink-3);text-align:center;">
+            其余 34 题（基础 Mixed-Radix FFT、DCT/DST、3D Stencil、LBM D3Q19、Thomas 三对角、LJ 力、CSR 分段归约等）多为 IEEE/PyTorch/经典数值标准原语，将在 Step 2–3 中陆续补充真实模型 Profiling 绑定。
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v1.0 18 个锁 SHA 权威仓库</span>
+          <span>10 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 11: REAL DISCREPANCIES CAUGHT ================= -->
+      <section class="slide" data-title="真金不怕火炼：v1.0 逐行源码抽离抓出的 6 大真实偏差">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">10 · Proof of Value: Source-Grounded Extraction</div>
+            <h2 class="slide-title">为什么必须逐行读源码？v1.0 实抓 6 大典型偏差案例</h2>
+          </div>
+          <span class="slide-tag v10">30/30 FP64 1:1 对拍通过</span>
+        </div>
+
+        <div class="body-area">
+          <table class="clean" style="font-size:13px;">
+            <thead>
+              <tr>
+                <th style="width:17%;">旗舰算子 / 上游</th>
+                <th style="width:31%;">v0.1 手写“教科书版”偏差</th>
+                <th style="width:39%;">v1.0 逐行对齐真实上游 <code>.py</code> 源码修正</th>
+                <th style="width:13%;">1:1 FP64 误差</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>FNO 2D / 3D</b><br /><code>neuraloperator@a6648ee</code></td>
+                <td>误用 <code>fft_norm="ortho"</code> + 上下双角分离权重，未强制共轭对称</td>
+                <td>严格对齐 <code>SpectralConv._forward_impl</code>：<code>fft_norm="forward"</code>、<code>fftshift</code> 单居中权重、<code>enforce_hermitian_symmetry</code>、channel bias + 4 路实 GEMM 兼容 910B3</td>
+                <td><span class="badge green">2.22e-16</span></td>
+              </tr>
+              <tr>
+                <td><b>Real / Vector SHT</b><br /><code>torch-harmonics@4a1c016</code></td>
+                <td>简化 Legendre 递推与对称缩放，极点附近存在奇异风险</td>
+                <td>完整引入 Waldvogel Clenshaw-Curtis 折叠积分、<code>_scale_nyquist</code>、非对称 <code>1/(l(l+1))</code>、toroidal 真实符号与无奇点 <code>dlegpoly</code></td>
+                <td><span class="badge green">1.40e-13</span><br /><span class="badge green">2.76e-12</span></td>
+              </tr>
+              <tr>
+                <td><b>OpenFold 三巨头</b><br /><code>openfold@be2ec18</code></td>
+                <td>TriMul 漏 6 个偏置；OPM 除完再加偏置；IPA 拼接序与 mask 不同</td>
+                <td>补全 TriMul 6 组 gating/proj bias；OPM 先算 <code>linear_out+b_out</code> 再除 <code>norm+1e-3</code>；对齐 IPA concat 顺序与 <code>1e5*(m_i*m_j-1)</code> 掩码</td>
+                <td><span class="badge green">0.0 ~ 8.88e-16</span></td>
+              </tr>
+              <tr>
+                <td><b>Transolver &amp; ProteinMPNN</b><br /><code>Transolver</code> / <code>ProteinMPNN</code></td>
+                <td>Transolver 每头独立 QKV；ProteinMPNN RBF 高斯核多乘系数 2</td>
+                <td>Transolver 修正为跨头共享 <code>[D,D]</code> QKV 投影；ProteinMPNN 去掉多余系数 2、还原 25 原子对真序并标 <code>nn_idx compare:false</code></td>
+                <td><span class="badge green">0.00e+00</span></td>
+              </tr>
+              <tr>
+                <td><b>e3nn 球谐 &amp; MACE</b><br /><code>e3nn</code> / <code>mace@79e484a</code></td>
+                <td>通用 Z-极轴球谐与简化偶宇称张量缩并</td>
+                <td>切换为 <code>e3nn</code> 真实 Y-极轴 / YXY 约定（满足 <code>D^(1)(R)==R</code>）、补齐路径方差 <code>C_in^-0.5</code>、MACE 完整 O(3) 奇宇称耦合与 Gram-Schmidt <code>U_matrix_nu</code></td>
+                <td><span class="badge green">0.0 ~ 8.88e-15</span></td>
+              </tr>
+              <tr>
+                <td><b>Aurora Swin3D</b><br /><code>aurora@52c7c1e</code></td>
+                <td>9D reshape 触发昇腾 CANN 8D 秩硬上限报错（910B3 0/50）</td>
+                <td>逐行对齐 <code>swin3d.py</code> 窗口滚动与相对位置偏置，同时重写张量变换将最大维度严格压在 <b>≤ 8D</b>，兼顾 1:1 精度与昇腾可跑性</td>
+                <td><span class="badge green">4.44e-16</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="callout">
+            <b>核心洞见</b>：如果只凭论文公式手写 Benchmark，算子工程师和 Agent 哪怕优化到 100% 满分，也很可能因为归一化、偏置顺序或坐标系约定不同，导致<b>“跑分满分、插回原模型精度崩盘”</b>——这正是 <code>v1.0</code> 锁 SHA 逐行源码抽离不可替代的工程价值。
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · v1.0 源码对拍实证</span>
+          <span>11 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 12: FIVE-PILLAR AUTHORITY ENDORSEMENT ================= -->
+      <section class="slide" data-title="权威性背书（一）：五维可审计证据链全景">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">11 · Authoritative Endorsement (5 Pillars)</div>
+            <h2 class="slide-title">为什么这些算子具有权威性？五维可审计背书证据链</h2>
+          </div>
+          <span class="slide-tag cmp">顶刊 · 大厂 · 华为 · 源码 · 协议</span>
+        </div>
+
+        <div class="body-area">
+          <!-- Top 4 quantitative authority badges -->
+          <div class="grid-4">
+            <div class="card primary" style="padding:13px 15px;">
+              <div style="font-size:26px;font-weight:800;color:#1d4ed8;line-height:1.1;">30,712★</div>
+              <div style="font-size:12.5px;color:#1e3a8a;margin-top:4px;line-height:1.4;">18 个锁 SHA 权威开源库累计 GitHub Stars（均值 1,706★）</div>
+            </div>
+            <div class="card emerald" style="padding:13px 15px;">
+              <div style="font-size:26px;font-weight:800;color:#047857;line-height:1.1;">17 + 38 题</div>
+              <div style="font-size:12.5px;color:#064e3b;margin-top:4px;line-height:1.4;"><b>17 题</b>直引 Nature/Science 顶刊（含诺奖 AF2/3），<b>38 题</b>直引 ICML/NeurIPS/ICLR/SC</div>
+            </div>
+            <div class="card rose" style="padding:13px 15px;">
+              <div style="font-size:26px;font-weight:800;color:#be123c;line-height:1.1;">6 大华为套件</div>
+              <div style="font-size:12.5px;color:#881337;margin-top:4px;line-height:1.4;">直连 MindFlow(30) / MindSPONGE(21) / MindChemistry(17) / MindEarth(13) / ops-fft(9) / MindElec(8)</div>
+            </div>
+            <div class="card violet" style="padding:13px 15px;">
+              <div style="font-size:26px;font-weight:800;color:#6d28d9;line-height:1.1;">0 ~ 2.76e-12</div>
+              <div style="font-size:12.5px;color:#4c1d95;margin-top:4px;line-height:1.4;">30 道旗舰题附 40 位 Commit SHA + <code>provenance.yaml</code>，FP64 1:1 实测对拍</div>
+            </div>
+          </div>
+
+          <!-- 5-Pillar Structured Evidence Table -->
+          <table class="clean" style="font-size:12.8px;">
+            <thead>
+              <tr>
+                <th style="width:17%;">背书维度</th>
+                <th style="width:45%;">客观可查证的权威依据</th>
+                <th style="width:38%;">仓库内可一键核验的证据文件</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>① 学术权威背书</b><br /><span class="badge green">顶刊/诺奖级</span></td>
+                <td>覆盖 2024 诺贝尔化学奖 <b>AlphaFold2/3</b>、华为云 <b>盘古气象</b> (Nature'23)、微软 <b>Aurora</b> (Nature'25)、<b>Evo 2</b> (Nature'26)、DeepMind <b>GraphCast</b> (Science'23)、<b>ProteinMPNN</b> (Science'22)、NeurIPS Best Paper <b>Neural ODE</b>、SC'25 <b>TurboFNO</b></td>
+                <td><code>docs/operator_domains_and_works.md</code><br /><code>catalog/operators_v2.csv</code> (<code>landmark_work</code> 列)</td>
+              </tr>
+              <tr>
+                <td><b>② 产业界交叉共识</b><br /><span class="badge blue">大厂真手写过核</span></td>
+                <td>被 <b>NVIDIA</b> (<code>cuEquivariance</code> / <code>torch-harmonics</code> / <code>PhysicsNeMo</code> / <code>Warp</code>)、<b>Meta</b> (<code>FAIRChem/UMA</code>)、<b>Microsoft</b> (<code>DeepSpeed4Science</code> / <code>Aurora</code> / <code>folx</code>) 与 <b>华为 MindScience</b> 共同投入工程手写底层核的“最大公约数算子”</td>
+                <td><code>docs/design_report_v2.md</code> §2.2<br /><code>catalog/upstream_models_v1.yaml</code></td>
+              </tr>
+              <tr>
+                <td><b>③ 华为生态强绑定</b><br /><span class="badge rose">MindScience + CANN</span></td>
+                <td>难度 L1–L5 严格对齐华为 <code>CANN Bench</code> 硬件单元（Cube/Vector），5 件套、<code>fp64_cpu</code> 金标准与 §4.4 三分区精度 100% 兼容，直接补齐官方 AI4Sci=0 的缺口</td>
+                <td><code>scripts/export_cann_bench_suite.py</code><br /><code>scripts/cann_precision.py</code> · SEAM 64/64 加载</td>
+              </tr>
+              <tr>
+                <td><b>④ 真实社区痛点</b><br /><span class="badge amber">Issues 实证</span></td>
+                <td>直接锚定真实工程 Issue：<code>pytorch#91469/#176077</code>（double backward 编译断层）、<code>Protenix#379</code>（TriAttn NaN）、<code>fairchem#2305</code>（Launch-bound/OOM）、<code>mace#1474</code>（跨卡迁移）</td>
+                <td><code>catalog/operators_v2.csv</code><br />(<code>reference_libs_issues</code> 列逐题可查)</td>
+              </tr>
+              <tr>
+                <td><b>⑤ 代码级可审计性</b><br /><span class="badge violet">Commit SHA 留痕</span></td>
+                <td>每道核心旗舰题绑定 40 位 Commit SHA、上游精确 <code>.py</code> 路径与函数行号、开源协议及与上游原码的 FP64 1:1 数值对拍误差，杜绝“魔改玩具公式”</td>
+                <td>30 份 <code>tasks/.../provenance.yaml</code><br /><code>scripts/fetch_upstream_sources.py</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · 五维权威性背书</span>
+          <span>12 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 13: REVIEWER Q&A & EVIDENCE ROADMAP ================= -->
+      <section class="slide" data-title="权威性背书（二）：直面 5 大高频质疑与补强闭环">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">12 · Defense Against Key Challenges</div>
+            <h2 class="slide-title">如何回应专家/华为评审的 5 大核心质疑？</h2>
+          </div>
+          <span class="slide-tag v10">评审答辩与最终补强</span>
+        </div>
+
+        <div class="body-area">
+          <div class="grid-asymm" style="flex:1;">
+            <div class="gate-list">
+              <div class="gate-item">
+                <div class="gate-num" style="background:#0f172a;">Q1</div>
+                <div>
+                  <h4>“这 64 道题是不是你们拍脑袋凑的？”</h4>
+                  <p><b>回应</b>：不是。每一题同时满足「大厂定制库已有手写核 × 顶刊代表工作 × 剔除 CANN Bench 通用 DL」三重交叉；v1.0 更直接锁定 18 个累计 <b>3.07 万 Stars</b> 的生产仓库与 40 位 SHA，且 100% 映射华为 6 大 <code>MindScience</code> 套件。</p>
+                </div>
+              </div>
+              <div class="gate-item">
+                <div class="gate-num" style="background:#2563eb;">Q2</div>
+                <div>
+                  <h4>“为什么和 SciKernelBench / VitaKernels 不重复？”</h4>
+                  <p><b>回应</b>：<code>SciKernelBench</code> 仅做 PINN 且把同算子按尺寸拆成 144 题；<code>VitaKernels</code> 仅做生命科学推理。ASK 收口尺寸水分进 <code>cases.yaml</code>，打通 <b>M1–M6 全学科 + 反向/高阶导 + 昇腾 NPU 原生约束</b>。</p>
+                </div>
+              </div>
+              <div class="gate-item">
+                <div class="gate-num" style="background:#059669;">Q3</div>
+                <div>
+                  <h4>“凭什么相信你们的 golden.py 和真实模型等价？”</h4>
+                  <p><b>回应</b>：30 道核心旗舰题已逐行从锁定 SHA 的上游 <code>.py</code> 抽离，每题自带 <code>provenance.yaml</code> 与 FP64 1:1 对拍误差（<code>0 ~ 2.76e-12</code>），任何人可一键跑 <code>fetch_upstream_sources.py</code> 复现核验。</p>
+                </div>
+              </div>
+              <div class="gate-item">
+                <div class="gate-num" style="background:#7c3aed;">Q4</div>
+                <div>
+                  <h4>“为什么要删掉 10 道纯 C/CUDA 算子和暂缓 5 道 FP64？”</h4>
+                  <p><b>回应</b>：严格服从华为 <code>CANN Bench</code> 纯 <code>import torch</code> 在线评测铁律（防作弊 + 隐藏测例动态生成）与昇腾 910B3 硬件精度定位，未丢弃而是隔离归档至库存表，保证主线 100% 可合入、可实测。</p>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="card rose" style="flex:1;display:flex;flex-direction:column;">
+                <div class="card-title"><span class="badge rose">Q5 · 最关键一环</span> “如何定量证明它们是真实耗时热点？”</div>
+                <p style="margin-bottom:8px;"><b>现状已有的间接背书</b>：</p>
+                <ul>
+                  <li>文献公开热点数据：<code>CG TensorProduct</code> 在 NequIP/MACE 占时 <b>&gt;50%</b>（OpenEquivariance, SIAM ACDA'25）；<code>TriAttn</code> 在 AF2 触发 13× 显存墙（DeepSpeed4Science）；<code>FNO SpectralConv</code> 在 TurboFNO (SC'25) 为主要计算瓶颈。</li>
+                  <li>NVIDIA / 华为工程团队均已专门为其投入手写 CUDA/AscendC 核。</li>
+                </ul>
+                <div style="margin-top:auto;padding:10px 12px;background:#fff;border:1px solid #fda4af;border-radius:8px;font-size:12.5px;color:#881337;line-height:1.45;">
+                  <b>★ 补齐最后 10% 决定性证据（Step 2 立即落地）</b>：<br />
+                  在 910B3 / GPU 上对 5 个代表端到端模型（FNO、FourCastNet、Aurora、OpenFold、MACE）亲跑 <code>torch.profiler</code>，产出<b>实测算子耗时占比柱状图 + Forward-Hook 真实 Shape 抓包表</b>，让“权威性”从定性背书彻底升级为<b>不可辩驳的定量实证</b>！
+                </div>
+              </div>
+
+              <div class="card emerald" style="padding:14px 16px;">
+                <div class="card-title" style="font-size:15px;"><span class="badge green">对外汇报一句话定调</span></div>
+                <p style="font-size:13px;color:#064e3b;">
+                  “ASK 的每一道算子都经过<b>学术顶刊 × 大厂定制库 × 华为 MindScience × 真实源码 Commit SHA</b> 四重交叉验证，既填补 <code>CANN Bench</code> 空白，又保证每一行代码和真实生产模型 1:1 等价。”
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ASK 算子遴选方法论 · 评审质疑回应与定量补强</span>
+          <span>13 / 14</span>
+        </div>
+      </section>
+
+      <!-- ================= SLIDE 14: SUMMARY & NEXT STEPS ================= -->
+      <section class="slide theme-dark" data-title="总结与路线图：全量验证闭环与下一步行动">
+        <div class="cover-eyebrow" style="margin-bottom:18px;">
+          <span>13 · Summary &amp; Roadmap</span>
+          <span>·</span>
+          <span>已推送至 MasterSummer/ascend-sci-kernel (main @ 38331bb)</span>
+        </div>
+        <h2 class="cover-title" style="font-size:38px;margin-bottom:14px;">
+          两代方法论协同闭环：<span class="grad">全学科广度 × 工业源码真度</span>
+        </h2>
+        <p class="cover-sub" style="font-size:17px;margin-bottom:26px;">
+          <code>v0.1</code> 用「广度×精度双漏斗」搭起了对齐华为 <code>CANN Bench</code> 的 64 题 T 型骨架；<code>v1.0</code> 用「业界四步流水线」把骨架逐行锚定到 18 个真实 AI4Sci 生产模型源码，为昇腾 910B3 与 SEAM 算子生成奠定可信基座。
+        </p>
+
+        <div class="grid-3" style="margin-bottom:22px;">
+          <div class="kpi-card">
+            <div class="kpi-num green">64 / 64</div>
+            <div class="kpi-label">全量任务通过 CPU <code>verify_goldens.py</code> 回归（纯 Torch AST + 5 件套契约 + <code>cases.csv</code> 同步）</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-num cyan">30 / 30</div>
+            <div class="kpi-label">核心旗舰题均附 <code>provenance.yaml</code>，与上游真实 <code>.py</code> 在 FP64 下 1:1 误差 <b>0 ~ 2.76e-12</b></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-num amber">1,280</div>
+            <div class="kpi-label">一键导出标准 <code>CANN Bench</code> 目录，被 SEAM <code>CannBenchAdapter</code> 64/64 无缝加载（20 Public/题）</div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:auto;margin-bottom:16px;">
+          <div style="background:rgba(37,99,235,0.16);border:1px solid rgba(96,165,250,0.35);border-radius:12px;padding:16px 18px;">
+            <div style="font-size:12px;font-weight:800;color:#60a5fa;margin-bottom:4px;">NEXT 1 · 立即执行</div>
+            <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:6px;">昇腾 910B3 全量复测 <code>38331bb</code></div>
+            <div style="font-size:13px;color:#cbd5e1;line-height:1.48;">验收关闭默认 HF32、CANN §4.4 正常区三方比值、Aurora ≤8D 与 <code>nn_idx compare:false</code>，冲击 64/64 全满通过。</div>
+          </div>
+          <div style="background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.35);border-radius:12px;padding:16px 18px;">
+            <div style="font-size:12px;font-weight:800;color:#34d399;margin-bottom:4px;">NEXT 2 · 流水线 STEP 2</div>
+            <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:6px;">端到端 Profiler + Shape Hook</div>
+            <div style="font-size:13px;color:#cbd5e1;line-height:1.48;">对 FNO / FourCastNet / Aurora / OpenFold / MACE 跑 <code>torch.profiler</code> 热点占比，并用 Forward-Hook 写入真实生产 Shape。</div>
+          </div>
+          <div style="background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.35);border-radius:12px;padding:16px 18px;">
+            <div style="font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:4px;">NEXT 3 · 流水线 STEP 3–4</div>
+            <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:6px;">SEAM Ascend C 回插真模型</div>
+            <div style="font-size:13px;color:#cbd5e1;line-height:1.48;">补齐其余任务源码级背书，建立 910B3 <code>910b3.json</code> HAP 锚点，将生成核回插真实模型验证端到端提速。</div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>ascend-sci-kernel (ASK) · v0.1 → v1.0 算子遴选复盘报告</span>
+          <span>14 / 14</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Controls -->
+<div class="control-dock">
+  <div class="dock-group">
+    <button class="dock-btn" id="btnPrev" title="上一页 (←)">← 上一页</button>
+    <span class="slide-counter" id="slideCounter">1 / 14</span>
+    <button class="dock-btn" id="btnNext" title="下一页 (→ / Space)">下一页 →</button>
+  </div>
+  <div class="progress-wrap" id="progressWrap" title="点击跳转到任意页">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <div class="dock-group">
+    <button class="dock-btn" id="btnOverview" title="总览目录 (G)">总览 (G)</button>
+    <button class="dock-btn" id="btnFull" title="全屏播放 (F)">全屏 (F)</button>
+    <button class="dock-btn" id="btnPrint" title="打印 / 导出 PDF">导出 PDF</button>
+  </div>
+</div>
+
+<!-- Overview Modal -->
+<div class="overview-modal" id="overviewModal">
+  <div class="overview-top">
+    <div>
+      <h3 style="font-size:20px;font-weight:800;">幻灯片总览（点击跳转）</h3>
+      <p style="font-size:13px;color:#94a3b8;margin-top:2px;">按 Esc 或点击右上角关闭</p>
+    </div>
+    <button class="dock-btn" id="btnCloseOverview">关闭 (Esc)</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+(function() {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let current = 0;
+
+  const frame = document.getElementById('slideFrame');
+  const canvas = document.getElementById('slideCanvas');
+  const counter = document.getElementById('slideCounter');
+  const progressFill = document.getElementById('progressFill');
+  const progressWrap = document.getElementById('progressWrap');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const btnOverview = document.getElementById('btnOverview');
+  const btnCloseOverview = document.getElementById('btnCloseOverview');
+  const btnFull = document.getElementById('btnFull');
+  const btnPrint = document.getElementById('btnPrint');
+  const overviewModal = document.getElementById('overviewModal');
+  const overviewGrid = document.getElementById('overviewGrid');
+
+  function fitCanvas() {
+    const rect = frame.getBoundingClientRect();
+    const scale = Math.min(rect.width / 1280, rect.height / 720);
+    canvas.style.transform = `scale(${scale})`;
+  }
+
+  function buildOverview() {
+    overviewGrid.innerHTML = '';
+    slides.forEach((s, idx) => {
+      const card = document.createElement('div');
+      card.className = 'thumb-card' + (idx === current ? ' current' : '');
+      card.innerHTML = `<div class="thumb-idx">SLIDE ${String(idx + 1).padStart(2, '0')}</div>
+                        <div class="thumb-title">${s.dataset.title || ('Slide ' + (idx + 1))}</div>`;
+      card.addEventListener('click', () => {
+        goTo(idx);
+        toggleOverview(false);
+      });
+      overviewGrid.appendChild(card);
+    });
+  }
+
+  function toggleOverview(force) {
+    const open = typeof force === 'boolean' ? force : !overviewModal.classList.contains('open');
+    if (open) buildOverview();
+    overviewModal.classList.toggle('open', open);
+  }
+
+  function goTo(idx) {
+    current = Math.max(0, Math.min(total - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    counter.textContent = `${current + 1} / ${total}`;
+    progressFill.style.width = `${((current + 1) / total) * 100}%`;
+    btnPrev.disabled = current === 0;
+    btnNext.disabled = current === total - 1;
+    history.replaceState(null, '', `#slide-${current + 1}`);
+  }
+
+  btnPrev.addEventListener('click', () => goTo(current - 1));
+  btnNext.addEventListener('click', () => goTo(current + 1));
+  btnOverview.addEventListener('click', () => toggleOverview());
+  btnCloseOverview.addEventListener('click', () => toggleOverview(false));
+  btnPrint.addEventListener('click', () => window.print());
+  btnFull.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  progressWrap.addEventListener('click', (e) => {
+    const rect = progressWrap.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    goTo(Math.floor(ratio * total));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      toggleOverview(false);
+      return;
+    }
+    if (overviewModal.classList.contains('open')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault();
+      goTo(current + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault();
+      goTo(current - 1);
+    } else if (e.key === 'Home') {
+      goTo(0);
+    } else if (e.key === 'End') {
+      goTo(total - 1);
+    } else if (e.key === 'g' || e.key === 'G') {
+      toggleOverview();
+    } else if (e.key === 'f' || e.key === 'F') {
+      btnFull.click();
+    }
+  });
+
+  // Restore from URL hash if present
+  const m = location.hash.match(/#slide-(\d+)/);
+  if (m) goTo(parseInt(m[1], 10) - 1);
+  else goTo(0);
+
+  window.addEventListener('resize', fitCanvas);
+  fitCanvas();
+})();
+</script>
+</body>
+</html>

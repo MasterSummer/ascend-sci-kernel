@@ -11,19 +11,20 @@ tasks/
             ├── proto.yaml           # 华为 CANN Bench 标准算子原型（name, category, difficulty, inputs/outputs/attrs, schema）
             ├── golden.py            # 零外部依赖纯 PyTorch 参考实现（双入口：CANN-Bench `<op_name>`/`<op_name>_oracle` + ASK `get_inputs`/`golden_forward`/`self_test`）
             ├── cases.yaml           # 20 Public（CANN Bench 正交压力矩阵）+ 30 Hidden（NPUKernelBench 宽谱泛化）= 50 例
-            └── cases.csv            # 与 cases.yaml 中 20 条 public_cases 严格同步的扁平表格视图
+            ├── cases.csv            # 与 cases.yaml 中 20 条 public_cases 严格同步的扁平表格视图
+            └── provenance.yaml      # [v1.0 核心旗舰 30 题] 上游仓库、40 位 Commit SHA、真实源码路径/行号与 FP64 1:1 对拍误差记录
 ```
 
-## 已落地主线题规模统计（64 / 64 `Core_NPU_Native` 完成）
+## 已落地主线题规模统计（64 / 64 `Core_NPU_Native` 完成；30 / 64 完成 v1.0 源码 1:1 对拍）
 
-| 数学范式 (`math_category`) | L1 | L2 | L3 | L4 | L5 | 主线完成数 | 测例总数 (20P+30H) |
-| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **`M1_Spectral_FFT`** ★旗舰 1 | 0 | 2 | 8 | 4 | 1 | **15** | 750 |
-| **`M2_Autodiff_PDE_PINN`** ★旗舰 2 | 1 | 0 | 10 | 5 | 2 | **18** | 900 |
-| **`M3_Equivariant_Tensor`** | 1 | 2 | 1 | 4 | 1 | **9** | 450 |
-| **`M4_HighDim_SciAttention`** | 0 | 1 | 6 | 6 | 0 | **13** | 650 |
-| **`M5_Mesh_Particle_Sparse`** | 2 | 3 | 4 | 0 | 0 | **9** | 450 |
-| **合计（全部昇腾原生主线）** | **4** | **8** | **29** | **19** | **4** | **64** | **3,200** |
+| 数学范式 (`math_category`) | L1 | L2 | L3 | L4 | L5 | 主线完成数 | v1.0 `provenance.yaml` | 测例总数 (20P+30H) |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **`M1_Spectral_FFT`** ★旗舰 1 | 0 | 2 | 8 | 4 | 1 | **15** | **6** (40.0%) | 750 |
+| **`M2_Autodiff_PDE_PINN`** ★旗舰 2 | 1 | 0 | 10 | 5 | 2 | **18** | **9** (50.0%) | 900 |
+| **`M3_Equivariant_Tensor`** | 1 | 2 | 1 | 4 | 1 | **9** | **4** (44.4%) | 450 |
+| **`M4_HighDim_SciAttention`** | 0 | 1 | 6 | 6 | 0 | **13** | **9** (69.2%) | 650 |
+| **`M5_Mesh_Particle_Sparse`** | 2 | 3 | 4 | 0 | 0 | **9** | **2** (22.2%) | 450 |
+| **合计（全部昇腾原生主线）** | **4** | **8** | **29** | **19** | **4** | **64** | **30 (46.9%)** | **3,200** |
 
 > 注：`catalog/operators_v2.csv` 中另保留 **5 道强依赖 FP64 拓展题**（`Extended_FP64_Deferred`）当前暂缓落地；仅含 C/C++/CUDA 上游库的 **10 道算子** 已归档至 `catalog/operators_backlog_non_pytorch.csv`，不列入主基准。
 

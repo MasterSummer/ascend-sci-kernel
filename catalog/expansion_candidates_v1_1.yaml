@@ -1,0 +1,375 @@
+# ASK v1.1 Expansion Candidates Registry
+# Verified via 4-metric objective gate:
+#   1) OpenAlex real citations (>= 1,000 or >= 300/yr) OR PyPI 30-day downloads (>= 3,000)
+#   2) Active GitHub community (Issues/PRs >= 100 or active maintenance)
+#   3) Pure-PyTorch executable path (100% CANN-Bench compatible, permissive OSI license)
+#   4) Real gap vs Huawei CANN Bench Season 2 & ASK v1.0 (64 Core_NPU_Native ops)
+
+version: "1.1-candidates"
+usage_gate:
+  tier1_pypi_30d: 10000
+  tier2_pypi_30d: 3000
+  min_issues_prs: 100
+  classic_min_citations: 1000
+  classic_min_cites_per_year: 200
+
+existing_v1_audit_metadata:
+  # Supplements catalog/upstream_models_v1.yaml with PyPI package names & paper titles
+  # for automated auditing via scripts/audit_upstream_usage.py
+  neuraloperator:
+    pypi: neuraloperator
+    paper_query: "Fourier Neural Operator for Parametric Partial Differential Equations"
+  torch_harmonics:
+    pypi: torch-harmonics
+    paper_query: "Spherical Fourier Neural Operators: Learning Stable Dynamics on the Sphere"
+  fourcastnet:
+    pypi: null
+    paper_query: "FourCastNet: A Global Data-driven High-resolution Weather Model using Adaptive Fourier Neural Operators"
+  flash_fft_conv:
+    pypi: null
+    paper_query: "FlashFFTConv: Efficient Convolutions for Long Sequences with Tensor Cores"
+  safari_hyena:
+    pypi: null
+    paper_query: "Hyena Hierarchy: Towards Larger Convolutional Language Models"
+  torch_pme:
+    pypi: torch-pme
+    paper_query: "Fast and flexible long-range models for atomistic machine learning"
+  torchphysics:
+    pypi: torchphysics
+    paper_query: "TorchPhysics: A Python library for deep learning methods for partial differential equations"
+  folx:
+    pypi: folx
+    paper_query: "Forward Laplacian: A new computational framework for neural network-based variational Monte Carlo"
+  torchdiffeq:
+    pypi: torchdiffeq
+    paper_query: "Neural Ordinary Differential Equations"
+  mace:
+    pypi: mace-torch
+    paper_query: "MACE: Higher Order Equivariant Message Passing Neural Networks for Fast and Accurate Force Fields"
+  e3nn:
+    pypi: e3nn
+    paper_query: "e3nn: Euclidean Neural Networks"
+  fairchem:
+    pypi: fairchem-core
+    paper_query: "EquiformerV2: Improved Equivariant Transformer for Scaling to Higher-Degree Representations"
+  openfold:
+    pypi: null
+    paper_query: "Highly accurate protein structure prediction with AlphaFold"
+  boltz:
+    pypi: boltz
+    paper_query: "Accurate structure prediction of biomolecular interactions with AlphaFold 3"
+  transolver:
+    pypi: null
+    paper_query: "Transolver: A Fast Transformer Solver for PDEs on General Geometries"
+  aurora:
+    pypi: microsoft-aurora
+    paper_query: "A foundation model for the Earth system"
+  proteinmpnn:
+    pypi: null
+    paper_query: "Robust deep learning-based protein sequence design using ProteinMPNN"
+  caduceus:
+    pypi: null
+    paper_query: "Caduceus: Bi-Directional Equivariant Long-Range DNA Sequence Modeling"
+
+candidates:
+  # ---------------- Track A: Deepwave-like Differentiable Physics & Scientific Libraries ----------------
+  - id: deepwave
+    track: Deepwave_Like_Physics
+    domain: "Geophysics / Seismic / Ultrasound FWI"
+    repo: ar4/deepwave
+    pypi: deepwave
+    license: MIT
+    backend_type: "PyTorch + Hand-written CUDA/C"
+    proposed_ops:
+      - "fdtd_scalar_pml_wave_step (L3)"
+      - "staggered_elastic_wave_fwi_step (L4/L5)"
+    paper_query: null
+    rationale: "30.8k PyPI/30d despite 396★; official python_backend='eager' alongside .cu kernels; 10x-100x gap on Ascend NPU."
+
+  - id: torch_sim
+    track: Deepwave_Like_Physics
+    domain: "Atomistic MD / MLIP Engine"
+    repo: TorchSim/torch-sim
+    pypi: torch-sim-atomistic
+    license: MIT
+    backend_type: "Pure PyTorch (Batchable MD)"
+    proposed_ops:
+      - "batched_pbc_fire_relaxation_step (L2/L3)"
+    paper_query: "TorchSim: An efficient atomistic simulation engine in PyTorch"
+    rationale: "40.6k PyPI/30d, 704 issues/PRs; flagship 2025-2026 PyTorch-native batch MD engine."
+
+  - id: torchani
+    track: Deepwave_Like_Physics
+    domain: "Quantum Chemistry / Atomistic Potentials"
+    repo: aiqm/torchani
+    pypi: torchani
+    license: MIT
+    backend_type: "PyTorch + Hand-written CUDA (cuaev)"
+    proposed_ops:
+      - "ani_aev_radial_angular_symmetry (L3)"
+    paper_query: "TorchANI: A Free and Open Source PyTorch-Based Deep Learning Implementation of the ANI Neural Network Potentials"
+    rationale: "6.4k PyPI/30d, 723 issues/PRs; ships both pure-PyTorch AEV and hand-written cuaev CUDA kernel."
+
+  - id: geomloss
+    track: Deepwave_Like_Physics
+    domain: "Optimal Transport / Single-Cell / Physics"
+    repo: jeanfeydy/geomloss
+    pypi: geomloss
+    license: MIT
+    backend_type: "Pure PyTorch + KeOps CUDA"
+    proposed_ops:
+      - "sinkhorn_log_domain_ot (L3/L4)"
+    paper_query: "Interpolating between Optimal Transport and MMD using Sinkhorn Divergences"
+    rationale: "29.4k PyPI/30d; cross-domain workhorse for single-cell perturbation, climate & generative matching."
+
+  - id: pykeops
+    track: Deepwave_Like_Physics
+    domain: "Memory-Free N-Body / Kernel Reductions"
+    repo: getkeops/keops
+    pypi: pykeops
+    license: MIT
+    backend_type: "PyTorch + CUDA JIT"
+    proposed_ops:
+      - "tiled_nbody_symbolic_kernel_reduce (L4)"
+    paper_query: "Kernel Operations on the GPU, with Autodiff, without Memory Overflows"
+    rationale: "16.3k PyPI/30d, 456 issues/PRs; eliminates O(N^2) HBM wall in particle/point-cloud reductions."
+
+  - id: pypose
+    track: Deepwave_Like_Physics
+    domain: "Lie Groups / Differentiable Robotics & 3D Geometry"
+    repo: pypose/pypose
+    pypi: pypose
+    license: Apache-2.0
+    backend_type: "Pure PyTorch (PyTorch Ecosystem)"
+    proposed_ops:
+      - "se3_so3_lie_exp_log_jacobian (L2/L3)"
+    paper_query: "PyPose: A Library for Robot Learning with Physics-based Optimization"
+    rationale: "10.0k PyPI/30d, 560 issues/PRs; core SO(3)/SE(3) manifold primitive shared by robotics & RFdiffusion."
+
+  - id: deepinv
+    track: Deepwave_Like_Physics
+    domain: "Computational & Medical Imaging Inverse Problems"
+    repo: deepinv/deepinv
+    pypi: deepinv
+    license: BSD-3-Clause
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "differentiable_radon_fbp_ct (L3)"
+    paper_query: "DeepInverse: A Python package for solving imaging inverse problems with deep learning"
+    rationale: "4.8k PyPI/30d, 1,554 issues/PRs; active PyTorch standard for CT/MRI/deblurring inverse physics."
+
+  - id: torchkbnufft
+    track: Deepwave_Like_Physics
+    domain: "MRI Reconstruction / Radio Astronomy"
+    repo: mmuckley/torchkbnufft
+    pypi: torchkbnufft
+    license: MIT
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "pure_torch_kaiser_bessel_nufft (L4)"
+    paper_query: "TorchKbNufft: A High-Level, Hardware-Agnostic Non-Uniform Fast Fourier Transform"
+    rationale: "5.4k PyPI/30d; recovers NUFFT from CUDA-only backlog (cuFINUFFT) into pure-PyTorch CANN-Bench suite."
+
+  - id: phiflow
+    track: Deepwave_Like_Physics
+    domain: "Differentiable Fluid Dynamics (CFD)"
+    repo: tum-pbs/PhiFlow
+    pypi: phiflow
+    license: MIT
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "semi_lagrangian_mac_advection_3d (L3)"
+    paper_query: "Learning to Control PDEs with Differentiable Physics"
+    rationale: "3.1k PyPI/30d, 1,964★; flagship differentiable CFD solver."
+
+  - id: tad_dftd3
+    track: Deepwave_Like_Physics
+    domain: "Quantum Chemistry Dispersion Correction"
+    repo: dftd3/tad-dftd3
+    pypi: tad-dftd3
+    license: Apache-2.0
+    backend_type: "Pure PyTorch Autodiff"
+    proposed_ops:
+      - "dft_d3_bj_dispersion_pure_torch (L3)"
+    paper_query: "A consistent and accurate ab initio parametrization of density functional dispersion correction"
+    rationale: "3.1k PyPI/30d despite 28★ (core MLIP dependency); recovers DFT-D3 from Fortran backlog into pure PyTorch."
+
+  - id: torchsde
+    track: Deepwave_Like_Physics
+    domain: "Stochastic Differential Equations (SDE)"
+    repo: google-research/torchsde
+    pypi: torchsde
+    license: Apache-2.0
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "sde_milstein_adjoint_step (L5)"
+    paper_query: "Scalable Gradients for Stochastic Differential Equations"
+    rationale: "1.96M PyPI/30d; foundational SDE solver for diffusion & stochastic physics."
+
+  # ---------------- Track B: S/A-Tier Classic Landmark Models (Verified >= 1,000 Citations) ----------------
+  - id: nnunet
+    track: Classic_Landmark
+    domain: "3D Biomedical & Scientific Volumetric Imaging"
+    repo: MIC-DKFZ/nnUNet
+    pypi: nnunetv2
+    license: Apache-2.0
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "grouped_conv3d_transpose3d_sci (L3)"
+    paper_query: "nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation"
+    issues:
+      - "https://github.com/Ascend/pytorch/issues/52"
+      - "https://github.com/Ascend/pytorch/issues/85"
+    rationale: "15,232 OpenAlex cites, 234k PyPI/30d, 9,205★; directly hits Ascend/pytorch#52 & #85 ConvTranspose3d/Conv3d gaps."
+
+  - id: deepxde_deeponet
+    track: Classic_Landmark
+    domain: "Operator Learning / PDE Surrogates"
+    repo: lululxvi/deepxde
+    pypi: deepxde
+    license: LGPL-2.1
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "deeponet_branch_trunk_deriv (L3)"
+    paper_query: "Learning nonlinear operators via DeepONet based on the universal approximation theorem"
+    rationale: "7,684 OpenAlex cites (exceeds FNO 7,534), 7.8k PyPI/30d, 4,541★; twin pillar of Neural Operators."
+
+  - id: pykan
+    track: Classic_Landmark
+    domain: "Symbolic Physics & PDE Learning"
+    repo: KindXiaoming/pykan
+    pypi: pykan
+    license: MIT
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "kan_bspline_contraction (L3)"
+    paper_query: "KAN: Kolmogorov-Arnold Networks"
+    rationale: "5,270 OpenAlex cites, 8.4k PyPI/30d, 16,351★; 5x-10x custom kernel fusion speedup over eager PyTorch."
+
+  - id: scvi_tools
+    track: Classic_Landmark
+    domain: "Single-Cell Transcriptomics"
+    repo: scverse/scvi-tools
+    pypi: scvi-tools
+    license: BSD-3-Clause
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "scvi_zinb_likelihood_grad (L2)"
+    paper_query: "Deep generative modeling for single-cell transcriptomics"
+    rationale: "3,231 OpenAlex cites, 52.8k PyPI/30d (30x scGPT); fills single-cell biology gap."
+
+  - id: deepmd_kit_v3
+    track: Classic_Landmark
+    domain: "Molecular Dynamics / Materials MLIP"
+    repo: deepmodeling/deepmd-kit
+    pypi: deepmd-kit
+    license: LGPL-3.0
+    backend_type: "PyTorch v3 Backend + CUDA"
+    proposed_ops:
+      - "deepmd_se_e2_a_descriptor (L3)"
+    paper_query: "Deep Potential Molecular Dynamics: A Scalable Model with the Accuracy of Quantum Mechanics"
+    rationale: "2,835 OpenAlex cites, 2020 ACM Gordon Bell Prize, 2,113★; v3 adds official pure-PyTorch backend."
+
+  - id: rfdiffusion
+    track: Classic_Landmark
+    domain: "3D Generative Protein Design"
+    repo: RosettaCommons/RFdiffusion
+    pypi: null
+    license: BSD
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "se3_igso3_frame_diffusion_step (L3/L4)"
+    paper_query: "De novo design of protein structure and function with RFdiffusion"
+    rationale: "3,835 OpenAlex cites (1,278/yr), 3,172★; fills 3D generative diffusion gap."
+
+  - id: egnn
+    track: Classic_Landmark
+    domain: "3D Equivariant Molecules / Physics"
+    repo: vgsatorras/egnn
+    pypi: null
+    license: MIT
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "egnn_equivariant_coord_update (L3)"
+    paper_query: "E(n) Equivariant Graph Neural Networks"
+    rationale: "1,885 OpenAlex cites; ubiquitous lightweight E(n) equivariant baseline."
+
+  - id: enformer
+    track: Classic_Landmark
+    domain: "Long-Range Regulatory Genomics"
+    repo: lucidrains/enformer-pytorch
+    pypi: enformer-pytorch
+    license: MIT
+    backend_type: "Pure PyTorch"
+    proposed_ops:
+      - "enformer_relpos_dna_attention (L4)"
+    paper_query: "Effective gene expression prediction from sequence by integrating long-range interactions"
+    rationale: "1,915 OpenAlex cites (Nature Methods 2021); classic 200kb DNA multi-basis relative-pos attention."
+
+  # ---------------- Track C: Live GitHub Issue-Driven Gap Operators ----------------
+  - id: issue_ascend_stft
+    track: Issue_Driven_Gap
+    domain: "Seismic / Bio-Acoustics / EEG Time-Frequency"
+    repo: Ascend/pytorch
+    pypi: null
+    license: BSD-3-Clause
+    backend_type: "Ascend NPU Missing Op"
+    proposed_ops:
+      - "batched_stft_istft_windowed (L3)"
+    issues:
+      - "https://github.com/Ascend/pytorch/issues/194"
+    rationale: "Open Ascend/pytorch#194 reports missing aclnn kernels for torch.fft/stft/istft/hann_window."
+
+  - id: issue_fairchem_mole
+    track: Issue_Driven_Gap
+    domain: "Universal Atomistic Foundation Models (UMA)"
+    repo: facebookresearch/fairchem
+    pypi: fairchem-core
+    license: MIT
+    backend_type: "Launch-Bound Grouped GEMM"
+    proposed_ops:
+      - "batched_mole_mixture_of_linear_experts (L4)"
+    issues:
+      - "https://github.com/facebookresearch/fairchem/issues/2305"
+    rationale: "Open fairchem#2305: MOLE.forward loops per system causing A100 to run slower than RTX A2000."
+
+  - id: issue_physicsnemo_geotransolver
+    track: Issue_Driven_Gap
+    domain: "Industrial 3D CAD / Aerodynamics Meshes"
+    repo: NVIDIA/physicsnemo
+    pypi: nvidia-physicsnemo
+    license: Apache-2.0
+    backend_type: "Exact kNN + Local Geometry Encoding"
+    proposed_ops:
+      - "geotransolver_exact_knn_geometry_encoding (L3)"
+    issues:
+      - "https://github.com/NVIDIA/physicsnemo/issues/2456"
+    rationale: "Open physicsnemo#2456: hash-grid radius_search breaks permutation invariance in GeoTransolver."
+
+  - id: issue_torch_harmonics_s2attn
+    track: Issue_Driven_Gap
+    domain: "Global Weather / Spherical Geometry"
+    repo: NVIDIA/torch-harmonics
+    pypi: torch-harmonics
+    license: BSD-3-Clause
+    backend_type: "Spherical Geodesic Attention + Double Backward"
+    proposed_ops:
+      - "spherical_neighborhood_attention_s2 (L4)"
+    issues:
+      - "https://github.com/NVIDIA/torch-harmonics/issues/377"
+      - "https://github.com/NVIDIA/torch-harmonics/issues/430"
+    rationale: "torch-harmonics#377/#430: double backward gradient bug & missing non-CUDA path for NeighborhoodAttentionS2."
+
+  - id: issue_neuraloperator_gno
+    track: Issue_Driven_Gap
+    domain: "Irregular Geometry PDE Neural Operators (GINO)"
+    repo: neuraloperator/neuraloperator
+    pypi: neuraloperator
+    license: MIT
+    backend_type: "Chunked Graph Kernel Integral"
+    proposed_ops:
+      - "chunked_gno_integral_transform (L4)"
+    issues:
+      - "https://github.com/neuraloperator/neuraloperator/issues/726"
+      - "https://github.com/neuraloperator/neuraloperator/issues/740"
+    rationale: "Open neuraloperator#726/#740: GNO OOM & neighbor_search > 2^24 bug; needs Flash-style chunked message passing."
