@@ -64,7 +64,7 @@ existing_v1_audit_metadata:
   aurora:
     pypi: microsoft-aurora
     paper_query: "A foundation model for the Earth system"
-  proteinmpnn:
+  protein_mpnn:
     pypi: null
     paper_query: "Robust deep learning-based protein sequence design using ProteinMPNN"
   caduceus:

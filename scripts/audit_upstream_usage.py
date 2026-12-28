@@ -136,15 +136,19 @@ def classify_tier(rec: dict[str, Any]) -> str:
 def load_entries(scope: str) -> list[dict[str, Any]]:
     v1_cfg = yaml.safe_load((ROOT / "catalog" / "upstream_models_v1.yaml").read_text(encoding="utf-8"))
     exp_cfg = yaml.safe_load((ROOT / "catalog" / "expansion_candidates_v1_1.yaml").read_text(encoding="utf-8"))
-    v1_meta = exp_cfg.get("existing_v1_audit_metadata", {})
+    v1_meta = dict(exp_cfg.get("existing_v1_audit_metadata", {}))
+    # Also merge candidate metadata by id or repo so newly promoted v1.1 repos get PyPI & OpenAlex lookups
+    by_repo = {c["repo"]: c for c in exp_cfg.get("candidates", [])}
+    for c in exp_cfg.get("candidates", []):
+        v1_meta.setdefault(c["id"], {"pypi": c.get("pypi"), "paper_query": c.get("paper_query")})
 
     entries: list[dict[str, Any]] = []
     if scope in ("existing", "all"):
         for m in v1_cfg.get("models", []):
-            meta = v1_meta.get(m["id"], {})
+            meta = v1_meta.get(m["id"]) or by_repo.get(m["repo"], {})
             entries.append(
                 {
-                    "group": "v1.0_Pinned",
+                    "group": "v1.1_Pinned",
                     "id": m["id"],
                     "repo": m["repo"],
                     "pypi": meta.get("pypi"),

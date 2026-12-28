@@ -35,6 +35,7 @@ ascend-sci-kernel/
 ├── docs/
 │   ├── ask_overview.md                     # ★ ASK 一页式精简总览（Task / Case / Golden）
 │   ├── authority_quant_summary.md          # ★ 算子权威性量化背书报告（筛选漏斗、顶刊/OpenAlex 引用、PyPI 30天下载、1:1 对拍精度）
+│   ├── cpu_precision_and_alignment_audit.md# ★ 全量 82 题本机 CPU 三分区精度（1,752 测例 100% PASS）与上游 1:1 对齐审计总表
 │   ├── ask_operator_selection_slides.html  # ★ 14 页离线可播放 HTML PPT（v0.1 vs v1.0 算子遴选方法论与五维权威性背书，支持导出 PDF）
 │   ├── v1_pipeline_stage1_models.md        # ★ v1.0 业界四步流水线 Stage 1 报告（真实模型遴选、SHA 锁定、源码级 1:1 抽离规范）
 │   ├── design_report_v2.md                 # 综合设计总报告（遴选标准、来源查重、分类体系、纯 PyTorch 金标准方案）
@@ -49,7 +50,9 @@ ascend-sci-kernel/
 │   ├── eval_candidate.py                   # 官方口径 CPU/CUDA/Ascend NPU 评测器（默认关 HF32、compare:false、L2 flush + 事件计时）
 │   ├── export_cann_bench_suite.py          # 一键导出标准 CANN Bench 目录（level1..5 + suite_manifest.json），直连 SEAM
 │   ├── fetch_upstream_sources.py           # 按 catalog/upstream_models_v1.yaml 锁定 SHA 拉取上游真实 .py 源码并生成 SHA256 清单
-│   └── audit_upstream_usage.py             # ★ 实时验活脚本：拉取 GitHub / PyPI 30天下载 / OpenAlex 学术引用，量化验证仓库真实使用度
+│   ├── audit_upstream_usage.py             # ★ 实时验活脚本：拉取 GitHub / PyPI 30天下载 / OpenAlex 学术引用，量化验证仓库真实使用度
+│   ├── update_task_specs.py                # ★ 一键同步刷新全部 82 题 desc.md 统一规范（Track/来源/引用下载/纯 Torch 契约/三分区精度）
+│   └── audit_cpu_precision_and_alignment.py# ★ 本机全量 82 题 CPU 精度（CANN §4.4 + Direct）与上游 1:1 对齐自动化审计脚本
 ├── tasks/                                  # 82 道昇腾原生主线题（每题 5 件套 + 20 Public + 30 Hidden = 4,100 测例；48 道含 provenance.yaml）
 │   └── README.md                           # 82 题清单、CANN Bench 5 件套契约、provenance.yaml 与 SEAM 导出命令说明
 └── research/                               # v1 早期调研归档（历史记录）
