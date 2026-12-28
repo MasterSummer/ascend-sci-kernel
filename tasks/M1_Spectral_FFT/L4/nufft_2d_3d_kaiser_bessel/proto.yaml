@@ -1,0 +1,74 @@
+operator:
+  name: Nufft2d3dKaiserBessel
+  op_id: M1-L4-02
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L4
+  formula: |
+    grid_ft = fftn(zero_pad(image * scaling_coef, (grid_h, grid_w)), dim=(-2, -1), norm=norm)
+    tm = omega * (grid_size / (2 * pi));  base = 1 + floor(tm - numpoints / 2)
+    k_raw[b, c, m] = sum_{oh, ow in [0, J)} table_h[dist_h] * table_w[dist_w] * grid_ft[b, c, (base_h+oh)%Gh, (base_w+ow)%Gw]
+    kspace[b, c, m] = k_raw[b, c, m] * exp(i * (omega[b, 0, m] * (H//2) + omega[b, 1, m] * (W//2)))
+  description: torchkbnufft 2D Type-2 Kaiser-Bessel NUFFT 核心算子：空域去变迹缩放 + 过采样 2D FFT + 可分离 Kaiser-Bessel 查表非均匀插值 + 频移相位校正
+  shape_support: "image [B, C, H, W, 2], omega [B, 2, M], scaling_coef [H, W], table_h [J*L+1, 2], table_w [J*L+1, 2] -> kspace [B, C, M, 2]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: grid_h
+    type: int
+    description: 过采样 FFT 网格高度（0 表示默认 2*H）
+    default: 0
+    required: false
+  - name: grid_w
+    type: int
+    description: 过采样 FFT 网格宽度（0 表示默认 2*W）
+    default: 0
+    required: false
+  - name: numpoints
+    type: int
+    description: 每维 Kaiser-Bessel 插值邻域点数 J（torchkbnufft 默认 6）
+    default: 6
+    required: false
+  - name: table_oversamp
+    type: int
+    description: Kaiser-Bessel 查表过采样倍率 L（torchkbnufft 默认 1024）
+    default: 1024
+    required: false
+  - name: norm
+    type: str
+    description: 过采样 2D FFT 归一化模式（"ortho" 或 "none"）
+    default: ortho
+    required: false
+  inputs:
+  - name: image
+    description: 2D 复数空间图像批次（实虚打包 [..., 2]）
+    dtype:
+    - float32
+    shape: "[B, C, H, W, 2]"
+  - name: omega
+    description: 非均匀 k 空间轨迹坐标（弧度/体素，范围 [-pi, pi]）
+    dtype:
+    - float32
+    shape: "[B, 2, M]"
+  - name: scaling_coef
+    description: 空域 Kaiser-Bessel 去变迹缩放系数
+    dtype:
+    - float32
+    shape: "[H, W]"
+  - name: table_h
+    description: H 轴 1D Kaiser-Bessel 复数插值核查表（实虚打包）
+    dtype:
+    - float32
+    shape: "[J*L+1, 2]"
+  - name: table_w
+    description: W 轴 1D Kaiser-Bessel 复数插值核查表（实虚打包）
+    dtype:
+    - float32
+    shape: "[J*L+1, 2]"
+  outputs:
+  - name: kspace
+    description: 插值到非均匀 k 空间轨迹点上的复数频域样本（实虚打包）
+    dtype:
+    - float32
+    shape: "[B, C, M, 2]"
+  schema: nufft_2d_3d_kaiser_bessel(Tensor image, Tensor omega, Tensor scaling_coef, Tensor table_h, Tensor table_w, int grid_h=0, int grid_w=0, int numpoints=6, int table_oversamp=1024, str norm="ortho") -> Tensor kspace

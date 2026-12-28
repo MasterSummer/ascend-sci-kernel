@@ -1,0 +1,184 @@
+operator:
+  name: EgnnEquivariantCoordUpdate
+  op_id: M3-L3-04
+  math_category: M3_Equivariant_Tensor
+  category: SparseGraph
+  difficulty: L3
+  formula: |
+    coord_diff = coord[row] - coord[col]; radial = sum(coord_diff^2, dim=1, keepdim=True)
+    if normalize: coord_diff = coord_diff / (sqrt(radial).detach() + epsilon)
+    m_ij = SiLU(Linear(SiLU(Linear([h[row], h[col], radial, edge_attr])))) [* Sigmoid(Linear(m_ij)) if use_attention]
+    w_ij = [Tanh](Linear_nobias(SiLU(Linear(m_ij))))
+    coord_out = coord + segment_agg_{row}(coord_diff * w_ij, mode=coords_agg)
+    h_out = Linear(SiLU(Linear([h, segment_sum_{row}(m_ij)]))) [+ h if residual]
+  description: E(n) 等变图卷积层（EGNN E_GCL）消息传递、等变坐标更新与节点残差更新融合算子
+  shape_support: "h [N, H_in], coord [N, D_x], edge_index [2, E], edge_attr [E, D_e], h_out [N, H_out], coord_out [N, D_x]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: coords_agg
+    type: string
+    description: 坐标位移聚合方式（mean | sum）
+    default: mean
+    required: false
+  - name: normalize
+    type: bool
+    description: 是否将相对位移向量除以欧氏范数 + epsilon
+    default: false
+    required: false
+  - name: use_tanh
+    type: bool
+    description: 是否在坐标标量权重输出后施加 Tanh 限幅
+    default: false
+    required: false
+  - name: residual
+    type: bool
+    description: 节点特征更新是否启用残差连接（要求 H_out == H_in）
+    default: true
+    required: false
+  - name: use_attention
+    type: bool
+    description: 是否在边特征上启用 Sigmoid 注意力门控
+    default: false
+    required: false
+  - name: epsilon
+    type: float
+    description: 坐标归一化防除零常数
+    default: 1.0e-08
+    required: false
+  inputs:
+  - name: h
+    description: 输入节点不变标量特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H_in]"
+  - name: coord
+    description: 输入节点 n 维等变坐标
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, D_x]"
+  - name: edge_index
+    description: 有向边索引 [row, col]，row 为接收/聚合目标节点
+    dtype:
+    - int64
+    shape: "[2, E]"
+  - name: edge_attr
+    description: 边不变特征向量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, D_e]"
+  - name: w_edge1
+    description: 边 MLP 第一层线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid, 2*H_in + 1 + D_e]"
+  - name: b_edge1
+    description: 边 MLP 第一层偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid]"
+  - name: w_edge2
+    description: 边 MLP 第二层线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid, H_hid]"
+  - name: b_edge2
+    description: 边 MLP 第二层偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid]"
+  - name: w_coord1
+    description: 坐标 MLP 第一层线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid, H_hid]"
+  - name: b_coord1
+    description: 坐标 MLP 第一层偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid]"
+  - name: w_coord2
+    description: 坐标 MLP 输出层无偏置线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[1, H_hid]"
+  - name: w_node1
+    description: 节点 MLP 第一层线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid, H_in + H_hid]"
+  - name: b_node1
+    description: 节点 MLP 第一层偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_hid]"
+  - name: w_node2
+    description: 节点 MLP 第二层线性权重
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_out, H_hid]"
+  - name: b_node2
+    description: 节点 MLP 第二层偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H_out]"
+  - name: w_att
+    description: 边注意力门控线性权重（use_attention=True 时生效）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[1, H_hid]"
+  - name: b_att
+    description: 边注意力门控偏置（use_attention=True 时生效）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[1]"
+  outputs:
+  - name: h_out
+    description: 更新后的节点不变标量特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, H_out]"
+  - name: coord_out
+    description: 更新后的节点 n 维等变坐标
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N, D_x]"
+  schema: egnn_equivariant_coord_update(Tensor h, Tensor coord, Tensor edge_index, Tensor edge_attr, Tensor w_edge1, Tensor b_edge1, Tensor w_edge2, Tensor b_edge2, Tensor w_coord1, Tensor b_coord1, Tensor w_coord2, Tensor w_node1, Tensor b_node1, Tensor w_node2, Tensor b_node2, Tensor w_att, Tensor b_att, string coords_agg="mean", bool normalize=false, bool use_tanh=false, bool residual=true, bool use_attention=false, float epsilon=1e-08) -> (Tensor h_out, Tensor coord_out)

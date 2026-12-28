@@ -1,0 +1,15 @@
+upstream_repo: lululxvi/deepxde
+commit_sha: 01a6e087953a2587313c42b4805a0ddcd42df1b5
+source_file: deepxde/nn/pytorch/deeponet.py
+source_sha256: 1a745a5756b4be3becb0ec5955f57f63070fca698ab496481fb678b8a21a796d
+symbol: DeepONetCartesianProd (merge_branch_trunk, forward)
+license: LGPL-2.1
+extraction_notes: >
+  Extracted DeepONetCartesianProd.merge_branch_trunk (torch.einsum("bi,ni->bn", x_func, x_loc) + bias)
+  together with 2-layer branch FNN, 2-layer trunk FNN with final trunk activation (matching DeepXDE
+  SingleOutputStrategy / PODDeepONet convention), and spatial 1st & 2nd derivatives w.r.t. trunk
+  coordinates (du/dx and laplacian(u)) using factorized trunk torch.autograd.grad (create_graph=False
+  during inference, create_graph=True when parameter grads are requested). Matches upstream
+  DeepONetCartesianProd forward to 0.0 and brute-force per-batch autograd derivatives to 2.22e-15 in FP64.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 2.220446e-15

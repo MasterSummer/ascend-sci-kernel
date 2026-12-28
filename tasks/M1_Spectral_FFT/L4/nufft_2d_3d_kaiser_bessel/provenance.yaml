@@ -1,0 +1,26 @@
+upstream_repo: https://github.com/mmuckley/torchkbnufft
+commit_sha: bda32abfeb2d9f20945f0b7dfbdd13410547e000
+source_file: torchkbnufft/functional/nufft.py
+source_sha256: e1e193d4b16c41764379b4090fd47e50523ee9f11617823b4c25123c11bfc3c1
+supporting_files:
+  - path: torchkbnufft/_nufft/interp.py
+    sha256: f13faac019aaef1bf32e6091ecbc2da5f0fab8cfaa6c95f272b56be57d201e39
+  - path: torchkbnufft/_nufft/utils.py
+    sha256: 71277f3e143dcdc554475a7c986ddfb4dbf70dd8b00ef5d4b1ba04c4c63e0ed1
+  - path: torchkbnufft/_nufft/fft.py
+    sha256: e298628f8e5d2bf65dcff1d24b423d868834a36b4f1b47f58711008aee6a0e06
+  - path: torchkbnufft/_math.py
+    sha256: 97d0e3852ccab92830a13918829545be781774a2d21b44fc48be6edebbbbade1
+symbol: kb_table_nufft, fft_and_scale, table_interp_one_batch, calc_coef_and_indices, build_table, compute_scaling_coefs
+license: MIT
+extraction_notes: |
+  Extracted line-by-line from mmuckley/torchkbnufft 2D Type-2 table-interpolated
+  Kaiser-Bessel NUFFT (`kb_table_nufft` = `fft_and_scale` + `table_interp_one_batch`).
+  Pure PyTorch without scipy/numpy: order=0 Kaiser-Bessel scaling coefficients and
+  1D interpolation tables in `get_inputs` use exact closed-form `torch.special.i0`
+  and `sinh(b)/b` / `sin(g)/g` (matching `scipy.special.iv(0, alpha)` and
+  `scipy.special.jv(0.5, z) / z^0.5` to < 2e-14). Forward interpolation uses explicit
+  real/imag channel arithmetic (zero complex matmul) and separable 2D accumulation
+  matching upstream `kb_table_nufft` to 4.06e-14 in FP64.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 4.063416e-14

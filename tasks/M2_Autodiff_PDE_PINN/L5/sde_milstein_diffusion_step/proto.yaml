@@ -1,0 +1,91 @@
+operator:
+  name: SdeMilsteinDiffusionStep
+  op_id: M2-L5-03
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L5
+  formula: |
+    For s = 0 .. S-1:
+      f = W_f2 @ sigma(W_f1 @ y + b_f1) + b_f2
+      g_i(y_i) = sum_r W_g2[i,r] * sigma(W_g1[i,r] * y_i + b_g1[i,r]) + b_g2[i]
+      g'_i(y_i) = dg_i / dy_i
+      v = dW[s]^2 - dt (ito) | dW[s]^2 (stratonovich)
+      y = y + f * dt + g * dW[s] + 0.5 * g * g' * v
+  description: 多步对角噪声 Itô/Stratonovich Milstein 随机微分方程融合积分算子（MLP 漂移 + 逐维 MLP 扩散及解析导数 g'，源自 torchsde）
+  shape_support: "y0 [B, D], dW [S, B, D], w_f1 [H_f, D], b_f1 [H_f], w_f2 [D, H_f], b_f2 [D], w_g1 [D, H_g], b_g1 [D, H_g], w_g2 [D, H_g], b_g2 [D] -> y_final [B, D]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: dt
+    type: float
+    description: Milstein 单步时间步长
+    default: 0.01
+    required: false
+  - name: sde_type
+    type: string
+    description: 随机微积分类型（ito | stratonovich）
+    default: ito
+    required: false
+  - name: activation
+    type: string
+    description: 漂移与扩散网络激活函数类型（tanh | silu | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: y0
+    description: 初始随机状态张量 y(t0)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  - name: dW
+    description: 预采样布朗运动增量序列 [S, B, D]
+    dtype:
+    - float32
+    shape: "[S, B, D]"
+  - name: w_f1
+    description: 漂移网络第一层权重
+    dtype:
+    - float32
+    shape: "[H_f, D]"
+  - name: b_f1
+    description: 漂移网络第一层偏置
+    dtype:
+    - float32
+    shape: "[H_f]"
+  - name: w_f2
+    description: 漂移网络第二层权重
+    dtype:
+    - float32
+    shape: "[D, H_f]"
+  - name: b_f2
+    description: 漂移网络第二层偏置
+    dtype:
+    - float32
+    shape: "[D]"
+  - name: w_g1
+    description: 对角扩散网络第一层权重
+    dtype:
+    - float32
+    shape: "[D, H_g]"
+  - name: b_g1
+    description: 对角扩散网络第一层偏置
+    dtype:
+    - float32
+    shape: "[D, H_g]"
+  - name: w_g2
+    description: 对角扩散网络第二层权重
+    dtype:
+    - float32
+    shape: "[D, H_g]"
+  - name: b_g2
+    description: 对角扩散网络第二层偏置
+    dtype:
+    - float32
+    shape: "[D]"
+  outputs:
+  - name: y_final
+    description: S 步 Milstein 积分终端状态 y(t_S)
+    dtype:
+    - float32
+    shape: "[B, D]"
+  schema: sde_milstein_diffusion_step(Tensor y0, Tensor dW, Tensor w_f1, Tensor b_f1, Tensor w_f2, Tensor b_f2, Tensor w_g1, Tensor b_g1, Tensor w_g2, Tensor b_g2, float dt=0.01, string sde_type="ito", string activation="tanh") -> Tensor y_final

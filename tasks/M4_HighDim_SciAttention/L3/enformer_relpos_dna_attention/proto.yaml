@@ -1,0 +1,108 @@
+operator:
+  name: EnformerRelposDnaAttention
+  op_id: M4-L3-07
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L3
+  formula: |
+    Q = (x @ w_q^T).reshape(B, N, H, D_k).permute(0, 2, 1, 3) * D_k**-0.5
+    K, V = (x @ w_k^T), (x @ w_v^T) reshaped to [B, H, N, D_k/D_v]
+    P = get_positional_embed(N, R)  # [2N-1, R] = [sym, sign(d)*sym] of (exp, central_mask, gamma)
+    rel_K = (P @ w_rel_k^T).reshape(2N-1, H, D_k).permute(1, 0, 2)
+    logits = einsum('bhid,bhjd->bhij', Q + rel_content_bias, K) + relative_shift(einsum('bhid,hjd->bhij', Q + rel_pos_bias, rel_K))
+    out = (softmax(logits, dim=-1) @ V).permute(0, 2, 1, 3).reshape(B, N, H*D_v) @ w_out^T + b_out
+  description: Enformer (`modeling_enformer.py`) DNA 长序列多基函数相对位置自注意力（指数/中心掩码/Gamma 对称与反对称位置基 + 内容/位置偏置 + Toeplitz relative_shift）
+  shape_support: "x [B, N, D_in], w_q/w_k [H*D_k, D_in], w_v [H*D_v, D_in], w_rel_k [H*D_k, R], rel_content_bias/rel_pos_bias [1, H, 1, D_k], w_out [D_in, H*D_v], b_out [D_in] -> out [B, N, D_in] (R % 6 == 0)"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: heads
+    type: int
+    description: 多头注意力头数 H
+    default: 8
+    required: false
+  - name: min_half_life
+    type: float
+    description: 指数衰减位置基的最小半衰期对数底指数（Enformer 默认 3.0）
+    default: 3.0
+    required: false
+  - name: gamma_eps
+    type: float
+    description: Gamma 位置基归一化平滑常数（Enformer 默认 1e-8）
+    default: 1.0e-08
+    required: false
+  inputs:
+  - name: x
+    description: 输入 DNA 序列表示张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, D_in]"
+  - name: w_q
+    description: 查询线性投影权重 (to_q)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H*D_k, D_in]"
+  - name: w_k
+    description: 键线性投影权重 (to_k)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H*D_k, D_in]"
+  - name: w_v
+    description: 值线性投影权重 (to_v)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H*D_v, D_in]"
+  - name: w_rel_k
+    description: 相对位置基投影权重 (to_rel_k，输入维 R 须为 6 的倍数)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[H*D_k, R]"
+  - name: rel_content_bias
+    description: 内容打分可学习查询偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[1, H, 1, D_k]"
+  - name: rel_pos_bias
+    description: 相对位置打分可学习查询偏置
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[1, H, 1, D_k]"
+  - name: w_out
+    description: 多头输出线性投影权重 (to_out.weight)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D_in, H*D_v]"
+  - name: b_out
+    description: 多头输出线性投影偏置 (to_out.bias)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[D_in]"
+  outputs:
+  - name: out
+    description: 经多基函数相对位置自注意力聚合后的输出表示
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, N, D_in]"
+  schema: enformer_relpos_dna_attention(Tensor x, Tensor w_q, Tensor w_k, Tensor w_v, Tensor w_rel_k, Tensor rel_content_bias, Tensor rel_pos_bias, Tensor w_out, Tensor b_out, int heads=8, float min_half_life=3.0, float gamma_eps=1e-8) -> Tensor out

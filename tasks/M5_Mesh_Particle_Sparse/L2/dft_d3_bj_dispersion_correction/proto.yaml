@@ -1,0 +1,69 @@
+operator:
+  name: DftD3BjDispersionCorrection
+  op_id: M5-L2-02
+  math_category: M5_Mesh_Particle_Sparse
+  category: ParticleForce
+  difficulty: L2
+  formula: |
+    r0_ij = sqrt(c8_ij / c6_ij),  R_bj = a1 * r0_ij + a2
+    t_n(r) = 1 / (r^n + R_bj^n) = f_damp(r, n) / r^n,  n in {6, 8}
+    atom_energy_i = -0.5 * sum_{j!=i, r<=cutoff} (s6 * c6_ij * t6 + s8 * c8_ij * t8)
+    forces_i = -sum_{j!=i, r<=cutoff} (6*s6*c6_ij*r^4*t6^2 + 8*s8*c8_ij*r^6*t8^2) * (r_i - r_j)
+  description: DFT-D3(BJ) 成对 Becke-Johnson 有理阻尼范德华色散能量与解析保守力融合算子
+  shape_support: "pos [B, N, 3], c6 [B, N, N], c8 [B, N, N] -> atom_energy [B, N], forces [B, N, 3]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: s6
+    type: float
+    description: C6 项标度因子 s6
+    default: 1.0
+    required: false
+  - name: s8
+    type: float
+    description: C8 项标度因子 s8
+    default: 0.78981345
+    required: false
+  - name: a1
+    type: float
+    description: Becke-Johnson 阻尼斜率参数 a1
+    default: 0.49484001
+    required: false
+  - name: a2
+    type: float
+    description: Becke-Johnson 阻尼截距参数 a2（Bohr）
+    default: 5.73083694
+    required: false
+  - name: cutoff
+    type: float
+    description: 实空间截断半径 cutoff（Bohr）
+    default: 60.0
+    required: false
+  inputs:
+  - name: pos
+    description: 原子三维坐标（Bohr）
+    dtype:
+    - float32
+    shape: "[B, N, 3]"
+  - name: c6
+    description: 对称原子对 C6 色散系数矩阵
+    dtype:
+    - float32
+    shape: "[B, N, N]"
+  - name: c8
+    description: 对称原子对 C8 色散系数矩阵
+    dtype:
+    - float32
+    shape: "[B, N, N]"
+  outputs:
+  - name: atom_energy
+    description: 每原子两体 DFT-D3(BJ) 色散能量（Hartree）
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: forces
+    description: 每原子解析保守色散力 -dE/dr（Hartree/Bohr）
+    dtype:
+    - float32
+    shape: "[B, N, 3]"
+  schema: dft_d3_bj_dispersion_correction(Tensor pos, Tensor c6, Tensor c8, float s6=1.0, float s8=0.78981345, float a1=0.49484001, float a2=5.73083694, float cutoff=60.0) -> (Tensor atom_energy, Tensor forces)

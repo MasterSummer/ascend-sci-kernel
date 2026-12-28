@@ -1,0 +1,18 @@
+upstream_repo: KindXiaoming/pykan
+commit_sha: ecde4ec3274d3bef1ad737479cf126aed38ab530
+source_file: kan/KANLayer.py
+source_sha256: fd1a408b0ee0a8b83eefcde193b30f7323c52172a72e21280e15430cc6742b8d
+companion_sources:
+  - source_file: kan/spline.py
+    source_sha256: 16443d4b5e14b7096d585fbd2b32a6f26d142f3b0556428a0ac9845b8563a8a0
+    symbol: B_batch, coef2curve, extend_grid
+symbol: KANLayer.forward, B_batch, coef2curve
+license: MIT
+extraction_notes: >
+  Line-by-line extraction of KindXiaoming/pykan kan/spline.py (B_batch Cox-de Boor recursion with
+  torch.nan_to_num degenerate-grid guard, coef2curve einsum, extend_grid) and kan/KANLayer.py
+  (KANLayer.forward: scale_base * base_fun(x) + scale_sp * spline, elementwise mask, sum over in_dim).
+  Matches upstream KANLayer.forward bit-for-bit (0.0 max abs error in FP64) across k in {1, 2, 3, 4},
+  uniform and non-uniform grids, sparse masks, and base_fun in {silu, tanh, identity}.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

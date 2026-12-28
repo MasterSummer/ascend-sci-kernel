@@ -1,0 +1,14 @@
+upstream_repo: vgsatorras/egnn
+commit_sha: e9ca6c0c3e1d30a7598efbd66034121b4af8dccc
+source_file: models/egnn_clean/egnn_clean.py
+source_sha256: 9a403177d38840427162fb4d40b670fbb820386b3a10e5030bdf62b6a949a5f4
+symbol: E_GCL.forward / coord2radial / edge_model / coord_model / node_model / unsorted_segment_sum / unsorted_segment_mean
+license: MIT
+extraction_notes: >
+  Extracted `E_GCL.forward` line-by-line from `models/egnn_clean/egnn_clean.py` into pure
+  functional PyTorch (SiLU edge_mlp, optional Sigmoid att_mlp, bias-free output coord_mlp
+  with optional Tanh, unsorted_segment_sum/mean aggregation, residual node_mlp, and optional
+  detached radial normalization). Verified bit-exact 1:1 in FP64 directly against upstream
+  `E_GCL` across all flag combinations.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

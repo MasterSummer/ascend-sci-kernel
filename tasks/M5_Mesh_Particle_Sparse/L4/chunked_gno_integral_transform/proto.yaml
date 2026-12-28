@@ -1,0 +1,95 @@
+operator:
+  name: ChunkedGnoIntegralTransform
+  op_id: M5-L4-03
+  math_category: M5_Mesh_Particle_Sparse
+  category: GraphNeuralOperator
+  difficulty: L4
+  formula: |
+    For each edge e in [splits[i], splits[i+1]), j = neighbors_index[e]:
+      z_e = [y[j], x[i]] (or [y[j], x[i], f_y[j]] for nonlinear modes)
+      k_e = Linear2(GELU(Linear1(z_e)))
+      m_e = (k_e * f_y[j] if linear/nonlinear else k_e) * (edge_weights[e] if use_weights else 1)
+    out[i] = segment_csr_reduce(m_e, splits, reduction="sum" if use_weights else reduction)
+  description: NeuralOperator 分块流式图神经算子（GNO）CSR 邻域核积分变换算子（防 OOM 边分块）
+  shape_support: "y [N, d_y], x [M, d_x], f_y [N, C_in], neighbors_index [E], neighbors_row_splits [M+1], edge_weights [E], w1 [H, d_mlp_in], b1 [H], w2 [C_out, H], b2 [C_out] -> out [M, C_out]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: transform_type
+    type: string
+    description: GNO 核积分类型（linear / linear_kernelonly / nonlinear / nonlinear_kernelonly）
+    default: linear
+    required: false
+  - name: reduction
+    type: string
+    description: 无权重时的 CSR 分段归约方式（sum / mean）
+    default: sum
+    required: false
+  - name: use_weights
+    type: bool
+    description: 是否乘以边求积权重 edge_weights（启用时强制使用 sum 归约）
+    default: false
+    required: false
+  - name: chunk_size
+    type: int
+    description: 边维分块大小（防大边集 OOM）
+    default: 4096
+    required: false
+  inputs:
+  - name: y
+    description: 源网格节点坐标
+    dtype:
+    - float32
+    shape: "[N, d_y]"
+  - name: x
+    description: 目标查询节点坐标
+    dtype:
+    - float32
+    shape: "[M, d_x]"
+  - name: f_y
+    description: 源网格节点输入函数特征
+    dtype:
+    - float32
+    shape: "[N, C_in]"
+  - name: neighbors_index
+    description: CSR 格式邻域源节点索引
+    dtype:
+    - int64
+    shape: "[E]"
+  - name: neighbors_row_splits
+    description: CSR 格式目标节点行指针偏移
+    dtype:
+    - int64
+    shape: "[M + 1]"
+  - name: edge_weights
+    description: 每条边的数值求积权重
+    dtype:
+    - float32
+    shape: "[E]"
+  - name: w1
+    description: 核通道 MLP 第一层权重矩阵
+    dtype:
+    - float32
+    shape: "[H, d_mlp_in]"
+  - name: b1
+    description: 核通道 MLP 第一层偏置
+    dtype:
+    - float32
+    shape: "[H]"
+  - name: w2
+    description: 核通道 MLP 第二层权重矩阵
+    dtype:
+    - float32
+    shape: "[C_out, H]"
+  - name: b2
+    description: 核通道 MLP 第二层偏置
+    dtype:
+    - float32
+    shape: "[C_out]"
+  outputs:
+  - name: out
+    description: 目标查询节点上的核积分输出函数
+    dtype:
+    - float32
+    shape: "[M, C_out]"
+  schema: chunked_gno_integral_transform(Tensor y, Tensor x, Tensor f_y, Tensor neighbors_index, Tensor neighbors_row_splits, Tensor edge_weights, Tensor w1, Tensor b1, Tensor w2, Tensor b2, str transform_type='linear', str reduction='sum', bool use_weights=False, int chunk_size=4096) -> Tensor out

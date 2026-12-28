@@ -1,0 +1,50 @@
+operator:
+  name: DifferentiableRadonFbpCt
+  op_id: M1-L3-10
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    x_in = pad_to_diag(x) if not circle else x * disk_mask
+    sinogram = grid_sample(x_in, rot_grids(angles)).sum(dim=2).reshape(B, C, A, N_det).transpose(-2, -1)
+    sino_filt = irfft(rfft(pad(sinogram, P), dim=-2) * (2 * rfft(ram_lak_kernel(P))), dim=-2)[:, :, :N_det, :]
+    reco = grid_sample(sino_filt, bp_grids(angles)).reshape(B, C, N_det, A, N_det).sum(dim=-2)
+    fbp_recon = crop_or_mask(reco) * (pi / (2 * A))
+  description: deepinv 平行束 CT 可微物理正反演算子：Radon 双线性旋转正向投影 + Ram-Lak FFT 斜坡滤波 + 滤波反投影（FBP）重构
+  shape_support: "x [B, C, W, W], angles [A] -> sinogram [B, C, N_det, A], fbp_recon [B, C, W, W] (N_det = W if circle else ceil(sqrt(2)*W))"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: circle
+    type: bool
+    description: 若为 true 则将正反演限制在内切圆内（不扩展对角线尺寸）；否则零填充至 ceil(sqrt(2)*W)
+    default: false
+    required: false
+  - name: fbp_interpolate_boundary
+    type: bool
+    description: 当 circle=false 时，是否按 deepinv Tomography.fbp 裁去外圈 2 像素并用 replicate 填充抑制边界条纹
+    default: false
+    required: false
+  inputs:
+  - name: x
+    description: 2D 正方形断层图像批次
+    dtype:
+    - float32
+    shape: "[B, C, W, W]"
+  - name: angles
+    description: 平行束扫描投影角度序列（单位：度）
+    dtype:
+    - float32
+    shape: "[A]"
+  outputs:
+  - name: sinogram
+    description: 平行束 Radon 正向投影正弦图
+    dtype:
+    - float32
+    shape: "[B, C, N_det, A]"
+  - name: fbp_recon
+    description: 经 Ram-Lak 斜坡滤波与反投影得到的 FBP 重构图像
+    dtype:
+    - float32
+    shape: "[B, C, W, W]"
+  schema: differentiable_radon_fbp_ct(Tensor x, Tensor angles, bool circle=false, bool fbp_interpolate_boundary=false) -> (Tensor sinogram, Tensor fbp_recon)

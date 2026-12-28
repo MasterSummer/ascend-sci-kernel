@@ -1,0 +1,16 @@
+upstream_repo: scverse/scvi-tools
+commit_sha: 71fb046aa292ac4082c9cea752fee95e8176f5d1
+source_file: src/scvi/distributions/_negative_binomial.py
+source_sha256: 018804d31fe0a95283cdd0d03f60608a1d7bcacc3642560a4bfa04dd4055e7db
+symbol: log_zinb_positive + _log_nb_rates
+license: BSD-3-Clause
+extraction_notes: >
+  Extracted line-by-line from `src/scvi/distributions/_negative_binomial.py`
+  (`_log_nb_rates` lines 74-92, `log_zinb_positive` lines 103-163), using single-ratio
+  `-log1p(mu / (theta + eps))` and `-log1p(theta / (mu + eps))` stabilization (scvi-tools#4086),
+  `softplus(-pi)`, zero-count `softplus(-pi + theta * log_theta_rate) - softplus(-pi)` branch,
+  and non-zero `lgamma(x + theta) - lgamma(theta) - lgamma(x + 1)` branch, together with exact
+  analytical partial derivatives `(grad_mu, grad_theta, grad_pi)` via `digamma` and cancellation-free
+  sigmoid differences. Verified 1:1 in FP64 against `log_zinb_positive` and `torch.autograd.grad`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.110e-15

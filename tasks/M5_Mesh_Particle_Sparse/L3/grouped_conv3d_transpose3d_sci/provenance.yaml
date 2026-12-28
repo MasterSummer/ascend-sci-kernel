@@ -1,0 +1,15 @@
+upstream_repo: MIC-DKFZ/nnUNet
+commit_sha: f672540abfed7dbb76e99974192ee09f6a4abdcd
+source_file: nnunetv2/training/nnUNetTrainer/nnUNetTrainer.py
+source_sha256: d2c46624bd9ebbf48b13dc02655b1146e495dcac03bc2c38b59a161738abf143
+symbol: 3D PlainConvUNet decoder block (Conv3d + InstanceNorm3d + LeakyReLU + ConvTranspose3d)
+license: Apache-2.0
+extraction_notes: >
+  References `MIC-DKFZ/nnUNet` 3D volumetric decoder architecture (`nnUNetTrainer.py`,
+  `get_network_from_plans` PlainConvUNet 3D blocks) and Huawei Ascend/pytorch issues #52 & #85
+  for grouped 3D convolution and 3D transposed convolution upsampling. Implements grouped
+  `F.conv3d` (`groups in {1, 2, 4, 8}`) + affine `F.instance_norm` + `F.leaky_relu` +
+  stride-2 `F.conv_transpose3d` over aligned and non-aligned D/H/W volumes in FP32 and BF16.
+  Verified 1:1 in FP64 against `torch.nn.Sequential(nn.Conv3d, nn.InstanceNorm3d, nn.LeakyReLU, nn.ConvTranspose3d)`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

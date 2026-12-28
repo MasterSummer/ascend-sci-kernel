@@ -1,0 +1,18 @@
+upstream_repo: ar4/deepwave
+commit_sha: 9b4e62cf80e880dcd000b625abcb4703df256734
+source_file: src/deepwave/scalar.py; src/deepwave/_regular_grid.py
+source_sha256: 68b90b7303c2eaad0558be0d4b9405339c026685b35e81685acb2fac8982c8c0
+symbol: _forward_step + scalar_python + diffy1/diffx1/diffy2/diffx2
+license: MIT
+extraction_notes: >
+  Extracted line-by-line from `src/deepwave/scalar.py` (`_forward_step` lines 3143-3195,
+  `scalar_python` eager backend loop lines 3425-3450, sha256
+  68b90b7303c2eaad0558be0d4b9405339c026685b35e81685acb2fac8982c8c0) and
+  `src/deepwave/_regular_grid.py` (`diffy1`, `diffx1`, `diffy2`, `diffx2`, `set_pml_profiles`,
+  sha256 9a4192aa07b7bd1e4f89f68b72bea3f0b40a5cd6eb8a8ed7f41c5c2d70b1b098).
+  Covers 2nd/4th/6th/8th-order central spatial FD stencils (focus on 4th & 8th order),
+  2D CPML auxiliary fields (`psi_y`, `psi_x`, `zeta_y`, `zeta_x`) with 1D profiles
+  (`ay`, `by`, `ax`, `bx`), receiver gather, and source scatter_add over `n_steps`.
+  Verified 1:1 in FP64 against `scalar.py` eager backend for accuracy=4 and accuracy=8.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 8.882e-16

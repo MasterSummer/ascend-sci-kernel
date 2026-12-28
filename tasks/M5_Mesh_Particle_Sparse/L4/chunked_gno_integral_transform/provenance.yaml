@@ -1,0 +1,18 @@
+upstream_repo: neuraloperator/neuraloperator
+commit_sha: a6648eeeb60fe0837f2d7d021517a945a159a0c8
+source_file: neuralop/layers/integral_transform.py; neuralop/layers/gno_block.py
+source_sha256: a8dce281f3a679e7ed908bfea9325be684d011a8dd6d2b7f41a7550764fe7cc4
+symbol: IntegralTransform.forward
+license: MIT
+extraction_notes: >
+  Extracted line-by-line from `neuralop/layers/integral_transform.py` (`IntegralTransform.forward`,
+  lines 163-227, sha256 a8dce281f3a679e7ed908bfea9325be684d011a8dd6d2b7f41a7550764fe7cc4) and
+  `neuralop/layers/gno_block.py` (`GNOBlock`, sha256
+  79bc92f5bd1dcb8a568e1285df9d09b869c549784931851bcc78f47daba10c3c; issues #726 / #740).
+  Gathers `[y_j, x_i]` (+ optional `f_y[j]` for nonlinear modes), evaluates the 2-layer GELU
+  channel MLP kernel, applies optional `f_y[j]` modulation and quadrature edge weighting
+  (forcing `sum` reduction when weighted), and reduces via CSR segmented sum/mean chunked
+  along the edge dimension (`chunk_size`) to prevent OOM. Verified 1:1 in FP64 against
+  unchunked `IntegralTransform.forward` across all 4 transform modes.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.776e-15

@@ -1,0 +1,152 @@
+operator:
+  name: FdtdScalarPmlWaveStep
+  op_id: M5-L3-06
+  math_category: M5_Mesh_Particle_Sparse
+  category: WavePDE
+  difficulty: L3
+  formula: |
+    For t = 0 .. n_steps-1:
+      receiver_amplitudes[t] = gather(wfc, receivers_i)
+      tmp_d = (1 + b_d) * diff2_d(wfc) + db_d * diff1_d(wfc) + diff1_d(a_d * psi_d)   (d in {y, x})
+      w_sum = sum_{d in {y, x}} ((1 + b_d) * tmp_d + a_d * zeta_d)
+      wfn = v^2 * dt^2 * w_sum + 2 * wfc - wfp
+      psi_d = b_d * diff1_d(wfc) + a_d * psi_d,  zeta_d = b_d * tmp_d + a_d * zeta_d
+      wfc = scatter_add(wfn, sources_i, source_amplitudes[t]);  wfp = wfc_prev
+  description: Deepwave 2D 标量声波高阶有限差分（4/8 阶）+ CPML 吸收边界 + 震源注入与检波器采样多步推进算子
+  shape_support: "v [ny, nx], wfc/wfp/psi_y/psi_x/zeta_y/zeta_x [B, ny, nx], ay/by [ny], ax/bx [nx], source_amplitudes [T, B, Ns], sources_i [B, Ns], receivers_i [B, Nr] -> 6 wavefields [B, ny, nx], receiver_amplitudes [T, B, Nr]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: dy
+    type: float
+    description: y 方向空间网格间距（m）
+    default: 4.0
+    required: false
+  - name: dx
+    type: float
+    description: x 方向空间网格间距（m）
+    default: 4.0
+    required: false
+  - name: dt
+    type: float
+    description: 时间步长（s）
+    default: 0.001
+    required: false
+  - name: accuracy
+    type: int
+    description: 空间有限差分精度阶数（2 / 4 / 6 / 8）
+    default: 4
+    required: false
+  - name: n_steps
+    type: int
+    description: 连续时间推进步数
+    default: 8
+    required: false
+  inputs:
+  - name: v
+    description: 二维声波速度模型（m/s）
+    dtype:
+    - float32
+    shape: "[ny, nx]"
+  - name: wfc
+    description: 当前时刻标量波场 u^n
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: wfp
+    description: 上一时刻标量波场 u^{n-1}
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: psi_y
+    description: y 方向一阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: psi_x
+    description: x 方向一阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: zeta_y
+    description: y 方向二阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: zeta_x
+    description: x 方向二阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: ay
+    description: y 方向 CPML 衰减剖面 a_y
+    dtype:
+    - float32
+    shape: "[ny]"
+  - name: by
+    description: y 方向 CPML 缩放剖面 b_y
+    dtype:
+    - float32
+    shape: "[ny]"
+  - name: ax
+    description: x 方向 CPML 衰减剖面 a_x
+    dtype:
+    - float32
+    shape: "[nx]"
+  - name: bx
+    description: x 方向 CPML 缩放剖面 b_x
+    dtype:
+    - float32
+    shape: "[nx]"
+  - name: source_amplitudes
+    description: 各时间步各炮震源子波振幅
+    dtype:
+    - float32
+    shape: "[n_steps, B, n_sources]"
+  - name: sources_i
+    description: 震源网格展平索引（y * nx + x）
+    dtype:
+    - int64
+    shape: "[B, n_sources]"
+  - name: receivers_i
+    description: 检波器网格展平索引（y * nx + x）
+    dtype:
+    - int64
+    shape: "[B, n_receivers]"
+  outputs:
+  - name: wfc_out
+    description: 推进 n_steps 步后的当前波场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: wfp_out
+    description: 推进 n_steps 步后的上一时刻波场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: psi_y_out
+    description: 更新后的 y 方向一阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: psi_x_out
+    description: 更新后的 x 方向一阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: zeta_y_out
+    description: 更新后的 y 方向二阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: zeta_x_out
+    description: 更新后的 x 方向二阶 CPML 辅助场
+    dtype:
+    - float32
+    shape: "[B, ny, nx]"
+  - name: receiver_amplitudes
+    description: n_steps 个时间步采样的检波器地震记录
+    dtype:
+    - float32
+    shape: "[n_steps, B, n_receivers]"
+  schema: fdtd_scalar_pml_wave_step(Tensor v, Tensor wfc, Tensor wfp, Tensor psi_y, Tensor psi_x, Tensor zeta_y, Tensor zeta_x, Tensor ay, Tensor by, Tensor ax, Tensor bx, Tensor source_amplitudes, Tensor sources_i, Tensor receivers_i, float dy=4.0, float dx=4.0, float dt=0.001, int accuracy=4, int n_steps=8) -> (Tensor wfc_out, Tensor wfp_out, Tensor psi_y_out, Tensor psi_x_out, Tensor zeta_y_out, Tensor zeta_x_out, Tensor receiver_amplitudes)

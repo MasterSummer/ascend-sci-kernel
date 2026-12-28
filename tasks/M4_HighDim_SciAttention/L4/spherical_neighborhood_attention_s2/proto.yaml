@@ -1,0 +1,72 @@
+operator:
+  name: SphericalNeighborhoodAttentionS2
+  op_id: M4-L4-07
+  math_category: M4_HighDim_SciAttention
+  category: Attention
+  difficulty: L4
+  formula: |
+    # For each output ring ho and CSR neighbor e in [row_off[ho], row_off[ho+1]):
+    hi = col_idx[e] // Lon_in;  wi = (col_idx[e] % Lon_in + (Lon_in // Lon_out) * wo) % Lon_in
+    scores[e] = dot(scale * q[:, :, ho, wo, :], k[:, :, hi, wi, :])
+    alpha[e] = ring_weights[hi] * exp(scores[e] - max_e scores[e])
+    out[:, :, ho, wo, :] = sum_e (alpha[e] / sum_e alpha[e]) * v[:, :, hi, wi, :]
+  description: NVIDIA torch-harmonics 球面 S2 测地邻域多头注意力：等角球面 Clenshaw-Curtis 求积权重 + CSR 折叠经度测地圆盘收集 + 周期经度卷绕 + 球面求积加权 Softmax 注意力
+  shape_support: "q [B, H, Lat_out, Lon_out, D_k], k [B, H, Lat_in, Lon_in, D_k], v [B, H, Lat_in, Lon_in, D_v], ring_weights [Lat_in], col_idx [NNZ], row_off [Lat_out+1] -> out [B, H, Lat_out, Lon_out, D_v]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: scale
+    type: float
+    description: 查询缩放因子（<= 0 时自动使用 D_k**-0.5）
+    default: 0.0
+    required: false
+  inputs:
+  - name: q
+    description: 输出球面网格上的多头查询张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, Lat_out, Lon_out, D_k]"
+  - name: k
+    description: 输入球面网格上的多头键张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, Lat_in, Lon_in, D_k]"
+  - name: v
+    description: 输入球面网格上的多头值张量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, Lat_in, Lon_in, D_v]"
+  - name: ring_weights
+    description: 输入纬圈的球面单点积分求积权重 (2*pi/Lon_in * w_colat)
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[Lat_in]"
+  - name: col_idx
+    description: 折叠经度后的 CSR 测地邻域输入列索引 (hi * Lon_in + wi_ref)
+    dtype:
+    - int64
+    shape: "[NNZ]"
+  - name: row_off
+    description: 每个输出纬圈对应的 CSR 行偏移指针
+    dtype:
+    - int64
+    shape: "[Lat_out + 1]"
+  outputs:
+  - name: out
+    description: 经球面测地邻域求积加权注意力聚合后的输出场
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, H, Lat_out, Lon_out, D_v]"
+  schema: spherical_neighborhood_attention_s2(Tensor q, Tensor k, Tensor v, Tensor ring_weights, Tensor col_idx, Tensor row_off, float scale=0.0) -> Tensor out

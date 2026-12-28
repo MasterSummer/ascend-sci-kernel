@@ -1,0 +1,20 @@
+upstream_repo: https://github.com/deepinv/deepinv
+commit_sha: 79efc850f32a70867ce9ce80263876090ef160d3
+source_file: deepinv/physics/tomography.py
+source_sha256: e686784e2eeb8cf619ce1eb3b2fb8d35cce7326b11cb83f710f01511bde15085
+supporting_files:
+  - path: deepinv/physics/functional/radon.py
+    sha256: c6e141c2a00571dbdad20f60e8d10315057001999860dde55e43be72f53205ec
+symbol: Tomography.A, Tomography.fbp, Radon.forward, RampFilter.forward, IRadon.forward
+license: BSD-3-Clause
+extraction_notes: |
+  Extracted line-by-line from deepinv/deepinv parallel-beam Tomography pipeline:
+  Radon forward projection (diagonal zero-padding or inscribed circle mask + batched
+  F.affine_grid/F.grid_sample bilinear rotation with align_corners=True + ray sum),
+  Ram-Lak RampFilter (power-of-2 padded 1D rfft/irfft with real-valued symmetric
+  spectral multiplier), and IRadon filtered backprojection (bilinear grid_sample
+  accumulation + crop/circle mask + pi/(2*A) scaling + optional fbp_interpolate_boundary).
+  Vectorized across all projection angles without Python loops, zero complex matmul,
+  and non-inplace circle masking for full autograd compatibility.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 1.998401e-15

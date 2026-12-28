@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+se3_so3_lie_group_exp_log,1,se3_exp_s_1k,float32,"{""B"": 1024, ""T"": 1, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1001,S-float32-se3-exp
+se3_so3_lie_group_exp_log,2,se3_log_m_4k,float32,"{""B"": 4096, ""T"": 1, ""mode"": ""se3_log""}","[-1.5, 1.5]",1002,M-float32-se3-log
+se3_so3_lie_group_exp_log,3,se3_exp_l_16k,float32,"{""B"": 16384, ""T"": 1, ""mode"": ""se3_exp""}","[-2.0, 2.0]",1003,L-float32-se3-exp
+se3_so3_lie_group_exp_log,4,se3_exp_l_16k_bf16,bfloat16,"{""B"": 16384, ""T"": 1, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1004,L-bfloat16-se3-exp
+se3_so3_lie_group_exp_log,5,se3_log_xl_32k,float32,"{""B"": 32768, ""T"": 1, ""mode"": ""se3_log""}","[-1.5, 1.5]",1005,XL-float32-se3-log
+se3_so3_lie_group_exp_log,6,unaligned_prime_se3_exp,float32,"{""B"": 2053, ""T"": 1, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1006,S-float32-prime
+se3_so3_lie_group_exp_log,7,unaligned_2k_plus1_se3_log,float32,"{""B"": 4097, ""T"": 1, ""mode"": ""se3_log""}","[-1.5, 1.5]",1007,M-float32-2k+1
+se3_so3_lie_group_exp_log,8,unaligned_prime_so3_exp,float32,"{""B"": 8191, ""T"": 1, ""mode"": ""so3_exp""}","[-1.5, 1.5]",1008,M-float32-prime-so3
+se3_so3_lie_group_exp_log,9,unaligned_prime_so3_log,float32,"{""B"": 4099, ""T"": 1, ""mode"": ""so3_log""}","[-1.5, 1.5]",1009,M-float32-prime-so3-log
+se3_so3_lie_group_exp_log,10,unaligned_traj_b37_t131,float32,"{""B"": 37, ""T"": 131, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1010,M-float32-3d-traj
+se3_so3_lie_group_exp_log,11,vr_tiny_taylor_se3_exp,float32,"{""B"": 2048, ""T"": 1, ""mode"": ""se3_exp""}","[-0.001, 0.001]",1011,S-float32-tiny-taylor
+se3_so3_lie_group_exp_log,12,vr_tiny_taylor_se3_log,float32,"{""B"": 2048, ""T"": 1, ""mode"": ""se3_log""}","[-0.001, 0.001]",1012,S-float32-tiny-log
+se3_so3_lie_group_exp_log,13,vr_zero_identity,float32,"{""B"": 1024, ""T"": 1, ""mode"": ""se3_exp""}","[0.0, 0.0]",1013,S-float32-zero-identity
+se3_so3_lie_group_exp_log,14,vr_large_angle,float32,"{""B"": 4096, ""T"": 1, ""mode"": ""se3_exp""}","[-3.0, 3.0]",1014,M-float32-large-angle
+se3_so3_lie_group_exp_log,15,dtype_bf16_se3_log,bfloat16,"{""B"": 8192, ""T"": 1, ""mode"": ""se3_log""}","[-1.5, 1.5]",1015,M-bfloat16-se3-log
+se3_so3_lie_group_exp_log,16,dtype_fp16_se3_exp,float16,"{""B"": 8192, ""T"": 1, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1016,M-float16-se3-exp
+se3_so3_lie_group_exp_log,17,attr_so3_exp_16k,float32,"{""B"": 16384, ""T"": 1, ""mode"": ""so3_exp""}","[-2.0, 2.0]",1017,L-float32-so3-exp
+se3_so3_lie_group_exp_log,18,attr_so3_log_16k,float32,"{""B"": 16384, ""T"": 1, ""mode"": ""so3_log""}","[-2.0, 2.0]",1018,L-float32-so3-log
+se3_so3_lie_group_exp_log,19,attr_traj_protein_b64_t256,float32,"{""B"": 64, ""T"": 256, ""mode"": ""se3_log""}","[-1.5, 1.5]",1019,L-float32-protein-frames
+se3_so3_lie_group_exp_log,20,bf16_traj_b128_t128,bfloat16,"{""B"": 128, ""T"": 128, ""mode"": ""se3_exp""}","[-1.5, 1.5]",1020,L-bfloat16-protein-frames

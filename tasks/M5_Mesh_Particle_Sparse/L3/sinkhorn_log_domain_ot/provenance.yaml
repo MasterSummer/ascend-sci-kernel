@@ -1,0 +1,16 @@
+upstream_repo: jeanfeydy/geomloss
+commit_sha: 00e493f36bd6cc8471526e59afc07193a1926e47
+source_file: src/geomloss/_legacy/sinkhorn_samples.py; src/geomloss/ot/_abstract_solvers/sinkhorn_ot.py
+source_sha256: 762068cba34d3c297dcdf14fe2f85b45ed2548f4f89b07168335ffb944de44bc
+symbol: softmin_tensorized + sinkhorn_loop
+license: MIT
+extraction_notes: >
+  Extracted line-by-line from `src/geomloss/_legacy/sinkhorn_samples.py` (`softmin_tensorized`
+  lines 31-73, `cost_routines` lines 25-28, sha256
+  762068cba34d3c297dcdf14fe2f85b45ed2548f4f89b07168335ffb944de44bc) and
+  `src/geomloss/ot/_abstract_solvers/sinkhorn_ot.py` (`sinkhorn_loop` symmetric dual updates,
+  debiasing potentials `f_aa`, `g_bb`, `f_ba`, `g_ab`, and final parallel extrapolation,
+  sha256 94bb3dacff77f94d16a58dbebf2e0deadb4b758fac482af8d06216333ffec579).
+  Verified 1:1 in FP64 against `softmin_tensorized` + symmetric `sinkhorn_loop`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

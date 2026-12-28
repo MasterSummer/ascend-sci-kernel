@@ -1,0 +1,14 @@
+upstream_repo: google-research/torchsde
+commit_sha: eb3a00e31cbd56176270066ed2f62c394cf6acb7
+source_file: torchsde/_core/methods/milstein.py
+source_sha256: f8a3537105f16f79b5698d6f553602991a47a1fc270573ca98be9591f79d1992
+symbol: BaseMilstein.step, MilsteinIto, MilsteinStratonovich
+license: Apache-2.0
+extraction_notes: >
+  Aligned 1:1 to google-research/torchsde milstein.py (BaseMilstein.step, MilsteinIto.v_term = I_k**2 - dt,
+  MilsteinStratonovich.v_term = I_k**2) for multi-step diagonal-noise SDE integration with coupled 2-layer
+  MLP drift f(y) and per-coordinate 2-layer MLP diagonal diffusion g(y). Analytic diagonal Jacobian g'(y)
+  matches upstream torchsde BaseSDE.g_prod_and_gdg_prod (torch.autograd.grad VJP) to 2.22e-16 in FP64
+  across both Ito and Stratonovich solvers and tanh/silu/sin activations.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 2.220446e-16

@@ -1,0 +1,592 @@
+op_id: M3-L3-05
+op_name: se3_so3_lie_group_exp_log
+dtype: float32
+public_design: 'cann-bench style (20 orthogonal cases: S/M/L aligned, 2^k+-1 & prime
+  unaligned, extreme value_range, attr/dtype combos)'
+hidden_design: 'npu-kernelbench style (30 wide-spectrum cases: tiny corner -> arbitrary
+  unaligned batch/dims -> heavy production, light-to-heavy)'
+tolerance:
+  atol: 0.0001
+  rtol: 0.0001
+public_cases:
+- name: se3_exp_s_1k
+  B: 1024
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: S-float32-se3-exp
+  case_id: 1
+  seed: 1001
+- name: se3_log_m_4k
+  B: 4096
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float32-se3-log
+  case_id: 2
+  seed: 1002
+- name: se3_exp_l_16k
+  B: 16384
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: L-float32-se3-exp
+  case_id: 3
+  seed: 1003
+- name: se3_exp_l_16k_bf16
+  B: 16384
+  T: 1
+  mode: se3_exp
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: L-bfloat16-se3-exp
+  case_id: 4
+  seed: 1004
+- name: se3_log_xl_32k
+  B: 32768
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: XL-float32-se3-log
+  case_id: 5
+  seed: 1005
+- name: unaligned_prime_se3_exp
+  B: 2053
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: S-float32-prime
+  case_id: 6
+  seed: 1006
+- name: unaligned_2k_plus1_se3_log
+  B: 4097
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float32-2k+1
+  case_id: 7
+  seed: 1007
+- name: unaligned_prime_so3_exp
+  B: 8191
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float32-prime-so3
+  case_id: 8
+  seed: 1008
+- name: unaligned_prime_so3_log
+  B: 4099
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float32-prime-so3-log
+  case_id: 9
+  seed: 1009
+- name: unaligned_traj_b37_t131
+  B: 37
+  T: 131
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float32-3d-traj
+  case_id: 10
+  seed: 1010
+- name: vr_tiny_taylor_se3_exp
+  B: 2048
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -0.001
+  - 0.001
+  note: S-float32-tiny-taylor
+  case_id: 11
+  seed: 1011
+- name: vr_tiny_taylor_se3_log
+  B: 2048
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -0.001
+  - 0.001
+  note: S-float32-tiny-log
+  case_id: 12
+  seed: 1012
+- name: vr_zero_identity
+  B: 1024
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - 0.0
+  - 0.0
+  note: S-float32-zero-identity
+  case_id: 13
+  seed: 1013
+- name: vr_large_angle
+  B: 4096
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -3.0
+  - 3.0
+  note: M-float32-large-angle
+  case_id: 14
+  seed: 1014
+- name: dtype_bf16_se3_log
+  B: 8192
+  T: 1
+  mode: se3_log
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-bfloat16-se3-log
+  case_id: 15
+  seed: 1015
+- name: dtype_fp16_se3_exp
+  B: 8192
+  T: 1
+  mode: se3_exp
+  dtype: float16
+  value_range:
+  - -1.5
+  - 1.5
+  note: M-float16-se3-exp
+  case_id: 16
+  seed: 1016
+- name: attr_so3_exp_16k
+  B: 16384
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: L-float32-so3-exp
+  case_id: 17
+  seed: 1017
+- name: attr_so3_log_16k
+  B: 16384
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: L-float32-so3-log
+  case_id: 18
+  seed: 1018
+- name: attr_traj_protein_b64_t256
+  B: 64
+  T: 256
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: L-float32-protein-frames
+  case_id: 19
+  seed: 1019
+- name: bf16_traj_b128_t128
+  B: 128
+  T: 128
+  mode: se3_exp
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: L-bfloat16-protein-frames
+  case_id: 20
+  seed: 1020
+hidden_cases:
+- name: nkb_h01_b1_t1_se3_exp
+  B: 1
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 101
+  uuid: M3-L3-05-H001
+  seed: 2001
+- name: nkb_h02_b1_t1_se3_log
+  B: 1
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 102
+  uuid: M3-L3-05-H002
+  seed: 2002
+- name: nkb_h03_b3_t1_so3_exp
+  B: 3
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 103
+  uuid: M3-L3-05-H003
+  seed: 2003
+- name: nkb_h04_b7_t1_so3_log
+  B: 7
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 104
+  uuid: M3-L3-05-H004
+  seed: 2004
+- name: nkb_h05_b16_t1_se3_exp
+  B: 16
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -0.0001
+  - 0.0001
+  note: NKB-hidden-float32
+  case_id: 105
+  uuid: M3-L3-05-H005
+  seed: 2005
+- name: nkb_h06_b31_t1_se3_log
+  B: 31
+  T: 1
+  mode: se3_log
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-bfloat16
+  case_id: 106
+  uuid: M3-L3-05-H006
+  seed: 2006
+- name: nkb_h07_b64_t1_so3_exp
+  B: 64
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -2.5
+  - 2.5
+  note: NKB-hidden-float32
+  case_id: 107
+  uuid: M3-L3-05-H007
+  seed: 2007
+- name: nkb_h08_b127_t1_so3_log
+  B: 127
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 108
+  uuid: M3-L3-05-H008
+  seed: 2008
+- name: nkb_h09_b16_t16_se3_exp
+  B: 16
+  T: 16
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 109
+  uuid: M3-L3-05-H009
+  seed: 2009
+- name: nkb_h10_b509_t1_se3_log
+  B: 509
+  T: 1
+  mode: se3_log
+  dtype: float16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float16
+  case_id: 110
+  uuid: M3-L3-05-H010
+  seed: 2010
+- name: nkb_h11_b31_t37_se3_exp
+  B: 31
+  T: 37
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 111
+  uuid: M3-L3-05-H011
+  seed: 2011
+- name: nkb_h12_b1024_t1_so3_exp
+  B: 1024
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.0e-05
+  - 1.0e-05
+  note: NKB-hidden-float32
+  case_id: 112
+  uuid: M3-L3-05-H012
+  seed: 2012
+- name: nkb_h13_b1511_t1_so3_log
+  B: 1511
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 113
+  uuid: M3-L3-05-H013
+  seed: 2013
+- name: nkb_h14_b2048_t1_se3_exp
+  B: 2048
+  T: 1
+  mode: se3_exp
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-bfloat16
+  case_id: 114
+  uuid: M3-L3-05-H014
+  seed: 2014
+- name: nkb_h15_b3079_t1_se3_log
+  B: 3079
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -2.0
+  - 2.0
+  note: NKB-hidden-float32
+  case_id: 115
+  uuid: M3-L3-05-H015
+  seed: 2015
+- name: nkb_h16_b64_t64_se3_exp
+  B: 64
+  T: 64
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 116
+  uuid: M3-L3-05-H016
+  seed: 2016
+- name: nkb_h17_b5003_t1_so3_exp
+  B: 5003
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 117
+  uuid: M3-L3-05-H017
+  seed: 2017
+- name: nkb_h18_b6144_t1_so3_log
+  B: 6144
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 118
+  uuid: M3-L3-05-H018
+  seed: 2018
+- name: nkb_h19_b8191_t1_se3_exp
+  B: 8191
+  T: 1
+  mode: se3_exp
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-bfloat16
+  case_id: 119
+  uuid: M3-L3-05-H019
+  seed: 2019
+- name: nkb_h20_b10007_t1_se3_log
+  B: 10007
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 120
+  uuid: M3-L3-05-H020
+  seed: 2020
+- name: nkb_h21_b128_t96_se3_exp
+  B: 128
+  T: 96
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 121
+  uuid: M3-L3-05-H021
+  seed: 2021
+- name: nkb_h22_b16384_t1_so3_exp
+  B: 16384
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 122
+  uuid: M3-L3-05-H022
+  seed: 2022
+- name: nkb_h23_b20011_t1_so3_log
+  B: 20011
+  T: 1
+  mode: so3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 123
+  uuid: M3-L3-05-H023
+  seed: 2023
+- name: nkb_h24_b24576_t1_se3_exp
+  B: 24576
+  T: 1
+  mode: se3_exp
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-bfloat16
+  case_id: 124
+  uuid: M3-L3-05-H024
+  seed: 2024
+- name: nkb_h25_b30011_t1_se3_log
+  B: 30011
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 125
+  uuid: M3-L3-05-H025
+  seed: 2025
+- name: nkb_h26_b128_t256_se3_exp
+  B: 128
+  T: 256
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 126
+  uuid: M3-L3-05-H026
+  seed: 2026
+- name: nkb_h27_b40009_t1_so3_exp
+  B: 40009
+  T: 1
+  mode: so3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 127
+  uuid: M3-L3-05-H027
+  seed: 2027
+- name: nkb_h28_b49152_t1_se3_log
+  B: 49152
+  T: 1
+  mode: se3_log
+  dtype: bfloat16
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-bfloat16
+  case_id: 128
+  uuid: M3-L3-05-H028
+  seed: 2028
+- name: nkb_h29_b65536_t1_se3_exp
+  B: 65536
+  T: 1
+  mode: se3_exp
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 129
+  uuid: M3-L3-05-H029
+  seed: 2029
+- name: nkb_h30_b81920_t1_se3_log
+  B: 81920
+  T: 1
+  mode: se3_log
+  dtype: float32
+  value_range:
+  - -1.5
+  - 1.5
+  note: NKB-hidden-float32
+  case_id: 130
+  uuid: M3-L3-05-H030
+  seed: 2030

@@ -1,0 +1,74 @@
+operator:
+  name: SinkhornLogDomainOt
+  op_id: M5-L3-07
+  math_category: M5_Mesh_Particle_Sparse
+  category: OptimalTransport
+  difficulty: L3
+  formula: |
+    softmin(eps, C, h)_i = -eps * logsumexp_j(h_j - C_{ij} / eps)
+    Symmetric updates (n_iters + final extrapolation) for (f_ba, g_ab) and optional (f_aa, g_bb)
+    f = f_ba - f_aa (if debias else f_ba),  g = g_ab - g_bb (if debias else g_ab)
+    cost = <a, f> + <b, g> (+ 0.5 * eps * (sum(a) - sum(b))^2 if debias)
+  description: GeomLoss 对数域稳定化对称 Sinkhorn 最优传输与去偏 Sinkhorn 散度算子
+  shape_support: "a [B, N], x [B, N, D], b [B, M], y [B, M, D] -> cost [B], f [B, N], g [B, M]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: eps
+    type: float
+    description: 熵正则化温度参数 epsilon (> 0)
+    default: 0.05
+    required: false
+  - name: n_iters
+    type: int
+    description: 对称 Sinkhorn 迭代轮数
+    default: 20
+    required: false
+  - name: p
+    type: int
+    description: 欧氏地面代价阶数（1 或 2）
+    default: 2
+    required: false
+  - name: debias
+    type: bool
+    description: 是否计算去偏 Sinkhorn 散度 S_eps(a, b)
+    default: true
+    required: false
+  inputs:
+  - name: a
+    description: 源离散测度非负权重
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: x
+    description: 源点云坐标
+    dtype:
+    - float32
+    shape: "[B, N, D]"
+  - name: b
+    description: 目标离散测度非负权重
+    dtype:
+    - float32
+    shape: "[B, M]"
+  - name: y
+    description: 目标点云坐标
+    dtype:
+    - float32
+    shape: "[B, M, D]"
+  outputs:
+  - name: cost
+    description: 每批次 Sinkhorn 散度（debias=True）或熵正则 OT 代价
+    dtype:
+    - float32
+    shape: "[B]"
+  - name: f
+    description: 支撑在源点 x 上的最优对偶势（去偏后为 f_ba - f_aa）
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: g
+    description: 支撑在目标点 y 上的最优对偶势（去偏后为 g_ab - g_bb）
+    dtype:
+    - float32
+    shape: "[B, M]"
+  schema: sinkhorn_log_domain_ot(Tensor a, Tensor x, Tensor b, Tensor y, float eps=0.05, int n_iters=20, int p=2, bool debias=True) -> (Tensor cost, Tensor f, Tensor g)

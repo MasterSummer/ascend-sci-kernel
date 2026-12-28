@@ -1,0 +1,48 @@
+operator:
+  name: Se3So3LieGroupExpLog
+  op_id: M3-L3-05
+  math_category: M3_Equivariant_Tensor
+  category: Geometry
+  difficulty: L3
+  formula: |
+    so3_Exp(phi) = [sin(theta/2)/theta * phi, cos(theta/2)]  (Taylor-stabilized near theta=0)
+    so3_Jl(phi)  = I + (1 - cos(theta))/theta^2 * [phi]_x + (theta - sin(theta))/theta^3 * [phi]_x^2
+    se3_Exp([tau, phi]) = [so3_Jl(phi) @ tau, so3_Exp(phi)]
+    SE3_Log([t, q])     = [so3_Jl_inv(SO3_Log(q)) @ t, SO3_Log(q)]
+    matrix = [[R(q), t], [0, 1]] in R^{4x4}
+  description: PyPose SE(3)/SO(3) 李群指数映射、对数映射、左雅可比及 4x4 刚体变换矩阵融合算子
+  shape_support: "x [*, D_in] (D_in=6/7/3/4), out [*, D_out] (D_out=7/6/4/3), matrix [*, 4, 4]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: mode
+    type: string
+    description: 映射模式（se3_exp | se3_log | so3_exp | so3_log）
+    default: se3_exp
+    required: false
+  inputs:
+  - name: x
+    description: 输入李代数向量（se3 [*,6] / so3 [*,3]）或李群位姿（SE3 [*,7] / SO3 [*,4]）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[*, D_in]"
+  outputs:
+  - name: out
+    description: 映射后的李群位姿或李代数向量
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[*, D_out]"
+  - name: matrix
+    description: 对应的 4x4 齐次刚体/旋转变换矩阵（SE3_Matrix / SO3_Matrix4x4）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[*, 4, 4]"
+  schema: se3_so3_lie_group_exp_log(Tensor x, string mode="se3_exp") -> (Tensor out, Tensor matrix)

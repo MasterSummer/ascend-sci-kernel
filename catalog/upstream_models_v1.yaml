@@ -1,345 +1,628 @@
-# ASK v1.0 Stage 1: Real Production AI4Sci Models & Authoritative Open-Source Repositories
-# Every repository is pinned to an exact 40-char Commit SHA for reproducible source-grounded
-# golden extraction, 1:1 numerical cross-checking, and Stage 2 end-to-end profiling.
-
-version: "1.0-stage1"
-baseline_tag: "v0.1"
+version: '1.1'
+baseline_tag: v0.1
 selection_criteria:
-  min_venue_or_impact: "Top peer-reviewed venue (Nature/Science/ICML/NeurIPS/ICLR/SC/JCP) OR vendor flagship library (NVIDIA/Huawei/Meta/Microsoft)"
+  min_venue_or_impact: Top peer-reviewed venue (Nature/Science/ICML/NeurIPS/ICLR/SC/JCP)
+    OR vendor flagship library (NVIDIA/Huawei/Meta/Microsoft)
   pure_pytorch_available: true
   ascend_cann_bench_compatible: true
   profiling_eligible: true
-
 models:
-  - id: neuraloperator
-    name: "Fourier Neural Operator (FNO 2D/3D)"
-    repo: neuraloperator/neuraloperator
-    stars: 4046
-    venue: "ICLR 2021 / JMLR 2024"
-    license: MIT
-    commit_sha: a6648eeeb60fe0837f2d7d021517a945a159a0c8
-    math_categories: [M1_Spectral_FFT]
-    science_domains: [Fluid, Weather, GeneralPDE]
-    source_files:
-      - neuralop/layers/spectral_convolution.py
-      - neuralop/layers/legacy_spectral_convolution.py
-    mapped_ask_ops:
-      - M1-L3-04:fno_2d_spectral_conv
-      - M1-L4-03:fno_3d_spectral_conv
-      - M1-L3-08:complex_spectral_trunc_mul
-    real_configs:
-      - "FNO2D-NavierStokes-64x64 (C=64, M1=M2=16)"
-      - "FNO2D-Darcy-256x256 (C=64, M1=M2=32)"
-      - "FNO3D-Turbulence-64x64x64 (C=32, M=12)"
-
-  - id: torch_harmonics
-    name: "Spherical Fourier Neural Operator (SFNO / FourCastNet v2) & DISCO"
-    repo: NVIDIA/torch-harmonics
-    stars: 737
-    venue: "ICML 2023 / ICLR 2023 (NVIDIA)"
-    license: BSD-3-Clause
-    commit_sha: 4a1c0165b8ea47bf6249306df32ff4cdfbd5e254
-    math_categories: [M1_Spectral_FFT]
-    science_domains: [Weather, Fluid, Astronomy]
-    source_files:
-      - torch_harmonics/sht.py
-      - torch_harmonics/legendre.py
-      - torch_harmonics/quadrature.py
-      - torch_harmonics/disco/convolution.py
-    mapped_ask_ops:
-      - M1-L3-05:real_spherical_harmonic_transform
-      - M1-L4-04:vector_spherical_harmonic_transform
-      - M1-L4-05:disco_spherical_conv
-    real_configs:
-      - "SFNO-ERA5-1deg (Lat=181, Lon=360, C=64)"
-      - "SFNO-ERA5-0.25deg (Lat=721, Lon=1440, C=128)"
-
-  - id: fourcastnet
-    name: "FourCastNet (Adaptive Fourier Neural Operator, AFNO-2D)"
-    repo: NVlabs/FourCastNet
-    stars: 710
-    venue: "ICLR 2022 / NVIDIA Climate"
-    license: BSD-3-Clause
-    commit_sha: 93360c1720a9f97aabf970689f21c9fad8737788
-    math_categories: [M1_Spectral_FFT]
-    science_domains: [Weather, Fluid]
-    source_files:
-      - networks/afnonet.py
-    mapped_ask_ops:
-      - M1-L3-06:afno_block_diag_spectral_mlp
-    real_configs:
-      - "FourCastNet-AFNO-0.25deg (patch=8 -> 90x180, C=768, num_blocks=8)"
-
-  - id: flash_fft_conv
-    name: "FlashFFTConv & Hyena Long-Sequence Genomics (Evo 2 / HyenaDNA)"
-    repo: HazyResearch/flash-fft-conv
-    stars: 362
-    venue: "ICLR 2024 / Nature 2026 (Evo 2)"
-    license: Apache-2.0
-    commit_sha: b8771028717f46d5b22cbb8e12833f35033d621b
-    math_categories: [M1_Spectral_FFT]
-    science_domains: [Genomics]
-    source_files:
-      - flashfftconv/depthwise_1d.py
-      - flashfftconv/conv.py
-    mapped_ask_ops:
-      - M1-L4-01:flash_fft_long_conv
-      - M1-L3-02:stockham_matrix_fft_tensorcore
-    real_configs:
-      - "HyenaDNA-32k (B=2, D=256, L=32768)"
-      - "Evo2-7B-chunk (B=1, D=1024, L=65536)"
-
-  - id: safari_hyena
-    name: "Hyena Hierarchy (Short + Long Gated Convolution)"
-    repo: HazyResearch/safari
-    stars: 920
-    venue: "ICML 2023 / NeurIPS 2023"
-    license: Apache-2.0
-    commit_sha: 02220c69d247e5473616cd053a443ad99fd2559b
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [Genomics]
-    source_files:
-      - standalone_hyena.py
-    mapped_ask_ops:
-      - M4-L3-06:hyena_short_long_gated_conv
-    real_configs:
-      - "Hyena-small (B=4, D=256, L=4096, K_short=3)"
-
-  - id: torch_pme
-    name: "torch-pme (Differentiable PME & Ewald Long-Range Electrostatics)"
-    repo: lab-cosmo/torch-pme
-    stars: 84
-    venue: "J. Chem. Phys. 2025"
-    license: BSD-3-Clause
-    commit_sha: 944cf7097155fd7d1241059a26bd4c3e32c4c160
-    math_categories: [M1_Spectral_FFT, M5_Mesh_Particle_Sparse]
-    science_domains: [MD, Chemistry, Materials, StructuralBio]
-    source_files:
-      - src/torchpme/calculators/ewald.py
-      - src/torchpme/calculators/pme.py
-    mapped_ask_ops:
-      - M1-L5-01:pme_full_bspline_fft_force
-      - M5-L3-04:ewald_reciprocal_sum
-    real_configs:
-      - "Water-box-4096 (N=4096, Grid=32^3, order=4)"
-      - "Protein-MD-32k (N=32768, Grid=64^3, order=4)"
-
-  - id: torchphysics
-    name: "TorchPhysics (Upstream of SciKernelBench PINN Differential Operators)"
-    repo: Qewton-Labs/torchphysics
-    stars: 472
-    venue: "ICML 2026 AI4Physics Workshop (SciKernelBench upstream)"
-    license: Apache-2.0
-    commit_sha: fc2219419686ed717a3e2840c505012f65394ad6
-    math_categories: [M2_Autodiff_PDE_PINN]
-    science_domains: [Fluid, Heat, SolidMechanics, Electromagnetics, GeneralPDE]
-    source_files:
-      - src/torchphysics/utils/differentialoperators/differentialoperators.py
-    mapped_ask_ops:
-      - M2-L3-01:batched_laplacian_autodiff
-      - M2-L3-02:batched_jacobian_autodiff
-      - M2-L3-03:vector_convection_divergence
-      - M2-L3-04:symmetric_gradient_matrix_divergence
-      - M2-L3-05:vector_curl_maxwell_residual
-      - M2-L3-07:time_dependent_burgers_heat_residual
-      - M2-L3-09:batched_spatial_gradient_jvp
-      - M2-L3-10:normal_derivative_boundary
-      - M2-L4-01:pinn_navier_stokes_residual
-    real_configs:
-      - "PINN-2D-Poisson/Burgers (N=8192, D=2, H=64..128, L=3..4)"
-      - "PINN-3D-NS/Maxwell (N=16384, D=3, H=128, L=4)"
-
-  - id: folx
-    name: "Forward Laplacian (folx)"
-    repo: microsoft/folx
-    stars: 112
-    venue: "Nature Machine Intelligence 2024"
-    license: MIT
-    commit_sha: f4ac05202decf02df06463bee106434d6c9164ec
-    math_categories: [M2_Autodiff_PDE_PINN]
-    science_domains: [Quantum, GeneralPDE]
-    source_files:
-      - folx/ad.py
-    mapped_ask_ops:
-      - M2-L5-01:forward_mode_laplacian_propagation
-    real_configs:
-      - "FermiNet-HighDim-Laplacian (N=4096, D_in=32..64, H=128)"
-
-  - id: torchdiffeq
-    name: "Neural ODE (Continuous Adjoint RK4)"
-    repo: rtqichen/torchdiffeq
-    stars: 6519
-    venue: "NeurIPS 2018 Best Paper"
-    license: MIT
-    commit_sha: 657943acefa826ef04c025ebeb1ff5e9d60dc268
-    math_categories: [M2_Autodiff_PDE_PINN]
-    science_domains: [GeneralPDE, Chemistry, Fluid]
-    source_files:
-      - torchdiffeq/_impl/adjoint.py
-      - torchdiffeq/_impl/rk_common.py
-    mapped_ask_ops:
-      - M2-L5-02:neural_ode_adjoint_rk4_step
-    real_configs:
-      - "NeuralODE-RK4 (B=256, D=64, H=128, steps=4..16)"
-
-  - id: mace
-    name: "MACE (Higher-Order Equivariant Message Passing Interatomic Potential)"
-    repo: ACEsuit/mace
-    stars: 1470
-    venue: "NeurIPS 2022 / MACE-MP-0 Foundation Model"
-    license: MIT
-    commit_sha: 79e484ac46e3de5d061caa8be4de885456b41787
-    math_categories: [M3_Equivariant_Tensor]
-    science_domains: [Materials, Chemistry, MD]
-    source_files:
-      - mace/modules/symmetric_contraction.py
-    mapped_ask_ops:
-      - M3-L4-03:mace_symmetric_contraction
-      - M3-L5-01:equivariant_mp_force_backward
-    real_configs:
-      - "MACE-MP-0-medium (Lmax=3, C=128, nu=3, N_atoms=512..4096)"
-
-  - id: e3nn
-    name: "e3nn (Euclidean Neural Networks Primitives)"
-    repo: e3nn/e3nn
-    stars: 1295
-    venue: "Equivariant GNN Ecosystem Standard (NequIP/MACE/DiffDock)"
-    license: MIT
-    commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
-    math_categories: [M3_Equivariant_Tensor]
-    science_domains: [Materials, Chemistry, StructuralBio, MD]
-    source_files:
-      - e3nn/o3/_spherical_harmonics.py
-      - e3nn/o3/_wigner.py
-      - e3nn/o3/_linear.py
-    mapped_ask_ops:
-      - M3-L2-01:spherical_harmonics_3d
-      - M3-L2-02:wigner_d_rotation
-      - M3-L3-02:irreps_layout_transpose_linear
-      - M3-L4-01:cg_channelwise_tensor_product
-      - M3-L4-02:cg_fully_connected_tp_conv
-    real_configs:
-      - "NequIP-Lmax3 (E=32768, C=64, Lmax=3)"
-
-  - id: fairchem
-    name: "Meta FAIRChem (EquiformerV2 / eSCN / UMA)"
-    repo: facebookresearch/fairchem
-    stars: 2406
-    venue: "ICML 2023 / ICLR 2024 / UMA 2025"
-    license: MIT
-    commit_sha: 881a9a24c3c295fbe066d081055a9e3b43d88cc4
-    math_categories: [M3_Equivariant_Tensor]
-    science_domains: [Materials, Chemistry, MD]
-    source_files:
-      - packages/fairchem-core/src/fairchem/core/models/uma/common/quaternion/quaternion_wigner_utils.py
-    mapped_ask_ops:
-      - M3-L4-04:so2_equivariant_conv
-      - M3-L2-02:wigner_d_rotation
-    real_configs:
-      - "EquiformerV2-OC20 (E=16384, Lmax=6, C=128)"
-
-  - id: openfold
-    name: "OpenFold / AlphaFold 2 Core Pair & Structure Modules"
-    repo: aqlaboratory/openfold
-    stars: 3468
-    venue: "Nature 2021 / Nature Methods 2024"
-    license: Apache-2.0
-    commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [StructuralBio]
-    source_files:
-      - openfold/model/triangular_multiplicative_update.py
-      - openfold/model/triangular_attention.py
-      - openfold/model/outer_product_mean.py
-      - openfold/model/structure_module.py
-    mapped_ask_ops:
-      - M4-L4-01:triangle_multiplicative_update
-      - M4-L4-02:triangle_self_attention
-      - M4-L3-02:outer_product_mean
-      - M4-L4-03:invariant_point_attention
-      - M4-L3-04:fape_rigid_frame_loss
-    real_configs:
-      - "OpenFold-Evoformer-384 (B=1, N=384, C_z=128, C_m=256)"
-      - "OpenFold-IPA-384 (B=1, N=384, C_s=384, H=12, P_qk=4, P_v=8)"
-
-  - id: boltz
-    name: "Boltz-1 (Open-Source AlphaFold 3 Architecture)"
-    repo: jwohlwend/boltz
-    stars: 4401
-    venue: "MIT 2024 (AlphaFold 3 Nature 2024 open reproduction)"
-    license: MIT
-    commit_sha: b1ebfc46ecf57f5414e0d1a6f9027bbb122c53bc
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [StructuralBio]
-    source_files:
-      - src/boltz/model/layers/pairformer.py
-    mapped_ask_ops:
-      - M4-L3-01:attention_with_pair_bias
-      - M4-L3-03:msa_pair_weighted_averaging
-      - M4-L4-04:atom_local_window_attention
-    real_configs:
-      - "Boltz1-Pairformer-384 (B=1, N=384, H=16, D=24, C_z=128)"
-
-  - id: transolver
-    name: "Transolver (Physics-Attention Transformer for Million-Cell PDE Meshes)"
-    repo: thuml/Transolver
-    stars: 449
-    venue: "ICML 2024"
-    license: MIT
-    commit_sha: 75e0f67643806a81cd1d3f6adc88dd8c02416fe7
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [Fluid, SolidMechanics, GeneralPDE]
-    source_files:
-      - Physics_Attention.py
-    mapped_ask_ops:
-      - M4-L3-05:transolver_physics_attention
-    real_configs:
-      - "Transolver-CarCFD (B=1, N_pts=32768, C=256, H=8, Slices=64)"
-
-  - id: aurora
-    name: "Microsoft Aurora / Pangu-Weather 3D Shifted-Window Swin3D"
-    repo: microsoft/aurora
-    stars: 1060
-    venue: "Nature 2023 (Pangu) / Nature 2025 (Aurora)"
-    license: MIT
-    commit_sha: 52c7c1ef001a20a9bd128ed232173014de0cc583
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [Weather]
-    source_files:
-      - aurora/model/swin3d.py
-    mapped_ask_ops:
-      - M4-L4-05:earth_3d_shifted_window_attention
-    real_configs:
-      - "Aurora-0.25deg (P=13, H=180, W=360, win=[2,6,12], C=512)"
-
-  - id: protein_mpnn
-    name: "ProteinMPNN (Inverse Protein Folding k-NN Geometry Features)"
-    repo: dauparas/ProteinMPNN
-    stars: 1944
-    venue: "Science 2022"
-    license: MIT
-    commit_sha: 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [StructuralBio]
-    source_files:
-      - protein_mpnn_utils.py
-    mapped_ask_ops:
-      - M4-L2-01:protein_k_nearest_edge_features
-    real_configs:
-      - "ProteinMPNN-CA-48 (B=4, N=512, k=48)"
-
-  - id: caduceus
-    name: "Caduceus (Bi-Directional Reverse-Complement Equivariant DNA SSM)"
-    repo: kuleshov-group/caduceus
-    stars: 257
-    venue: "ICML 2024"
-    license: Apache-2.0
-    commit_sha: 0060a6d8079b6a040fc55d505e15972a327b70a6
-    math_categories: [M4_HighDim_SciAttention]
-    science_domains: [Genomics]
-    source_files:
-      - caduceus/modeling_rcps.py
-    mapped_ask_ops:
-      - M4-L4-06:bi_directional_ssm_scan_genomics
-    real_configs:
-      - "Caduceus-PS-131k (B=2, L=8192..32768, D=256)"
+- id: neuraloperator
+  name: Fourier Neural Operator (FNO 2D/3D)
+  repo: neuraloperator/neuraloperator
+  stars: 4046
+  venue: ICLR 2021 / JMLR 2024
+  license: MIT
+  commit_sha: a6648eeeb60fe0837f2d7d021517a945a159a0c8
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - Fluid
+  - Weather
+  - GeneralPDE
+  source_files:
+  - neuralop/layers/spectral_convolution.py
+  - neuralop/layers/legacy_spectral_convolution.py
+  - neuralop/layers/gno_block.py
+  - neuralop/layers/integral_transform.py
+  mapped_ask_ops:
+  - M1-L3-04:fno_2d_spectral_conv
+  - M1-L4-03:fno_3d_spectral_conv
+  - M1-L3-08:complex_spectral_trunc_mul
+  - M5-L4-03:chunked_gno_integral_transform
+  real_configs:
+  - FNO2D-NavierStokes-64x64 (C=64, M1=M2=16)
+  - FNO2D-Darcy-256x256 (C=64, M1=M2=32)
+  - FNO3D-Turbulence-64x64x64 (C=32, M=12)
+- id: torch_harmonics
+  name: Spherical Fourier Neural Operator (SFNO / FourCastNet v2) & DISCO
+  repo: NVIDIA/torch-harmonics
+  stars: 737
+  venue: ICML 2023 / ICLR 2023 (NVIDIA)
+  license: BSD-3-Clause
+  commit_sha: 4a1c0165b8ea47bf6249306df32ff4cdfbd5e254
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - Weather
+  - Fluid
+  - Astronomy
+  source_files:
+  - torch_harmonics/sht.py
+  - torch_harmonics/legendre.py
+  - torch_harmonics/quadrature.py
+  - torch_harmonics/disco/convolution.py
+  - torch_harmonics/attention/attention.py
+  mapped_ask_ops:
+  - M1-L3-05:real_spherical_harmonic_transform
+  - M1-L4-04:vector_spherical_harmonic_transform
+  - M1-L4-05:disco_spherical_conv
+  - M4-L4-07:spherical_neighborhood_attention_s2
+  real_configs:
+  - SFNO-ERA5-1deg (Lat=181, Lon=360, C=64)
+  - SFNO-ERA5-0.25deg (Lat=721, Lon=1440, C=128)
+- id: fourcastnet
+  name: FourCastNet (Adaptive Fourier Neural Operator, AFNO-2D)
+  repo: NVlabs/FourCastNet
+  stars: 710
+  venue: ICLR 2022 / NVIDIA Climate
+  license: BSD-3-Clause
+  commit_sha: 93360c1720a9f97aabf970689f21c9fad8737788
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - Weather
+  - Fluid
+  source_files:
+  - networks/afnonet.py
+  mapped_ask_ops:
+  - M1-L3-06:afno_block_diag_spectral_mlp
+  real_configs:
+  - FourCastNet-AFNO-0.25deg (patch=8 -> 90x180, C=768, num_blocks=8)
+- id: flash_fft_conv
+  name: FlashFFTConv & Hyena Long-Sequence Genomics (Evo 2 / HyenaDNA)
+  repo: HazyResearch/flash-fft-conv
+  stars: 362
+  venue: ICLR 2024 / Nature 2026 (Evo 2)
+  license: Apache-2.0
+  commit_sha: b8771028717f46d5b22cbb8e12833f35033d621b
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - Genomics
+  source_files:
+  - flashfftconv/depthwise_1d.py
+  - flashfftconv/conv.py
+  mapped_ask_ops:
+  - M1-L4-01:flash_fft_long_conv
+  - M1-L3-02:stockham_matrix_fft_tensorcore
+  real_configs:
+  - HyenaDNA-32k (B=2, D=256, L=32768)
+  - Evo2-7B-chunk (B=1, D=1024, L=65536)
+- id: safari_hyena
+  name: Hyena Hierarchy (Short + Long Gated Convolution)
+  repo: HazyResearch/safari
+  stars: 920
+  venue: ICML 2023 / NeurIPS 2023
+  license: Apache-2.0
+  commit_sha: 02220c69d247e5473616cd053a443ad99fd2559b
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - Genomics
+  source_files:
+  - standalone_hyena.py
+  mapped_ask_ops:
+  - M4-L3-06:hyena_short_long_gated_conv
+  real_configs:
+  - Hyena-small (B=4, D=256, L=4096, K_short=3)
+- id: torch_pme
+  name: torch-pme (Differentiable PME & Ewald Long-Range Electrostatics)
+  repo: lab-cosmo/torch-pme
+  stars: 84
+  venue: J. Chem. Phys. 2025
+  license: BSD-3-Clause
+  commit_sha: 944cf7097155fd7d1241059a26bd4c3e32c4c160
+  math_categories:
+  - M1_Spectral_FFT
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - MD
+  - Chemistry
+  - Materials
+  - StructuralBio
+  source_files:
+  - src/torchpme/calculators/ewald.py
+  - src/torchpme/calculators/pme.py
+  mapped_ask_ops:
+  - M1-L5-01:pme_full_bspline_fft_force
+  - M5-L3-04:ewald_reciprocal_sum
+  real_configs:
+  - Water-box-4096 (N=4096, Grid=32^3, order=4)
+  - Protein-MD-32k (N=32768, Grid=64^3, order=4)
+- id: torchphysics
+  name: TorchPhysics (Upstream of SciKernelBench PINN Differential Operators)
+  repo: Qewton-Labs/torchphysics
+  stars: 472
+  venue: ICML 2026 AI4Physics Workshop (SciKernelBench upstream)
+  license: Apache-2.0
+  commit_sha: fc2219419686ed717a3e2840c505012f65394ad6
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - Fluid
+  - Heat
+  - SolidMechanics
+  - Electromagnetics
+  - GeneralPDE
+  source_files:
+  - src/torchphysics/utils/differentialoperators/differentialoperators.py
+  mapped_ask_ops:
+  - M2-L3-01:batched_laplacian_autodiff
+  - M2-L3-02:batched_jacobian_autodiff
+  - M2-L3-03:vector_convection_divergence
+  - M2-L3-04:symmetric_gradient_matrix_divergence
+  - M2-L3-05:vector_curl_maxwell_residual
+  - M2-L3-07:time_dependent_burgers_heat_residual
+  - M2-L3-09:batched_spatial_gradient_jvp
+  - M2-L3-10:normal_derivative_boundary
+  - M2-L4-01:pinn_navier_stokes_residual
+  real_configs:
+  - PINN-2D-Poisson/Burgers (N=8192, D=2, H=64..128, L=3..4)
+  - PINN-3D-NS/Maxwell (N=16384, D=3, H=128, L=4)
+- id: folx
+  name: Forward Laplacian (folx)
+  repo: microsoft/folx
+  stars: 112
+  venue: Nature Machine Intelligence 2024
+  license: MIT
+  commit_sha: f4ac05202decf02df06463bee106434d6c9164ec
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - Quantum
+  - GeneralPDE
+  source_files:
+  - folx/ad.py
+  mapped_ask_ops:
+  - M2-L5-01:forward_mode_laplacian_propagation
+  real_configs:
+  - FermiNet-HighDim-Laplacian (N=4096, D_in=32..64, H=128)
+- id: torchdiffeq
+  name: Neural ODE (Continuous Adjoint RK4)
+  repo: rtqichen/torchdiffeq
+  stars: 6519
+  venue: NeurIPS 2018 Best Paper
+  license: MIT
+  commit_sha: 657943acefa826ef04c025ebeb1ff5e9d60dc268
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - GeneralPDE
+  - Chemistry
+  - Fluid
+  source_files:
+  - torchdiffeq/_impl/adjoint.py
+  - torchdiffeq/_impl/rk_common.py
+  mapped_ask_ops:
+  - M2-L5-02:neural_ode_adjoint_rk4_step
+  real_configs:
+  - NeuralODE-RK4 (B=256, D=64, H=128, steps=4..16)
+- id: mace
+  name: MACE (Higher-Order Equivariant Message Passing Interatomic Potential)
+  repo: ACEsuit/mace
+  stars: 1470
+  venue: NeurIPS 2022 / MACE-MP-0 Foundation Model
+  license: MIT
+  commit_sha: 79e484ac46e3de5d061caa8be4de885456b41787
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - Materials
+  - Chemistry
+  - MD
+  source_files:
+  - mace/modules/symmetric_contraction.py
+  mapped_ask_ops:
+  - M3-L4-03:mace_symmetric_contraction
+  - M3-L5-01:equivariant_mp_force_backward
+  real_configs:
+  - MACE-MP-0-medium (Lmax=3, C=128, nu=3, N_atoms=512..4096)
+- id: e3nn
+  name: e3nn (Euclidean Neural Networks Primitives)
+  repo: e3nn/e3nn
+  stars: 1295
+  venue: Equivariant GNN Ecosystem Standard (NequIP/MACE/DiffDock)
+  license: MIT
+  commit_sha: 2aa7f58440a06b15352a2cbce01fa4c26f824969
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - Materials
+  - Chemistry
+  - StructuralBio
+  - MD
+  source_files:
+  - e3nn/o3/_spherical_harmonics.py
+  - e3nn/o3/_wigner.py
+  - e3nn/o3/_linear.py
+  mapped_ask_ops:
+  - M3-L2-01:spherical_harmonics_3d
+  - M3-L2-02:wigner_d_rotation
+  - M3-L3-02:irreps_layout_transpose_linear
+  - M3-L4-01:cg_channelwise_tensor_product
+  - M3-L4-02:cg_fully_connected_tp_conv
+  real_configs:
+  - NequIP-Lmax3 (E=32768, C=64, Lmax=3)
+- id: fairchem
+  name: Meta FAIRChem (EquiformerV2 / eSCN / UMA)
+  repo: facebookresearch/fairchem
+  stars: 2406
+  venue: ICML 2023 / ICLR 2024 / UMA 2025
+  license: MIT
+  commit_sha: 881a9a24c3c295fbe066d081055a9e3b43d88cc4
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - Materials
+  - Chemistry
+  - MD
+  source_files:
+  - packages/fairchem-core/src/fairchem/core/models/uma/common/quaternion/quaternion_wigner_utils.py
+  - packages/fairchem-core/src/fairchem/core/models/uma/nn/mole.py
+  mapped_ask_ops:
+  - M3-L4-04:so2_equivariant_conv
+  - M3-L2-02:wigner_d_rotation
+  - M3-L4-05:batched_mole_mixture_of_linear_experts
+  real_configs:
+  - EquiformerV2-OC20 (E=16384, Lmax=6, C=128)
+- id: openfold
+  name: OpenFold / AlphaFold 2 Core Pair & Structure Modules
+  repo: aqlaboratory/openfold
+  stars: 3468
+  venue: Nature 2021 / Nature Methods 2024
+  license: Apache-2.0
+  commit_sha: be2ec1841f16c966c65ae0e7599ebbadc725757d
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - StructuralBio
+  source_files:
+  - openfold/model/triangular_multiplicative_update.py
+  - openfold/model/triangular_attention.py
+  - openfold/model/outer_product_mean.py
+  - openfold/model/structure_module.py
+  mapped_ask_ops:
+  - M4-L4-01:triangle_multiplicative_update
+  - M4-L4-02:triangle_self_attention
+  - M4-L3-02:outer_product_mean
+  - M4-L4-03:invariant_point_attention
+  - M4-L3-04:fape_rigid_frame_loss
+  real_configs:
+  - OpenFold-Evoformer-384 (B=1, N=384, C_z=128, C_m=256)
+  - OpenFold-IPA-384 (B=1, N=384, C_s=384, H=12, P_qk=4, P_v=8)
+- id: boltz
+  name: Boltz-1 (Open-Source AlphaFold 3 Architecture)
+  repo: jwohlwend/boltz
+  stars: 4401
+  venue: MIT 2024 (AlphaFold 3 Nature 2024 open reproduction)
+  license: MIT
+  commit_sha: b1ebfc46ecf57f5414e0d1a6f9027bbb122c53bc
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - StructuralBio
+  source_files:
+  - src/boltz/model/layers/pairformer.py
+  mapped_ask_ops:
+  - M4-L3-01:attention_with_pair_bias
+  - M4-L3-03:msa_pair_weighted_averaging
+  - M4-L4-04:atom_local_window_attention
+  real_configs:
+  - Boltz1-Pairformer-384 (B=1, N=384, H=16, D=24, C_z=128)
+- id: transolver
+  name: Transolver (Physics-Attention Transformer for Million-Cell PDE Meshes)
+  repo: thuml/Transolver
+  stars: 449
+  venue: ICML 2024
+  license: MIT
+  commit_sha: 75e0f67643806a81cd1d3f6adc88dd8c02416fe7
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - Fluid
+  - SolidMechanics
+  - GeneralPDE
+  source_files:
+  - Physics_Attention.py
+  mapped_ask_ops:
+  - M4-L3-05:transolver_physics_attention
+  real_configs:
+  - Transolver-CarCFD (B=1, N_pts=32768, C=256, H=8, Slices=64)
+- id: aurora
+  name: Microsoft Aurora / Pangu-Weather 3D Shifted-Window Swin3D
+  repo: microsoft/aurora
+  stars: 1060
+  venue: Nature 2023 (Pangu) / Nature 2025 (Aurora)
+  license: MIT
+  commit_sha: 52c7c1ef001a20a9bd128ed232173014de0cc583
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - Weather
+  source_files:
+  - aurora/model/swin3d.py
+  mapped_ask_ops:
+  - M4-L4-05:earth_3d_shifted_window_attention
+  real_configs:
+  - Aurora-0.25deg (P=13, H=180, W=360, win=[2,6,12], C=512)
+- id: protein_mpnn
+  name: ProteinMPNN (Inverse Protein Folding k-NN Geometry Features)
+  repo: dauparas/ProteinMPNN
+  stars: 1944
+  venue: Science 2022
+  license: MIT
+  commit_sha: 8907e6671bfbfc92303b5f79c4b5e6ce47cdef57
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - StructuralBio
+  source_files:
+  - protein_mpnn_utils.py
+  mapped_ask_ops:
+  - M4-L2-01:protein_k_nearest_edge_features
+  real_configs:
+  - ProteinMPNN-CA-48 (B=4, N=512, k=48)
+- id: caduceus
+  name: Caduceus (Bi-Directional Reverse-Complement Equivariant DNA SSM)
+  repo: kuleshov-group/caduceus
+  stars: 257
+  venue: ICML 2024
+  license: Apache-2.0
+  commit_sha: 0060a6d8079b6a040fc55d505e15972a327b70a6
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - Genomics
+  source_files:
+  - caduceus/modeling_rcps.py
+  mapped_ask_ops:
+  - M4-L4-06:bi_directional_ssm_scan_genomics
+  real_configs:
+  - Caduceus-PS-131k (B=2, L=8192..32768, D=256)
+- id: deepwave
+  name: Deepwave (Differentiable Seismic Wave Propagation & FWI)
+  repo: ar4/deepwave
+  stars: 396
+  venue: MIT (30.8k PyPI/30d)
+  license: MIT
+  commit_sha: 9b4e62cf80e880dcd000b625abcb4703df256734
+  math_categories:
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - Geophysics
+  - BioImaging
+  - Acoustics
+  source_files:
+  - src/deepwave/scalar.py
+  - src/deepwave/_regular_grid.py
+  mapped_ask_ops:
+  - M5-L3-06:fdtd_scalar_pml_wave_step
+- id: torchkbnufft
+  name: TorchKbNufft (Pure-PyTorch Differentiable Kaiser-Bessel NUFFT)
+  repo: mmuckley/torchkbnufft
+  stars: 258
+  venue: ISMRM 2020 (5.4k PyPI/30d)
+  license: MIT
+  commit_sha: bda32abfeb2d9f20945f0b7dfbdd13410547e000
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - BioImaging
+  - Astronomy
+  source_files:
+  - torchkbnufft/functional/nufft.py
+  - torchkbnufft/_nufft/interp.py
+  mapped_ask_ops:
+  - M1-L4-02:nufft_2d_3d_kaiser_bessel
+- id: deepinv
+  name: DeepInverse (Imaging Inverse Problems & Differentiable CT Radon/FBP)
+  repo: deepinv/deepinv
+  stars: 873
+  venue: JMLR/JOSS 2024-2025 (4.8k PyPI/30d)
+  license: BSD-3-Clause
+  commit_sha: 79efc850f32a70867ce9ce80263876090ef160d3
+  math_categories:
+  - M1_Spectral_FFT
+  science_domains:
+  - BioImaging
+  - Geophysics
+  source_files:
+  - deepinv/physics/tomography.py
+  mapped_ask_ops:
+  - M1-L3-10:differentiable_radon_fbp_ct
+- id: deepxde
+  name: DeepXDE / DeepONet (Deep Operator Networks)
+  repo: lululxvi/deepxde
+  stars: 4541
+  venue: Nature MI 2021 / SIAM Review 2021 (7,684 cites)
+  license: LGPL-2.1
+  commit_sha: 01a6e087953a2587313c42b4805a0ddcd42df1b5
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - Fluid
+  - Heat
+  - GeneralPDE
+  source_files:
+  - deepxde/nn/pytorch/deeponet.py
+  mapped_ask_ops:
+  - M2-L3-12:deeponet_branch_trunk_deriv
+- id: pykan
+  name: KAN (Kolmogorov-Arnold Networks)
+  repo: KindXiaoming/pykan
+  stars: 16351
+  venue: ICLR 2025 (5,270 cites, 16.4k★)
+  license: MIT
+  commit_sha: ecde4ec3274d3bef1ad737479cf126aed38ab530
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - GeneralPDE
+  - Physics
+  source_files:
+  - kan/spline.py
+  - kan/KANLayer.py
+  mapped_ask_ops:
+  - M2-L3-13:kan_bspline_contraction
+- id: torchsde
+  name: torchsde (Differentiable Stochastic Differential Equations)
+  repo: google-research/torchsde
+  stars: 1726
+  venue: AISTATS 2020 (1.96M PyPI/30d)
+  license: Apache-2.0
+  commit_sha: eb3a00e31cbd56176270066ed2f62c394cf6acb7
+  math_categories:
+  - M2_Autodiff_PDE_PINN
+  science_domains:
+  - GeneralPDE
+  - Chemistry
+  - Physics
+  source_files:
+  - torchsde/_core/methods/milstein.py
+  mapped_ask_ops:
+  - M2-L5-03:sde_milstein_diffusion_step
+- id: torchani
+  name: TorchANI (Behler-Parrinello AEV & cuaev)
+  repo: aiqm/torchani
+  stars: 568
+  venue: JCIM 2020 (6.4k PyPI/30d, 723 issues)
+  license: MIT
+  commit_sha: eaea59d00271346e81e06dd23d2c4dc64f0d1e41
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - Chemistry
+  - Materials
+  - MD
+  source_files:
+  - torchani/aev/_computer.py
+  - torchani/aev/_terms.py
+  mapped_ask_ops:
+  - M3-L3-03:ani_aev_radial_angular_symmetry
+- id: egnn
+  name: EGNN (E(n) Equivariant Graph Neural Networks)
+  repo: vgsatorras/egnn
+  stars: 552
+  venue: ICML 2021 (1,885 cites)
+  license: MIT
+  commit_sha: e9ca6c0c3e1d30a7598efbd66034121b4af8dccc
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - Chemistry
+  - StructuralBio
+  - Physics
+  source_files:
+  - models/egnn_clean/egnn_clean.py
+  mapped_ask_ops:
+  - M3-L3-04:egnn_equivariant_coord_update
+- id: pypose
+  name: PyPose (Differentiable Lie Groups SO(3)/SE(3) & Robotics)
+  repo: pypose/pypose
+  stars: 1631
+  venue: CVPR 2023 (10.0k PyPI/30d, 560 issues)
+  license: Apache-2.0
+  commit_sha: 00c174f01cb316d0a29ac47e13310d51eb117112
+  math_categories:
+  - M3_Equivariant_Tensor
+  science_domains:
+  - StructuralBio
+  - RoboticsSim
+  source_files:
+  - pypose/lietensor/operation.py
+  - pypose/lietensor/basics.py
+  mapped_ask_ops:
+  - M3-L3-05:se3_so3_lie_group_exp_log
+- id: enformer
+  name: Enformer (Long-Range Regulatory DNA Transformer)
+  repo: lucidrains/enformer-pytorch
+  stars: 577
+  venue: Nature Methods 2021 (1,915 cites)
+  license: MIT
+  commit_sha: 29cd2529f31cc41456da7511e720d730f0bdd19d
+  math_categories:
+  - M4_HighDim_SciAttention
+  science_domains:
+  - Genomics
+  source_files:
+  - enformer_pytorch/modeling_enformer.py
+  mapped_ask_ops:
+  - M4-L3-07:enformer_relpos_dna_attention
+- id: scvi
+  name: scvi-tools (Single-Cell Variational Inference ZINB)
+  repo: scverse/scvi-tools
+  stars: 1746
+  venue: Nature Methods 2018 (3,231 cites, 52.8k PyPI/30d)
+  license: BSD-3-Clause
+  commit_sha: 71fb046aa292ac4082c9cea752fee95e8176f5d1
+  math_categories:
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - Genomics
+  - SingleCell
+  source_files:
+  - src/scvi/distributions/_negative_binomial.py
+  mapped_ask_ops:
+  - M5-L2-05:scvi_zinb_likelihood_grad
+- id: geomloss
+  name: GeomLoss (Log-Domain Sinkhorn Optimal Transport)
+  repo: jeanfeydy/geomloss
+  stars: 719
+  venue: AISTATS 2019 (29.4k PyPI/30d)
+  license: MIT
+  commit_sha: 00e493f36bd6cc8471526e59afc07193a1926e47
+  math_categories:
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - SingleCell
+  - Physics
+  - Materials
+  source_files:
+  - src/geomloss/_legacy/sinkhorn_samples.py
+  mapped_ask_ops:
+  - M5-L3-07:sinkhorn_log_domain_ot
+- id: tad_dftd3
+  name: tad-dftd3 (PyTorch Autodiff DFT-D3 Dispersion)
+  repo: dftd3/tad-dftd3
+  stars: 28
+  venue: JCC 2011 / Apache-2.0 (3.1k PyPI/30d)
+  license: Apache-2.0
+  commit_sha: d74ed3541fa07173cf1d607a11c33f8c1771e056
+  math_categories:
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - Materials
+  - Chemistry
+  - MD
+  source_files:
+  - src/tad_dftd3/disp.py
+  - src/tad_dftd3/damping/rational.py
+  mapped_ask_ops:
+  - M5-L2-02:dft_d3_bj_dispersion_correction
+- id: nnunet
+  name: nnU-Net v2 (3D Volumetric Scientific/Medical Segmentation)
+  repo: MIC-DKFZ/nnUNet
+  stars: 9206
+  venue: Nature Methods 2021 (15,232 cites, 234k PyPI/30d)
+  license: Apache-2.0
+  commit_sha: f672540abfed7dbb76e99974192ee09f6a4abdcd
+  math_categories:
+  - M5_Mesh_Particle_Sparse
+  science_domains:
+  - BioImaging
+  - Fluid
+  source_files:
+  - nnunetv2/training/nnUNetTrainer/nnUNetTrainer.py
+  mapped_ask_ops:
+  - M5-L3-08:grouped_conv3d_transpose3d_sci

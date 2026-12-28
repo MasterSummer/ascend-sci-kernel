@@ -1,0 +1,16 @@
+upstream_repo: https://github.com/lucidrains/enformer-pytorch
+commit_sha: 29cd2529f31cc41456da7511e720d730f0bdd19d
+source_file: enformer_pytorch/modeling_enformer.py
+source_sha256: a64eb976f809167adef51cfe90e032e9d0d99be9695a34732de9504034b3ab3c
+symbol: Attention.forward, get_positional_embed, get_positional_features_exponential, get_positional_features_central_mask, get_positional_features_gamma, gamma_pdf, relative_shift
+license: MIT
+extraction_notes: |
+  Extracted line-by-line from lucidrains/enformer-pytorch `modeling_enformer.py`:
+  Q/K/V projections (Q scaled by D_k^-0.5 before adding rel_content_bias / rel_pos_bias),
+  all 3 relative positional basis functions (exponential, central_mask, gamma_pdf with
+  torch.xlogy/torch.lgamma + amax normalization) concatenated with sign(d)-flipped
+  antisymmetric counterparts, Toeplitz `relative_shift`, softmax attention, and linear
+  output projection (deterministic inference path without dropout, zero einops dependency).
+  Pure PyTorch, max tensor rank 4, exact 0.0 FP64 error against upstream.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

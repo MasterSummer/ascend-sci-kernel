@@ -1,0 +1,19 @@
+upstream_repo: aiqm/torchani
+commit_sha: eaea59d00271346e81e06dd23d2c4dc64f0d1e41
+source_file: torchani/aev/_computer.py
+source_sha256: eed01e6ee821fe10768f9972d0bda4ffa4b5e8939aac8fecce0a8aa514dce4c9
+symbol: AEVComputer._pyaev_compute_from_neighbors / _collect_radial / _collect_angular
+license: MIT
+secondary_upstream_repo: aiqm/torchani
+secondary_commit_sha: eaea59d00271346e81e06dd23d2c4dc64f0d1e41
+secondary_source_file: torchani/aev/_terms.py
+secondary_source_sha256: 7e5701d9f727ef1f65bf3d4430f954f8d663caa4ac5d5a2e8e6e838fff2a43b4
+secondary_symbol: ANIRadial / ANIAngular / _BaseRadial / _BaseAngular
+extraction_notes: >
+  Extracted exact TorchANI 2-body radial (`0.25 * exp(-eta_R*(d - R_s)^2) * f_c`) and
+  3-body modified angular (`2 * ((1 + cos(acos(0.95*cos_theta) - theta_s))/2)^zeta *
+  exp(-eta_A*((d1+d2)/2 - R_a)^2) * f_c(d1) * f_c(d2)`) symmetry function pipeline with
+  cosine cutoff and symmetric upper-triangular species-pair channel aggregation.
+  Verified 1:1 in FP64 directly against upstream `AEVComputer` from `_computer.py` and `_terms.py`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 2.220e-16

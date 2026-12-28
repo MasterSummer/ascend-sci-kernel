@@ -1,0 +1,19 @@
+upstream_repo: pypose/pypose
+commit_sha: 00c174f01cb316d0a29ac47e13310d51eb117112
+source_file: pypose/lietensor/operation.py
+source_sha256: a703a73ab53f14655c753ae18eb40a089a60f8ba9326670fbc544c14138fd6d5
+symbol: se3_Exp / SE3_Log / so3_Exp / SO3_Log / so3_Jl / so3_Jl_inv / SE3_Matrix / SO3_Matrix4x4
+license: Apache-2.0
+secondary_upstream_repo: pypose/pypose
+secondary_commit_sha: 00c174f01cb316d0a29ac47e13310d51eb117112
+secondary_source_file: pypose/lietensor/basics.py
+secondary_source_sha256: 671910d8ccdd351d49155f7e49e5673848a09f4734080741e48cad4985709981
+secondary_symbol: vec2skew
+extraction_notes: >
+  Extracted `se3_Exp`, `SE3_Log`, `so3_Exp`, `SO3_Log`, `so3_Jl`, `so3_Jl_inv`, `SO3_Adj`
+  (`SO3_Matrix`), `SO3_Matrix4x4`, `SE3_Matrix`, and `vec2skew` directly from PyPose
+  `operation.py` & `basics.py`, using branch-free `torch.where` with fourth-root machine-eps
+  Taylor threshold (`eps ** 0.25`, matching PyPose `rxso3_Ws`) to eliminate small-angle
+  catastrophic cancellation in FP32 while matching upstream `operation.py` bit-for-bit in FP64.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

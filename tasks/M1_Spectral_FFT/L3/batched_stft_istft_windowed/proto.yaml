@@ -1,0 +1,64 @@
+operator:
+  name: BatchedStftIstftWindowed
+  op_id: M1-L3-09
+  math_category: M1_Spectral_FFT
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    win_full = center_pad(window, n_fft)
+    x_pad = reflect_pad(x, n_fft // 2) if center else x
+    S = rfft(unfold(x_pad, n_fft, hop_length) * win_full, n=n_fft, dim=-1).transpose(1, 2)
+    Y_re = S_re * gate[..., 0] - S_im * gate[..., 1]
+    Y_im = S_re * gate[..., 1] + S_im * gate[..., 0]
+    frames = irfft(Y.transpose(1, 2), n=n_fft, dim=-1) * win_full
+    ola = fold(frames.transpose(1, 2), (1, L_pad), (1, n_fft), stride=(1, hop_length))
+    env = fold(win_full^2, (1, L_pad), (1, n_fft), stride=(1, hop_length))
+    out = (ola[:, pad:pad+L] / env[pad:pad+L]) if center else (ola[:, :L] / env[:L])
+  description: PyTorch 标准加窗批处理 STFT + 复数频谱门控 + NOLA 重叠相加 ISTFT 融合算子（显式实数分帧/RFFT/IRFFT/OLA，1:1 等价于 torch.stft + torch.istft）
+  shape_support: "x [B, L], gate [B, F, T, 2], window [W] -> out [B, L] (F = n_fft//2 + 1, 1 <= W <= n_fft)"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: n_fft
+    type: int
+    description: 傅里叶变换长度（点数）
+    default: 256
+    required: false
+  - name: hop_length
+    type: int
+    description: 相邻 STFT 帧之间的跳跃步长
+    default: 64
+    required: false
+  - name: center
+    type: bool
+    description: 是否在信号两端执行 n_fft//2 长度的反射填充以对齐帧中心
+    default: true
+    required: false
+  - name: normalized
+    type: bool
+    description: 是否对 RFFT/IRFFT 应用 1/sqrt(n_fft) 正交归一化
+    default: false
+    required: false
+  inputs:
+  - name: x
+    description: 批处理实数 1D 时域信号
+    dtype:
+    - float32
+    shape: "[B, L]"
+  - name: gate
+    description: 频域复数门控掩码/增益（实虚打包，F = n_fft//2 + 1）
+    dtype:
+    - float32
+    shape: "[B, F, T, 2]"
+  - name: window
+    description: 分析与综合共用的 1D 实数窗函数（如周期 Hann 窗或 Hamming 窗）
+    dtype:
+    - float32
+    shape: "[W]"
+  outputs:
+  - name: out
+    description: 经频谱门控与重叠相加重构后的时域信号
+    dtype:
+    - float32
+    shape: "[B, L]"
+  schema: batched_stft_istft_windowed(Tensor x, Tensor gate, Tensor window, int n_fft=256, int hop_length=64, bool center=true, bool normalized=false) -> Tensor out

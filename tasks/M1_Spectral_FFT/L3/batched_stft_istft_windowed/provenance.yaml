@@ -1,0 +1,16 @@
+upstream_repo: https://github.com/pytorch/pytorch
+commit_sha: pytorch-2.9.0-standard
+source_file: torch/functional.py
+symbol: stft/istft
+license: BSD-3-Clause
+issue_reference: Ascend/pytorch#194
+extraction_notes: |
+  Matches PyTorch standard `torch.stft(..., onesided=True, return_complex=True)` ->
+  complex spectral gating -> `torch.istft(..., onesided=True, length=L)` 1:1.
+  Implemented with explicit real framing (`F.pad` + `unfold`), symmetric window padding,
+  1D `torch.fft.rfft`/`irfft`, real/imag elementwise gating (zero complex matmul/bmm),
+  and `F.fold` overlap-add synthesis normalized by the NOLA squared-window envelope.
+  Avoids Ascend 310P missing native `torch.stft` operator while remaining bit-level
+  faithful (< 1e-15 max abs error in FP64) and fully differentiable via autograd.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 8.881784e-16

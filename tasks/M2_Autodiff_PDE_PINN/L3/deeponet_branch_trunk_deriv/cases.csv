@@ -1,0 +1,21 @@
+operator,case_id,name,dtype,params,value_range,seed,note
+deeponet_branch_trunk_deriv,1,don_2d_s_16x256_p32,float32,"{""B"": 16, ""M"": 32, ""N"": 256, ""D"": 2, ""H_b"": 32, ""H_t"": 32, ""P"": 32, ""activation"": ""tanh""}","[-1.0, 1.0]",1001,S-float32-2D-P32
+deeponet_branch_trunk_deriv,2,don_2d_s_32x512_p64,float32,"{""B"": 32, ""M"": 64, ""N"": 512, ""D"": 2, ""H_b"": 64, ""H_t"": 64, ""P"": 64, ""activation"": ""tanh""}","[-1.0, 1.0]",1002,S-float32-2D-P64
+deeponet_branch_trunk_deriv,3,don_3d_m_64x1024_p64,float32,"{""B"": 64, ""M"": 64, ""N"": 1024, ""D"": 3, ""H_b"": 64, ""H_t"": 64, ""P"": 64, ""activation"": ""tanh""}","[-1.0, 1.0]",1003,M-float32-3D-P64
+deeponet_branch_trunk_deriv,4,don_3d_l_128x2048_p96,float32,"{""B"": 128, ""M"": 100, ""N"": 2048, ""D"": 3, ""H_b"": 128, ""H_t"": 128, ""P"": 96, ""activation"": ""tanh""}","[-1.0, 1.0]",1004,L-float32-3D-P96
+deeponet_branch_trunk_deriv,5,don_4d_xl_128x2048_p128,float32,"{""B"": 128, ""M"": 128, ""N"": 2048, ""D"": 4, ""H_b"": 128, ""H_t"": 128, ""P"": 128, ""activation"": ""tanh""}","[-1.0, 1.0]",1005,XL-float32-4D-P128
+deeponet_branch_trunk_deriv,6,unaligned_2d_prime,float32,"{""B"": 19, ""M"": 37, ""N"": 313, ""D"": 2, ""H_b"": 47, ""H_t"": 43, ""P"": 31, ""activation"": ""tanh""}","[-1.0, 1.0]",1006,S-float32-prime-unaligned
+deeponet_branch_trunk_deriv,7,unaligned_3d_2k_plus1,float32,"{""B"": 33, ""M"": 65, ""N"": 513, ""D"": 3, ""H_b"": 65, ""H_t"": 65, ""P"": 65, ""activation"": ""sin""}","[-1.0, 1.0]",1007,M-float32-2k+1-sin
+deeponet_branch_trunk_deriv,8,unaligned_2d_p63,float32,"{""B"": 63, ""M"": 101, ""N"": 1021, ""D"": 2, ""H_b"": 95, ""H_t"": 97, ""P"": 63, ""activation"": ""tanh""}","[-1.0, 1.0]",1008,M-float32-P63-prime
+deeponet_branch_trunk_deriv,9,unaligned_3d_p47,float32,"{""B"": 49, ""M"": 83, ""N"": 769, ""D"": 3, ""H_b"": 79, ""H_t"": 73, ""P"": 47, ""activation"": ""sin""}","[-1.0, 1.0]",1009,M-float32-P47-sin
+deeponet_branch_trunk_deriv,10,unaligned_4d_p37,float32,"{""B"": 29, ""M"": 53, ""N"": 607, ""D"": 4, ""H_b"": 61, ""H_t"": 59, ""P"": 37, ""activation"": ""tanh""}","[-1.0, 1.0]",1010,M-float32-4D-unaligned
+deeponet_branch_trunk_deriv,11,vr_tiny_domain,float32,"{""B"": 32, ""M"": 32, ""N"": 512, ""D"": 2, ""H_b"": 64, ""H_t"": 64, ""P"": 32, ""activation"": ""tanh""}","[-0.05, 0.05]",1011,S-float32-tiny-coords
+deeponet_branch_trunk_deriv,12,vr_large_domain,float32,"{""B"": 32, ""M"": 32, ""N"": 512, ""D"": 2, ""H_b"": 64, ""H_t"": 64, ""P"": 32, ""activation"": ""tanh""}","[-4.0, 4.0]",1012,S-float32-large-coords
+deeponet_branch_trunk_deriv,13,vr_unit_box_0_1,float32,"{""B"": 64, ""M"": 64, ""N"": 1024, ""D"": 3, ""H_b"": 64, ""H_t"": 64, ""P"": 48, ""activation"": ""tanh""}","[0.0, 1.0]",1013,M-float32-unit-box
+deeponet_branch_trunk_deriv,14,vr_zero_origin,float32,"{""B"": 16, ""M"": 32, ""N"": 256, ""D"": 3, ""H_b"": 32, ""H_t"": 32, ""P"": 32, ""activation"": ""tanh""}","[0.0, 0.0]",1014,S-float32-zero-origin
+deeponet_branch_trunk_deriv,15,vr_pi_domain_sin,float32,"{""B"": 32, ""M"": 64, ""N"": 512, ""D"": 2, ""H_b"": 64, ""H_t"": 64, ""P"": 48, ""activation"": ""sin""}","[-3.14159, 3.14159]",1015,M-float32-pi-sin
+deeponet_branch_trunk_deriv,16,dim1_1d_antideriv,float32,"{""B"": 64, ""M"": 100, ""N"": 1024, ""D"": 1, ""H_b"": 64, ""H_t"": 64, ""P"": 64, ""activation"": ""tanh""}","[-1.0, 1.0]",1016,M-float32-1D-antiderivative
+deeponet_branch_trunk_deriv,17,wide_branch_narrow_trunk,float32,"{""B"": 64, ""M"": 256, ""N"": 512, ""D"": 2, ""H_b"": 256, ""H_t"": 32, ""P"": 64, ""activation"": ""tanh""}","[-1.0, 1.0]",1017,M-float32-asym-branch-trunk
+deeponet_branch_trunk_deriv,18,narrow_branch_wide_trunk,float32,"{""B"": 16, ""M"": 16, ""N"": 2048, ""D"": 3, ""H_b"": 32, ""H_t"": 128, ""P"": 64, ""activation"": ""sin""}","[-1.0, 1.0]",1018,M-float32-wide-trunk-sin
+deeponet_branch_trunk_deriv,19,many_funcs_small_grid,float32,"{""B"": 256, ""M"": 64, ""N"": 256, ""D"": 2, ""H_b"": 128, ""H_t"": 64, ""P"": 64, ""activation"": ""tanh""}","[-1.0, 1.0]",1019,L-float32-large-B
+deeponet_branch_trunk_deriv,20,dim5_highdim_operator,float32,"{""B"": 32, ""M"": 64, ""N"": 512, ""D"": 5, ""H_b"": 64, ""H_t"": 64, ""P"": 48, ""activation"": ""tanh""}","[-1.0, 1.0]",1020,L-float32-5D-operator

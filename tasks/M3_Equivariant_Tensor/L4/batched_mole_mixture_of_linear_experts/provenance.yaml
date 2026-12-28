@@ -1,0 +1,13 @@
+upstream_repo: facebookresearch/fairchem
+commit_sha: 881a9a24c3c295fbe066d081055a9e3b43d88cc4
+source_file: packages/fairchem-core/src/fairchem/core/models/uma/nn/mole.py
+source_sha256: 7fb28d6ec318b0d01eeacbddac7414f15210997cacb2538b51810af53f8c8d7c
+symbol: MOLE.forward / MOLEDGL.forward / _softmax / _pnorm
+license: MIT
+extraction_notes: >
+  Extracted `MOLE.forward` per-system weight mixing (`einsum("eoi, be->boi", weights, alpha)`)
+  and variable-length segmented linear projection (`segment_mm` / `linear_with_folded_batch`),
+  plus optional `_softmax` (`softmax + 0.005`) and `_pnorm` routing normalizations, from
+  FairChem UMA (`fairchem#2305`). Verified bit-exact 1:1 in FP64 directly against upstream `MOLE`.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 0.0

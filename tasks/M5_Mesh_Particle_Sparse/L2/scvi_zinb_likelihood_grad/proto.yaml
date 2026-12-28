@@ -1,0 +1,66 @@
+operator:
+  name: ScviZinbLikelihoodGrad
+  op_id: M5-L2-05
+  math_category: M5_Mesh_Particle_Sparse
+  category: BioStatistics
+  difficulty: L2
+  formula: |
+    r_theta = -log1p(mu / (theta + eps)),  r_mu = -log1p(theta / (mu + eps))
+    z = -pi + theta * r_theta,  s_pi = softplus(-pi)
+    L_zero = softplus(z) - s_pi
+    L_pos  = -s_pi + z + x * r_mu + lgamma(x + theta) - lgamma(theta) - lgamma(x + 1)
+    log_prob = where(x < eps, L_zero, L_pos)
+    (grad_mu, grad_theta, grad_pi) = d(log_prob)/d(mu, theta, pi)
+  description: scVI 零膨胀负二项（ZINB）稳定对数似然及其解析梯度融合算子
+  shape_support: "x [N, G], mu [N, G], theta [N, G], pi [N, G] -> log_prob [N, G], grad_mu [N, G], grad_theta [N, G], grad_pi [N, G]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: eps
+    type: float
+    description: 数值稳定偏置与零计数阈值 eps (> 0)
+    default: 1.0e-08
+    required: false
+  inputs:
+  - name: x
+    description: 单细胞基因非负表达计数矩阵
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: mu
+    description: 负二项分布均值（正数）
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: theta
+    description: 负二项分布逆离散度参数（正数）
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: pi
+    description: 零膨胀 dropout 概率的 logit（实数）
+    dtype:
+    - float32
+    shape: "[N, G]"
+  outputs:
+  - name: log_prob
+    description: 逐元素 ZINB 对数似然
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: grad_mu
+    description: 对数似然关于 mu 的解析偏导
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: grad_theta
+    description: 对数似然关于 theta 的解析偏导
+    dtype:
+    - float32
+    shape: "[N, G]"
+  - name: grad_pi
+    description: 对数似然关于 pi 的解析偏导
+    dtype:
+    - float32
+    shape: "[N, G]"
+  schema: scvi_zinb_likelihood_grad(Tensor x, Tensor mu, Tensor theta, Tensor pi, float eps=1e-08) -> (Tensor log_prob, Tensor grad_mu, Tensor grad_theta, Tensor grad_pi)

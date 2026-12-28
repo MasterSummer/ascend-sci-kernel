@@ -1,0 +1,92 @@
+operator:
+  name: AniAevRadialAngularSymmetry
+  op_id: M3-L3-03
+  math_category: M3_Equivariant_Tensor
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    f_c(R; R_C) = 0.5 * (cos(pi * R / R_C) + 1) if R < R_C else 0
+    G^R[b, i, s, m] = sum_{j!=i, z_j=s, R_ij<R_C^R} 0.25 * exp(-eta_R * (R_ij - R_s[m])^2) * f_c(R_ij; R_C^R)
+    G^A[b, i, triu(z_j, z_k), a, t] = sum_{j<k, R_ij,R_ik<R_C^A} 2 * ((1 + cos(acos(0.95*cos_theta) - theta_s[t])) / 2)^zeta
+                                      * exp(-eta_A * ((R_ij + R_ik)/2 - R_a[a])^2) * f_c(R_ij; R_C^A) * f_c(R_ik; R_C^A)
+    aev = concat([G^R.flatten(-2), G^A.flatten(-3)], dim=-1)
+  description: TorchANI / Behler-Parrinello 2-体径向与 3-体修正角向原子环境向量（AEV）对称函数算子
+  shape_support: "coords [B, A, 3], species [B, A], radial_shifts [M_r], angular_shifts [M_a], angular_sections [M_t], aev [B, A, S*M_r + S*(S+1)/2*M_a*M_t]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: num_species
+    type: int
+    description: 支持的化学元素种类数 S
+    default: 4
+    required: false
+  - name: radial_cutoff
+    type: float
+    description: 2-体径向截断半径 R_C^R（Angstrom）
+    default: 5.2
+    required: false
+  - name: angular_cutoff
+    type: float
+    description: 3-体角向截断半径 R_C^A（须 <= radial_cutoff）
+    default: 3.5
+    required: false
+  - name: radial_eta
+    type: float
+    description: 径向高斯宽度参数 eta_R
+    default: 16.0
+    required: false
+  - name: angular_eta
+    type: float
+    description: 角向径向高斯宽度参数 eta_A
+    default: 8.0
+    required: false
+  - name: angular_zeta
+    type: float
+    description: 角向幂次锐度参数 zeta
+    default: 32.0
+    required: false
+  inputs:
+  - name: coords
+    description: 批量分子的三维原子笛卡尔坐标（Angstrom）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, A, 3]"
+  - name: species
+    description: 原子元素种类索引（0 <= species < num_species，-1 表示填充）
+    dtype:
+    - int64
+    shape: "[B, A]"
+  - name: radial_shifts
+    description: 径向高斯中心位移向量 R_s^R
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[M_r]"
+  - name: angular_shifts
+    description: 角向平均半径高斯中心位移向量 R_s^A
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[M_a]"
+  - name: angular_sections
+    description: 角向方位角偏移中心向量 theta_s
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[M_t]"
+  outputs:
+  - name: aev
+    description: 拼接后的径向与角向原子环境向量（AEV）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B, A, num_species * M_r + (num_species * (num_species + 1) / 2) * M_a * M_t]"
+  schema: ani_aev_radial_angular_symmetry(Tensor coords, Tensor species, Tensor radial_shifts, Tensor angular_shifts, Tensor angular_sections, int num_species=4, float radial_cutoff=5.2, float angular_cutoff=3.5, float radial_eta=16.0, float angular_eta=8.0, float angular_zeta=32.0) -> Tensor aev

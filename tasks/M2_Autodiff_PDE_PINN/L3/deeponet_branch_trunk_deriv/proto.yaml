@@ -1,0 +1,95 @@
+operator:
+  name: DeepONetBranchTrunkDeriv
+  op_id: M2-L3-12
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    b_feat = W_b2 @ sigma(W_b1 @ x_func^T + b_b1) + b_b2  [B, P]
+    t_feat = sigma(W_t2 @ sigma(W_t1 @ x_loc^T + b_t1) + b_t2)  [N, P]
+    u[b, n] = sum_p b_feat[b, p] * t_feat[n, p] + out_bias
+    du_dx[b, n, d] = d u[b, n] / d x_loc[n, d]
+    laplacian_u[b, n] = sum_d d^2 u[b, n] / d x_loc[n, d]^2
+  description: DeepONet 笛卡尔积分支-主干双线性收缩及关于主干空间坐标的一阶梯度与二阶拉普拉斯算子（源自 DeepXDE DeepONetCartesianProd）
+  shape_support: "x_func [B, M], x_loc [N, D], w_b1 [H_b, M], b_b1 [H_b], w_b2 [P, H_b], b_b2 [P], w_t1 [H_t, D], b_t1 [H_t], w_t2 [P, H_t], b_t2 [P], out_bias [1] -> u [B, N], du_dx [B, N, D], laplacian_u [B, N]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: activation
+    type: string
+    description: 激活函数类型（tanh | sin）
+    default: tanh
+    required: false
+  inputs:
+  - name: x_func
+    description: 分支网络输入函数传感器采样值
+    dtype:
+    - float32
+    shape: "[B, M]"
+  - name: x_loc
+    description: 主干网络空间查询坐标
+    dtype:
+    - float32
+    shape: "[N, D]"
+  - name: w_b1
+    description: 分支网络第一层权重
+    dtype:
+    - float32
+    shape: "[H_b, M]"
+  - name: b_b1
+    description: 分支网络第一层偏置
+    dtype:
+    - float32
+    shape: "[H_b]"
+  - name: w_b2
+    description: 分支网络第二层权重
+    dtype:
+    - float32
+    shape: "[P, H_b]"
+  - name: b_b2
+    description: 分支网络第二层偏置
+    dtype:
+    - float32
+    shape: "[P]"
+  - name: w_t1
+    description: 主干网络第一层权重
+    dtype:
+    - float32
+    shape: "[H_t, D]"
+  - name: b_t1
+    description: 主干网络第一层偏置
+    dtype:
+    - float32
+    shape: "[H_t]"
+  - name: w_t2
+    description: 主干网络第二层权重
+    dtype:
+    - float32
+    shape: "[P, H_t]"
+  - name: b_t2
+    description: 主干网络第二层偏置
+    dtype:
+    - float32
+    shape: "[P]"
+  - name: out_bias
+    description: 输出偏置标量张量（DeepONetCartesianProd.b[0]）
+    dtype:
+    - float32
+    shape: "[1]"
+  outputs:
+  - name: u
+    description: 笛卡尔积算子预测标量场
+    dtype:
+    - float32
+    shape: "[B, N]"
+  - name: du_dx
+    description: 预测场关于主干空间坐标的一阶梯度
+    dtype:
+    - float32
+    shape: "[B, N, D]"
+  - name: laplacian_u
+    description: 预测场关于主干空间坐标的二阶拉普拉斯
+    dtype:
+    - float32
+    shape: "[B, N]"
+  schema: deeponet_branch_trunk_deriv(Tensor x_func, Tensor x_loc, Tensor w_b1, Tensor b_b1, Tensor w_b2, Tensor b_b2, Tensor w_t1, Tensor b_t1, Tensor w_t2, Tensor b_t2, Tensor out_bias, string activation="tanh") -> (Tensor u, Tensor du_dx, Tensor laplacian_u)

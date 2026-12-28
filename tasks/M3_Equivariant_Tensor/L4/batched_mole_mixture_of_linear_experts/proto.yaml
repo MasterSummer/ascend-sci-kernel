@@ -1,0 +1,70 @@
+operator:
+  name: BatchedMoleMixtureOfLinearExperts
+  op_id: M3-L4-05
+  math_category: M3_Equivariant_Tensor
+  category: Contraction
+  difficulty: L4
+  formula: |
+    coeffs = normalize_routing(alpha, routing_norm)  # none | softmax (+0.005) | pnorm
+    W_sys[s, o, i] = sum_{e=0}^{E-1} coeffs[s, e] * weights[e, o, i]
+    out[n, o] = sum_{i=0}^{C_in-1} x[n, i] * W_sys[batch_idx[n], o, i] + (bias[o] if use_bias else 0)
+  description: FairChem UMA 变长批量线性专家混合（MoLE）系统级权重融合与分段矩阵乘算子
+  shape_support: "x [N_total, C_in], weights [E, C_out, C_in], alpha [B_sys, E], batch_idx [N_total], bias [C_out], out [N_total, C_out]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.015625
+    float16: 0.00390625
+  attrs:
+  - name: use_bias
+    type: bool
+    description: 是否添加共享输出偏置 bias
+    default: true
+    required: false
+  - name: routing_norm
+    type: string
+    description: 路由系数归一化方式（none | softmax | pnorm）
+    default: none
+    required: false
+  inputs:
+  - name: x
+    description: 拼接后的变长批量原子输入特征矩阵
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N_total, C_in]"
+  - name: weights
+    description: E 个线性专家共享权重库
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[E, C_out, C_in]"
+  - name: alpha
+    description: 每个原子系统对应的专家混合路由系数
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[B_sys, E]"
+  - name: batch_idx
+    description: 每个原子所属的系统编号索引（0 <= batch_idx < B_sys）
+    dtype:
+    - int64
+    shape: "[N_total]"
+  - name: bias
+    description: 共享输出偏置向量（use_bias=True 时生效）
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[C_out]"
+  outputs:
+  - name: out
+    description: 经系统专属混合线性专家映射后的原子输出特征
+    dtype:
+    - float32
+    - bfloat16
+    - float16
+    shape: "[N_total, C_out]"
+  schema: batched_mole_mixture_of_linear_experts(Tensor x, Tensor weights, Tensor alpha, Tensor batch_idx, Tensor bias, bool use_bias=true, string routing_norm="none") -> Tensor out

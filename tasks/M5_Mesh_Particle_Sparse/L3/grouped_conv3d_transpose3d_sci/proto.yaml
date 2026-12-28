@@ -1,0 +1,98 @@
+operator:
+  name: GroupedConv3dTranspose3dSci
+  op_id: M5-L3-08
+  math_category: M5_Mesh_Particle_Sparse
+  category: VolumetricConv
+  difficulty: L3
+  formula: |
+    h1 = F.conv3d(x, conv_weight, conv_bias, stride=1, padding=conv_padding, groups=groups)
+    h2 = F.instance_norm(h1, weight=norm_weight, bias=norm_bias, eps=eps)
+    h3 = F.leaky_relu(h2, negative_slope=negative_slope)
+    out = F.conv_transpose3d(h3, deconv_weight, deconv_bias, stride=up_stride, padding=0, groups=up_groups)
+  description: nnU-Net 3D 体积解码器块：分组 Conv3d + InstanceNorm3d + LeakyReLU + ConvTranspose3d 上采样融合算子
+  shape_support: "x [B, C_in, D, H, W], conv_weight [C_mid, C_in/g, kD, kH, kW], conv_bias [C_mid], norm_weight [C_mid], norm_bias [C_mid], deconv_weight [C_mid, C_out/ug, uD, uH, uW], deconv_bias [C_out] -> out [B, C_out, D_out, H_out, W_out]"
+  precision_thresholds:
+    float32: 0.001
+    bfloat16: 0.02
+  attrs:
+  - name: groups
+    type: int
+    description: Conv3d 分组数（1 / 2 / 4 / 8）
+    default: 1
+    required: false
+  - name: up_groups
+    type: int
+    description: ConvTranspose3d 分组数
+    default: 1
+    required: false
+  - name: conv_padding
+    type: int
+    description: Conv3d 各空间维对称填充大小
+    default: 1
+    required: false
+  - name: up_stride
+    type: int
+    description: ConvTranspose3d 各空间维上采样步长
+    default: 2
+    required: false
+  - name: eps
+    type: float
+    description: InstanceNorm3d 方差稳定偏置 eps
+    default: 1.0e-05
+    required: false
+  - name: negative_slope
+    type: float
+    description: LeakyReLU 负半轴斜率
+    default: 0.01
+    required: false
+  inputs:
+  - name: x
+    description: 输入 5D 体素特征张量
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, C_in, D, H, W]"
+  - name: conv_weight
+    description: 分组 3D 卷积权重
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_mid, C_in // groups, kD, kH, kW]"
+  - name: conv_bias
+    description: 分组 3D 卷积偏置
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_mid]"
+  - name: norm_weight
+    description: 3D InstanceNorm 仿射缩放参数 gamma
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_mid]"
+  - name: norm_bias
+    description: 3D InstanceNorm 仿射偏移参数 beta
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_mid]"
+  - name: deconv_weight
+    description: 3D 转置卷积上采样权重
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_mid, C_out // up_groups, uD, uH, uW]"
+  - name: deconv_bias
+    description: 3D 转置卷积偏置
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[C_out]"
+  outputs:
+  - name: out
+    description: 3D 上采样解码输出体素特征
+    dtype:
+    - float32
+    - bfloat16
+    shape: "[B, C_out, D_out, H_out, W_out]"
+  schema: grouped_conv3d_transpose3d_sci(Tensor x, Tensor conv_weight, Tensor conv_bias, Tensor norm_weight, Tensor norm_bias, Tensor deconv_weight, Tensor deconv_bias, int groups=1, int up_groups=1, int conv_padding=1, int up_stride=2, float eps=1e-05, float negative_slope=0.01) -> Tensor out

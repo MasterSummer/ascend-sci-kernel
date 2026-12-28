@@ -1,0 +1,63 @@
+operator:
+  name: KanBsplineContraction
+  op_id: M2-L3-13
+  math_category: M2_Autodiff_PDE_PINN
+  category: FusedComposite
+  difficulty: L3
+  formula: |
+    B_batch(x, grid, k) via Cox-de Boor recursion -> B [B, in_dim, G+k]
+    spline[b, i, j] = sum_m B[b, i, m] * coef[i, j, m]
+    y[b, j] = sum_i mask[i, j] * (scale_base[i, j] * base_fun(x[b, i]) + scale_sp[i, j] * spline[b, i, j])
+  description: Kolmogorov-Arnold 网络（KAN）Cox-de Boor B 样条基递推求值、系数收缩与残差掩码归约融合算子（源自 pykan）
+  shape_support: "x [B, in_dim], grid [in_dim, G+2*k+1], coef [in_dim, out_dim, G+k], scale_base [in_dim, out_dim], scale_sp [in_dim, out_dim], mask [in_dim, out_dim] -> y [B, out_dim]"
+  precision_thresholds:
+    float32: 0.001
+  attrs:
+  - name: k
+    type: int
+    description: B 样条分段多项式阶数（如 1, 2, 3, 4；默认 3 为三次样条）
+    default: 3
+    required: false
+  - name: base_fun
+    type: string
+    description: 残差基础激活函数类型（silu | tanh | identity）
+    default: silu
+    required: false
+  inputs:
+  - name: x
+    description: 批量输入特征张量
+    dtype:
+    - float32
+    shape: "[B, in_dim]"
+  - name: grid
+    description: 每维扩展 B 样条节点网格（单调递增，长度 G+2*k+1）
+    dtype:
+    - float32
+    shape: "[in_dim, M_grid]"
+  - name: coef
+    description: 每条边的 B 样条控制系数（N_coef = G+k = M_grid-k-1）
+    dtype:
+    - float32
+    shape: "[in_dim, out_dim, N_coef]"
+  - name: scale_base
+    description: 残差基础激活缩放系数
+    dtype:
+    - float32
+    shape: "[in_dim, out_dim]"
+  - name: scale_sp
+    description: B 样条分支缩放系数
+    dtype:
+    - float32
+    shape: "[in_dim, out_dim]"
+  - name: mask
+    description: 边级剪枝稀疏掩码
+    dtype:
+    - float32
+    shape: "[in_dim, out_dim]"
+  outputs:
+  - name: y
+    description: KANLayer 归约输出张量
+    dtype:
+    - float32
+    shape: "[B, out_dim]"
+  schema: kan_bspline_contraction(Tensor x, Tensor grid, Tensor coef, Tensor scale_base, Tensor scale_sp, Tensor mask, int k=3, string base_fun="silu") -> Tensor y

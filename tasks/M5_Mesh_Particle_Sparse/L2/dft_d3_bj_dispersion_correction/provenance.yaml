@@ -1,0 +1,18 @@
+upstream_repo: dftd3/tad-dftd3
+commit_sha: d74ed3541fa07173cf1d607a11c33f8c1771e056
+source_file: src/tad_dftd3/damping/rational.py; src/tad_dftd3/disp.py
+source_sha256: 1bdb92ebbc8418b6e6d35bc11a8251c5405f854976578ad43cb7edf02e7f9ef0
+symbol: rational_damping + _dispersion2
+license: Apache-2.0
+extraction_notes: >
+  Extracted exact DFT-D3(BJ) pairwise Becke-Johnson rational damping dispersion energy
+  from `src/tad_dftd3/damping/rational.py` (`rational_damping`, lines 38-69, sha256
+  1bdb92ebbc8418b6e6d35bc11a8251c5405f854976578ad43cb7edf02e7f9ef0) and
+  `src/tad_dftd3/disp.py` (`_dispersion2`, lines 581-642, sha256
+  713ebc67a746b61d84a026baf39f16499442996a65f1db9c5132790718dcaf87):
+  `qq = c8 / c6`, `r0 = sqrt(qq)`, `t_n = f_damp(r, n) / r^n = 1 / (r^n + (a1*r0 + a2)^n)`,
+  `atom_energy = -0.5 * sum(s6*c6*t6 + s8*c8*t8)`, plus exact singularity-free analytical
+  conservative forces `-grad_pos(sum(atom_energy))`. Verified 1:1 in FP64 against
+  `rational_damping` + `_dispersion2` and autograd forces.
+verified_1to1_against_upstream: true
+verified_1to1_max_abs_err_fp64: 5.421e-20
