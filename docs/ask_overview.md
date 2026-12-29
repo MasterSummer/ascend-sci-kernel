@@ -1,94 +1,113 @@
-# `ascend-sci-kernel`（ASK）核心主文档：怎么选，怎么评
+# `ascend-sci-kernel`（ASK）基准总览
 
-> **定位**：面向 **AI for Science (AI4Sci)** 的跨硬件（CUDA / Triton $\rightarrow$ 华为昇腾 NPU）底层算子评测基准，深度对齐 **华为官方 `CANN Bench`** 与 **SEAM**，补齐官方基准在科学计算领域的空白。  
-> **当前规模（`v1.1`）**：**82 道昇腾原生主线算子**（`Core_NPU_Native`，共 **4,100 测例**）+ **5 道 FP64 拓展暂缓** = **87 道纯 PyTorch 主基准**；另 8 道仅含 C/C++/CUDA 库算子归档库存。  
-> **阅读说明**：本文是全库唯一主文档，只讲清最核心的两个问题——**「算子怎么选出来的」**和**「算子怎么评」**；所有大表、逐题明细与实验审计均作为补充资料按需点击查看。
-
----
-
-## 一、怎么选（算子遴选、去重、背书与分类）
-
-### 1. 筛选与收敛逻辑：从 250+ 候选到 82 道无水分主线
-
-选算子严守三条底线：**不与通用 DL 重复、不靠拆尺寸注水、不收无纯 PyTorch 参考的闭源库**。
-
-1. **剔除通用 DL 与拆题水分**：凡华为 `CANN Bench Season 2`（60 题）已覆盖的通用算子（`MatMul`、`Softmax`、`SwiGLU`、`LayerNorm`、`Conv2D` 等）一律剔除；像 `SciKernelBench` 按 1D/2D/3D 与小/中/大尺寸拆出的 144 题，全部收口为**规范算子 + `cases.yaml` 多尺寸测例**。
-2. **纯 PyTorch 兼容性红线**：为 100% 兼容 `CANN Bench` 在线 `fp64_cpu` 评测，仅含 C/C++/CUDA/Fortran 库而无纯 PyTorch 实现的 8 道算子归档至库存（[`operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)），不列入主基准。
-3. **昇腾精度分轨**：强依赖 FP64 双精度的 5 道算子标为 `Extended_FP64_Deferred` 暂缓；其余 **82 道**全部原生适配昇腾 FP32 / BF16 / FP16 并完成全套落地。
-
-> 详细五条准入硬门槛、竞品查重审计与多源归并细则见补充文档：[`design_report_v2.md`](./design_report_v2.md)
-
-### 2. 权威性怎么保证？（为什么这 82 题重要且真有人用）
-
-ASK 经历了从 `v0.1`（广度×精度双漏斗快速建框）到 `v1.1`（业界四步流水线 + 源码级 1:1 对拍）的演进，用四组硬指标保证入选算子的权威性：
-
-* **跨库高频复现（不是单一冷门模型）**：82 道算子在独立开源库/顶刊模型/基准中累计复现 **443 次**（均值 **5.40 个独立库/题**，**97.6%** 在 $\ge 4$ 个项目中复现，最高如 `triangle_self_attention` 横跨 11 个库）。
-  * 👉 完整 Top-25 支柱榜与全 82 题复现明细见：[`operator_importance_endorsement.md`](./operator_importance_endorsement.md)
-* **大厂真金白银手写过定制核**：**57 / 82（69.5%）** 已有 NVIDIA（`cuEquivariance`/`torch-harmonics`/`cuFFT`/`Warp`）、Microsoft（`DeepSpeed4Science`）、OpenMM、`Deepwave`、`TorchANI` 或华为等手写 CUDA/Triton/AscendC 核，且直连 14 个真实 GitHub Issue（如 `Ascend/pytorch#52/#85/#194`、`fairchem#2305`、`neuraloperator#726`）。
-* **反“刷 Star 玩具库”实测验活**：锁定 **32 个权威开源仓库（69,884★）**，仅 12 篇代表作 OpenAlex 实测引用超 **15.27 万次**，核心包 PyPI 近 30 天真实下载超 **350 万次**（如 `torchsde` 196 万、`torchdiffeq` 96.8 万、`e3nn` 65.2 万、`nnUNet` 23.4 万、`MACE` 17.5 万、`Deepwave` 3.1 万）。
-  * 👉 量化汇总表见：[`authority_quant_summary.md`](./authority_quant_summary.md) ｜ 32 仓库实时验活快照见：[`live_usage_audit_32_repos.md`](./live_usage_audit_32_repos.md)
-* **源码级血统留痕**：**48 / 82（58.5%）** 核心算子已直接按锁定 40 位 Commit SHA 的上游真实 `.py` 逐行抽离，并附 `provenance.yaml` 验证 FP64 1:1 误差（中位数 **`1.87e-16`**，最大 `2.76e-12`）。
-  * 👉 32 仓库 SHA 清单见：[`catalog/upstream_models_v1.yaml`](../catalog/upstream_models_v1.yaml) ｜ 两代选型演进 PPT 见：[`ask_operator_selection_slides.html`](./ask_operator_selection_slides.html)
-
-### 3. 算子怎么分类？正交三维「T 型架构」
-
-按学科建目录会导致 FFT、自动微分在多个学科打架，因此采用 **数学范式主目录（单选）× 科学域多标签 × 硬件难度分级（L1–L5）**：
-
-* **横向主目录（5 大主线范式，82 题）**：
-  * `M1_Spectral_FFT` ★旗舰（18 题）：FFT、FNO、SHT、NUFFT、Radon CT、STFT、PME
-  * `M2_Autodiff_PDE_PINN` ★旗舰（21 题）：高阶自动微分、PDE 残差、DeepONet、KAN、Forward Laplacian、ODE/SDE
-  * `M3_Equivariant_Tensor`（13 题）：球谐、Wigner-D、CG 张量积、MACE、AEV、EGNN、$SO(3)/SE(3)$ 李群、UMA MOLE
-  * `M4_HighDim_SciAttention`（15 题）：AF2/AF3 三角更新/注意力/IPA、盘古/Aurora 3D 窗口、Transolver、Enformer、Hyena、球面 S2 注意力
-  * `M5_Mesh_Particle_Sparse`（15 题）：Deepwave 地震波 FDTD+PML、DFT-D3、单细胞 ZINB、Sinkhorn OT、nnU-Net 3D、分块 GNO、LBM、CSR 聚合
-* **纵向难度等级（严格对齐华为 `CANN Bench` 硬件单元）**：
-  * **L1**（4 题）纯 Vector 单原语 $\rightarrow$ **L2**（10 题）纯 Vector 复合（严禁 Cube）$\rightarrow$ **L3**（40 题）Cube+Vector 混合/复杂 Tiling $\rightarrow$ **L4**（23 题）单 Kernel 深度融合流水 $\rightarrow$ **L5**（5 题）有状态递推/动态稀疏/多阶段强耦合。
-
-> 完整 87 题总表见：[`catalog/operators_v2.csv`](../catalog/operators_v2.csv) ｜ 交互式筛选浏览见：[`docs/index.html`](./index.html)
+> **仓库地址**：https://github.com/MasterSummer/ascend-sci-kernel ｜ **项目网页**：https://mastersummer.github.io/ascend-sci-kernel/  
+> **定位**：面向 AI for Science 的跨硬件算子基准（`ascend-sci-kernel`，简称 **ASK**），对齐并计划接入华为官方 **`CANN Bench`** 与 **SEAM**。  
+> **题集口径（`v1.1`）**：在 `v0.1`（初筛 79 题 → 69 题主基准）的基础上，又补充调研了多领域真实开源库并去重扩充，同时把原先库存中 2 道找到纯 PyTorch 上游实现的算子转正 → **当前主基准共 87 题（82 题昇腾原生精度主线 + 5 题强依赖 FP64 拓展暂缓）**，完整清单见 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)；另 8 道仅含 C/C++/CUDA 上游库的算子保留在库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准。  
+> **说明**：本文是全库主文档，讲清最核心的「算子怎么选」「Case 怎么定」「参考答案与评测怎么做」；具体大表、逐题数据和审计报告统一放在文末「补充资料」里按需查看。
 
 ---
 
-## 二、怎么评（测例设计、金标准、精度与性能双轨协议）
+# 一、Task
 
-每道题均采用与华为 `CANN Bench` / SEAM 100% 兼容的标准文件结构（`desc.md`, `proto.yaml`, `golden.py`, `cases.yaml`, `cases.csv` + 可选 `provenance.yaml`）。
+**一句话：算子怎么选，怎么分类**
 
-### 1. Case（测例）怎么定？
-每道算子固定 **50 条测例 = 20 Public + 30 Hidden**（全库共 **4,100 测例**），文件只描述输入几何、精度、数值域与随机种子，**绝不写入硬件耗时或 HAP 锚点**（与芯片彻底解耦）：
-* **20 条 Public（对标华为 `CANN Bench`）**：四维正交压力矩阵——5 条 S→XL 对齐梯度 + 5 条质数/$2^k\pm 1$/真实科学网格非对齐 + 5 条极端 `value_range`（极小/非对称/全零/宽动态）+ 5 条多精度与属性组合；同步维护 `cases.csv`。
-* **30 条 Hidden（对标 `NPUKernelBench`）**：由轻到重（light-to-heavy）宽谱排布并附全局唯一 `uuid`，防止 Agent 过拟合公开尺寸或硬编码 shape。
+## 1. 算子分类
 
-### 2. Golden（金标准）怎么来？
-* **零外部依赖纯 PyTorch**：`golden.py` 严禁引入 `numpy` / `scipy` / `torch_npu` / `triton` / 离线 `.pt`，同时暴露华为 `CANN Bench` 接口（`<op_name>` / `<op_name>_oracle`）与 ASK 接口（`get_inputs` / `golden_forward` / `self_test`）。
-* **昇腾 910B3 硬约束**：全链路中间张量秩严格 $\le 8\text{D}$、规避 `DT_COMPLEX64` `aclnnBatchMatMul`（拆分为实数 GEMM）。
+正交三维体系：**难度等级 × 数学范式（单选目录） + 应用领域（多标签）**
 
-### 3. 精度怎么评？（CPU FP64 真值 + `CANN Bench` §4.4 三分区）
-* **为什么真值跑在 CPU FP64**：与华为 `CANN Bench` 默认策略（`fp64_cpu`）一致，避免参考代码本身在低精度 NPU 下溢出算歪，同时天然支持隐藏测例和防作弊随机输入现场重算。
-* **官方 §4.4 三分区 + 三方比值判定**（[`scripts/cann_precision.py`](../scripts/cann_precision.py)）：
-  1. **Screen 1 快速通道**：全张量 $\text{MERE} < \tau$ 且 $\text{MARE} < 10\tau$（默认 `FP32: 1.22e-4`、`FP16: 9.77e-4`、`BF16: 7.81e-3`）直接通过；
-  2. **Screen 2 三分区回退**：正常区触发三方比值（`MERE_NPU / MERE_CPU <= 1.5` 且 `MARE_NPU / MARE_CPU <= 5.0`）；小值区与相消区要求异常点数比值 $\le 2$；支持 `proto.yaml` 中对非唯一并列索引标记 `compare: false`；
-  3. **昇腾 910B3 精度守门**：[`scripts/eval_candidate.py`](../scripts/eval_candidate.py) 在 NPU 上**默认关闭 HF32**（`--allow-hf32` 可选），消除 10-bit 尾数引起的假性误差。
-* **本机基准验证**：全部 **82 / 82 题（1,752 / 1,752 测例）** 已通过本机 CPU §4.4 精度与 `self_test()` 审计。
-  * 👉 逐题实测误差与 4 题三方比值根因剖析见：[`cpu_precision_and_alignment_audit.md`](./cpu_precision_and_alignment_audit.md)
+### 难度等级（对齐 `CANN Bench` 硬件计算单元口径）
+- **L1**（4 题；4 主线）：单原语 / 局部单点运算、**纯 Vector Core**（逐元素 / 激活）
+- **L2**（11 题；10 主线 + 1 FP64 拓展）：多步骤复合、**纯 Vector Core（严禁含矩阵乘 Cube）**（规约 / 归一化 / 索引 / 纯 Vector 蝶形 / 局部 Stencil）
+- **L3**（42 题；40 主线 + 2 FP64 拓展）：**Cube + Vector** 混合，或复杂多维 Tiling / 排序重排
+- **L4**（24 题；23 主线 + 1 FP64 拓展）：单 Kernel 内的 **Cube + Vector 深度融合流水线**（多算子长链路协同）
+- **L5**（6 题；5 主线 + 1 FP64 拓展）：非静态规则流水线（**有状态递推 / 动态稀疏 / 多阶段强耦合 / 数据驱动控制流**）
 
-### 4. 性能怎么评？（NPU 同精度基线 + HAP + 防作弊）
-* **速度基线跑在昇腾 NPU 原精度**：将同一份 PyTorch 参考代码放到 **昇腾 NPU 原精度**（`compute_dtype=None`）做 L2 Cache 清空 + NPU Event 精确计时作为基线（绝不拿 NPU 与 CPU 比速度），性能评分对标华为 `CANN Bench` **HAP（硬件锚定性能）**。
-* **一键接入 SEAM**：通过 [`scripts/export_cann_bench_suite.py`](../scripts/export_cann_bench_suite.py) 导出标准 `level1..5` 目录与 `suite_manifest.json`，已实测被 SEAM `CannBenchAdapter` **82 / 82（1,640 Public Cases）**无缝加载。
-* **AI4Sci 防作弊红线**：M1 底层 FFT 题禁止直接透传 `torch.fft` / `aclnnFft`；M2 PINN 微分题遵循 `SciKernelBench` 诚实度检查，禁止回退 `torch.autograd.grad` 偷懒。
+### 数学范式（主基准 87 题）
+- **`M1_Spectral_FFT`**（20 题，★旗舰；18 主线 + 2 FP64 拓展）：**频域与谱变换**（Mixed-Radix 蝶形、Stockham 矩阵化上 Cube、DCT/DST、FNO、SHT、NUFFT、Radon CT 滤波反投影、STFT、FlashFFTConv、PME）
+- **`M2_Autodiff_PDE_PINN`**（22 题，★旗舰；21 主线 + 1 FP64 拓展）：**高阶自动微分与物理残差**（解析导数融合、JVP / Forward Laplacian、DeepONet、KAN、强形式 / 变分 / 反问题 PDE、Neural ODE / SDE）
+- **`M3_Equivariant_Tensor`**（13 题，13 主线）：**对称群等变与高阶张量缩并**（球谐基、Wigner-D、Clebsch-Gordan 稀疏路径、$SO(2)$ 卷积、MACE / AEV / EGNN / UMA MOLE 与 $SO(3)/SE(3)$ 李群）
+- **`M4_HighDim_SciAttention`**（15 题，15 主线）：**科学高维交互与物理注意力**（AF2/AF3 2D Pair 三角更新 / 注意力、3D 刚体 IPA、盘古/Aurora 3D 移位窗口、百万网格 Transolver、Enformer、Hyena、球面 S2 注意力）
+- **`M5_Mesh_Particle_Sparse`**（16 题；15 主线 + 1 FP64 拓展）：**网格、粒子力场与稀疏数值**（Deepwave 地震波 FDTD+PML、DFT-D3、3D Stencil / LBM、nnU-Net 3D 卷积、Sinkhorn 最优传输、单细胞 ZINB、CSR 图聚合、LJ / 成键力、Ewald 倒空间、批量三对角）
+- **`M6_SciLinAlg_Quantum`**（1 题，FP64 拓展暂缓）：**科学小矩阵线代与量子计算**（Batched Slater 行列式 $\log|\det|$ 与求逆）
 
-> 详细评测流程、评分权重与扩展建议见补充文档：[`evaluation_guidelines.md`](./evaluation_guidelines.md) ｜ 单题契约与运行命令见：[`tasks/README.md`](../tasks/README.md)
+### 应用领域（多标签）
+- **物理场与宏观仿真**：`Fluid`（流体 CFD）、`Weather`（气象气候）、`SolidMechanics`（固体力学）、`Electromagnetics`（电磁波场）、`Seismology`（地震波 / 地球物理）、`Heat`（热传导）、`GeneralPDE`（通用 PDE）
+- **微观物质与分子体系**：`Chemistry`（计算化学）、`Materials`（晶体 / 催化材料）、`MD`（分子动力学）、`Quantum`（量子化学 / 物理）
+- **生命科学、医学影像与天文**：`StructuralBio`（结构生物 / 蛋白）、`Genomics`（超长基因组 / 单细胞）、`MedicalImaging`（CT / MRI / 3D 医学分割）、`Astronomy`（射电天文 / 宇宙学）
+- **华为生态套件映射**（`mindscience_suites`）：`MindFlow`、`MindSPONGE`、`MindChemistry`、`MindEarth`、`CANN_ops-fft`、`MindElec`、`General_AI4Sci`
+
+## 2. 算子筛选
+
+### 广度
+- **32 个主流大厂与开源科学计算库初筛（锁定 40 位 Commit SHA）**：
+  - **NVIDIA CUDA-X / AI4Sci**：`cuEquivariance`、`torch-harmonics`、`PhysicsNeMo` (`PhysicsNeMo-Mesh`)、`nvalchemiops` (ALCHEMI)、`NVIDIA Warp`、`cuQuantum`
+  - **华为昇腾生态**：`MindScience`（`MindSPONGE` / `MindFlow` / `MindEarth` / `MindChemistry` / `MindElec` / `MindQuantum`）+ **`CANN ops-fft`**（Stockham 矩阵化 NPU FFT）
+  - **各领域真实在用的开源科学库**：`neuraloperator` (`TurboFNO`)、`OpenEquivariance`、`EquiTriton`、`e3nn`、`MACE`、`FAIRChem`、`TorchANI`、`torch-sim`、`tad-dftd3`、`DeePMD-kit`、`vesin`、`torch-pme`、`DeepSpeed4Science`、`OpenFold` / `Boltz` / `ProteinMPNN`、`FlashFFTConv`、`torchkbnufft`、`deepwave`、`nnU-Net`、`scvi-tools`、`geomloss`、`torchdiffeq` / `torchsde`、`folx`、`PyG` / `torch-scatter`
+- **已有科学 Benchmark 与经典计算范式查重**：
+  - 完整审计 `CANN Bench Season 2`、`SciKernelBench`、`VitaKernels`、`DeepKernelBench`、`Metal-Sci`、`GPU MODE BioML (TriMul)` 及 `Berkeley 13 Dwarfs`，剔除通用 DL 算子，也不靠把同一个算子拆成不同维度/尺寸来凑题数（详细筛选门槛与去重记录见 [`design_report_v2.md`](./design_report_v2.md)）。
+  - 注：`CANN Bench Season 2` 的 `level4` 已收录单向 1D 因果长卷积 `fft_conv`（纯 FP32 蝶形），ASK 重点补齐 **2D/3D Mixed-Radix、Stockham 矩阵化上 Cube、FNO / SHT / NUFFT / PME 等多维科学谱算子**，与官方形成互补。
+
+### 精度
+- **顶流开源模型与顶刊 / 顶会代表工作溯源**：
+  - 全部主基准题目均绑定至经核实的知名代表工作（覆盖 *Nature*、*Science*、*Nature Methods*、*Nature Machine Intelligence*、*ICML*、*NeurIPS*、*ICLR*、*SC* 等，详见 [`operator_domains_and_works.md`](./operator_domains_and_works.md)）。
+- **真实 GitHub Issues 与编译器断层痛点**：
+  - `pytorch/pytorch#91469`（AOTAutograd 不支持 double backward）、`#176077`（`vmap+compile+jvp` 失败）、`#204825`（自定义 `autograd.Function` 二阶导静默丢项）
+  - `bytedance/Protenix#379`（TriAttention 非对齐长度 `S` 下反向 `NaN` 梯度与 mask 哨兵 Bug）、`jwohlwend/boltz` / `chai-1` / `openfold`（2000+ 残基 Pair 显存墙与 Triton 版本锁）
+  - `facebookresearch/fairchem#2305`（UMA 批量推理 Launch-bound 与大体系 MD OOM）、`mir-group/nequip#621`（非周期邻域 $O(N^2)$ 爆炸）、`ACEsuit/mace#1474`（`cuEquivariance` 算子迁移问题）、`Ascend/pytorch#52/#85/#194`（昇腾 NPU 复数 FFT 与科学算子缺口）
+
+### 权威性与真实使用背书
+为了证明选出来的这 82 道题确实重要、且真正在学术和工业界高频使用（而不是冷门或刷 Star 的玩具库），我们对所有题目做了三项量化统计：
+- **跨库重复出现次数**：82 道主线算子在独立开源库、顶刊模型和基准中累计出现 **443 次**，平均每道题在 **5.40 个独立项目**里都会用到，**97.6%（80/82）** 至少出现在 4 个项目中（例如 `triangle_self_attention` 跨 11 个蛋白/结构生物库）。详见 [`operator_importance_endorsement.md`](./operator_importance_endorsement.md)。
+- **大厂手写加速核实证**：其中 **57 / 82（69.5%）** 已经有 NVIDIA、Microsoft、OpenMM、Deepwave、TorchANI 或华为等专门手写过 CUDA / Triton / AscendC 加速核，说明它们本身就是真实性能瓶颈。
+- **论文引用与真实下载量验活**：锁定的 32 个上游仓库共 **69,884★**；仅 12 篇代表论文 OpenAlex 实测引用超 **15.27 万次**，核心 PyPI 包近 30 天真实下载超 **350 万次**（如 `torchsde` 196 万、`torchdiffeq` 96.8 万、`e3nn` 65.2 万、`nnUNet` 23.4 万、`MACE` 17.5 万、`deepwave` 3.1 万）。详见 [`authority_quant_summary.md`](./authority_quant_summary.md) 与 [`live_usage_audit_32_repos.md`](./live_usage_audit_32_repos.md)。
 
 ---
 
-## 三、补充资料索引（按需查阅）
+# 二、CASE
 
-| 类别 | 补充文档 / 工具 | 核心内容 |
+**一句话：Case 怎么制定的**
+
+目前每道算子固定为 **50 条测例 = 20 条 Public + 30 条 Hidden**（82 道主线题共 **4,100 条测例**），采用「**Public 对标华为 `CANN Bench` + Hidden 对标华为 `NPUKernelBench`**」的方案。测例文件**只描述输入几何、精度、数值范围与随机种子，绝不写入硬件实测耗时或 HAP 锚点**（与芯片型号彻底解耦）。
+
+### 1. Public 测例（20 条 / 题，参考 `CANN Bench`）
+同时维护 `cases.yaml`（`public_cases`）与严格同步的 `cases.csv`（8 列：`operator, case_id, name, dtype, params, value_range, seed, note`），按四个维度覆盖（每类 5 条）：
+- **对齐尺寸梯度（5 条）**：从 S → M → L → XL，同时覆盖片上缓存敏感的小尺寸与吃满带宽的大尺寸；
+- **非对齐与科学网格（5 条）**：`2^k±1`、质数维度、非 512B 对齐尾维，以及真实物理 / 气象网格（如 `181×181`、`120`、`360`、`720`）；
+- **极端数值域 `value_range`（5 条）**：极小值、非对称区间、全零 `[0.0, 0.0]`、宽动态范围、FP16/BF16 安全范围，用来抓溢出、除零和精度退化；
+- **多精度与属性组合（5 条）**：按算子数值敏感度配置精度（矩阵 / 融合 / 逐元素类覆盖 `float32 / bfloat16 / float16`，对精度敏感的长 FFT 蝶形与高阶微分主测 `float32`），并覆盖不同激活函数、截断模式、网络深度 / 空间维度等属性组合。
+
+### 2. Hidden 测例（30 条 / 题，参考 `NPUKernelBench`）
+开发期暂存于 `cases.yaml` 的 `hidden_cases`（附全局唯一 `uuid`），**正式接入 `CANN Bench` 榜单时由服务端隔离托管（可按官方标准扩至 80 条）**，用来防止 Agent 过拟合公开测例或硬编码 shape：
+- **由轻到重（light-to-heavy）宽谱排布**：从极小退化边界（如 `B=1` 极小尺寸）一路过渡到密集的任意非对齐 batch / 维度，再到重负载生产规模，检验真实泛化能力。
+
+---
+
+# 三、Golden Standard
+
+**一句话：参考答案怎么来、怎么用**
+
+为了 100% 兼容华为 `CANN Bench`，主基准只收录**上游自带纯 PyTorch 参考实现**的算子（87 题，其中 82 题昇腾原生主线已全量落地；仅含 C/C++/CUDA 库的 8 题放在库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准）。
+
+- **参考来源**：直接取自权威开源仓库自带的纯 PyTorch 代码（如 `neuraloperator`、`TorchPhysics`、`torch-harmonics`、`OpenFold`、`MACE`、`deepwave` 等），去掉第三方依赖，记录对应仓库与 Commit 版本号。目前已有 **48 / 82 题**完成上游真实 `.py` 源码逐行抽离，并用 `provenance.yaml` 验证了和上游代码在 FP64 下 1:1 一致（中位误差 `1.87e-16`）。
+- **测精度（跑在 CPU，FP64）**：与华为 `CANN Bench` 默认策略（`fp64_cpu`）一致，把输入升到 **FP64 在 CPU 上现场算出标准答案**，再和昇腾 NPU 上待测算子的输出比误差——避免参考代码自身在低精度 NPU 上溢出算歪，同时支持隐藏测例和防作弊随机输入现场重算。误差判定严格对齐 `CANN Bench` §4.4 的三分区规则（常规值区、小值区、相消区；必要时触发 NPU/CPU 同精度三方比值），并在昇腾 910B3 上默认关闭 HF32 避免假性误差。目前本机 CPU 已跑完 **82 / 82 题（1,752 / 1,752 测例）**全部通过，详见 [`cpu_precision_and_alignment_audit.md`](./cpu_precision_and_alignment_audit.md)。
+- **测性能（跑在昇腾 NPU，原精度）**：把同一份 PyTorch 代码放到 **昇腾 NPU 上用原精度（`FP32 / BF16 / FP16`）** 跑出耗时作为速度基线（有 CANN 官方算子时同步对比官方算子），不和 CPU 比快慢，并结合硬件理论速度上限（HAP）评分。支持用 [`export_cann_bench_suite.py`](../scripts/export_cann_bench_suite.py) 一键导出为标准 `CANN Bench` 目录，已验证可被 SEAM **82 / 82 题**直接加载。
+- **AI4Sci 专属防作弊红线**：底层 FFT 题禁止直接透传调用 `torch.fft` / `aclnnFft`（仅作速度基线）；PINN 微分题借鉴 `SciKernelBench` 做诚实度检查，禁止回退 `torch.autograd.grad` 偷懒。
+
+---
+
+# 四、补充资料（按需查阅）
+
+| 类别 | 文件 | 说明 |
 | :--- | :--- | :--- |
-| **交互与演示** | [`docs/index.html`](./index.html) / [在线官网](https://mastersummer.github.io/ascend-sci-kernel/) | 82 算子交互式筛选浏览器 + 核心指标看板 + BibTeX |
-| | [`ask_operator_selection_slides.html`](./ask_operator_selection_slides.html) | 14 页离线 HTML PPT（v0.1 → v1.1 选型演进与评审答辩） |
-| **权威背书数据** | [`operator_importance_endorsement.md`](./operator_importance_endorsement.md) | 443 次跨库复现统计、Top-25 支柱榜、57/82 大厂手写核实证 |
-| | [`authority_quant_summary.md`](./authority_quant_summary.md) | 筛选漏斗、顶刊/OpenAlex 15.2 万引用与 PyPI 下载汇总表 |
-| | [`live_usage_audit_32_repos.md`](./live_usage_audit_32_repos.md) | 32 个锁 SHA 上游仓库实时验活原始快照（可由 `audit_upstream_usage.py` 复现） |
-| **精度与工程验证** | [`cpu_precision_and_alignment_audit.md`](./cpu_precision_and_alignment_audit.md) | 全量 82 题本机 CPU 精度（1,752/1,752）与 48 题上游 1:1 误差明细 |
-| | [`tasks/README.md`](../tasks/README.md) / [`CONTRIBUTING.md`](../CONTRIBUTING.md) | 6 件套目录规范、910B3 评测/SEAM 导出命令与新题准入流程 |
-| **深度设计归档** | [`design_report_v2.md`](./design_report_v2.md) / [`evaluation_guidelines.md`](./evaluation_guidelines.md) | 早期竞品调研、5 条准入硬门槛、查重归并细则与评测协议建议 |
-| | [`flagship_m1_fft.md`](./flagship_m1_fft.md) / [`flagship_m2_pinn.md`](./flagship_m2_pinn.md) / [`taxonomy_v2.md`](./taxonomy_v2.md) | 双旗舰主线（FFT & PINN）技术拆解与分类/合入路线图 |
-| **机器可读总表** | [`catalog/operators_v2.csv`](../catalog/operators_v2.csv) / [`upstream_models_v1.yaml`](../catalog/upstream_models_v1.yaml) | 87 主基准算子总表、32 锁 SHA 仓库、8 库存算子与 v1.1 候选元数据 |
+| **网页与汇报** | [`docs/index.html`](./index.html) / [在线网页](https://mastersummer.github.io/ascend-sci-kernel/) | 82 道主线算子交互式筛选浏览器 |
+| | [`ask_operator_selection_slides.html`](./ask_operator_selection_slides.html) | 14 页离线/在线 HTML PPT（介绍两版选型演进与权威背书） |
+| **权威性与数据背书** | [`operator_importance_endorsement.md`](./operator_importance_endorsement.md) | 443 次跨库复现统计、Top-25 支柱算子榜、57/82 大厂手写核明细 |
+| | [`authority_quant_summary.md`](./authority_quant_summary.md) | 筛选漏斗、论文引用与 PyPI 下载量汇总表 |
+| | [`live_usage_audit_32_repos.md`](./live_usage_audit_32_repos.md) | 32 个锁 SHA 上游仓库实时验活原始快照 |
+| | [`operator_domains_and_works.md`](./operator_domains_and_works.md) | 各算子对应应用领域与顶刊/知名代表工作 |
+| **精度与评测细节** | [`cpu_precision_and_alignment_audit.md`](./cpu_precision_and_alignment_audit.md) | 82 题本机 CPU 精度审计与 48 题上游 1:1 误差表 |
+| | [`evaluation_guidelines.md`](./evaluation_guidelines.md) | 评测流程、指标设计与防作弊建议 |
+| | [`tasks/README.md`](../tasks/README.md) / [`CONTRIBUTING.md`](../CONTRIBUTING.md) | 单题目录规范、昇腾 910B3 运行命令与新题提交流程 |
+| **设计与清单归档** | [`design_report_v2.md`](./design_report_v2.md) / [`v1_pipeline_stage1_models.md`](./v1_pipeline_stage1_models.md) | 竞品调研、准入标准与 `v1.0/v1.1` 上游仓库筛选记录 |
+| | [`flagship_m1_fft.md`](./flagship_m1_fft.md) / [`flagship_m2_pinn.md`](./flagship_m2_pinn.md) / [`taxonomy_v2.md`](./taxonomy_v2.md) | M1 FFT、M2 PINN 双旗舰专题拆解与分类说明 |
+| | [`catalog/operators_v2.csv`](../catalog/operators_v2.csv) / [`upstream_models_v1.yaml`](../catalog/upstream_models_v1.yaml) | 87 道主基准总表与 32 个锁定 SHA 的上游仓库清单 |
