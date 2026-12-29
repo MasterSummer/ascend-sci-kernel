@@ -559,25 +559,25 @@
 
         <div class="kpi-row">
           <div class="kpi-card">
-            <div class="kpi-num cyan">79 → 64</div>
-            <div class="kpi-label"><code>v0.1</code> 查重归并后初筛 79 题，剔除纯 C/CUDA 与 FP64 暂缓后定稿 <b>64 道昇腾主线</b></div>
+            <div class="kpi-num cyan">64 → 82</div>
+            <div class="kpi-label"><code>v0.1</code> 64 主线起步，<code>v1.1</code> 去重补齐 18 道高权威缺口后达 <b>82 道昇腾主线（4,100 测例）</b></div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num green">18 仓库</div>
-            <div class="kpi-label"><code>v1.0 Step 1</code> 锁定 18 个顶刊/大厂 AI4Sci 生产模型与库（全 40 位 Commit SHA）</div>
+            <div class="kpi-num green">32 仓库</div>
+            <div class="kpi-label">锁定 32 个顶刊/大厂 AI4Sci 生产模型与库（全 40 位 Commit SHA，累计 <b>69,884★</b>）</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num amber">30 旗舰题</div>
-            <div class="kpi-label">按上游真实 <code>.py</code> 源码逐行抽离纯 Torch <code>golden.py</code>，FP64 1:1 误差 &lt; 10⁻¹⁰</div>
+            <div class="kpi-num amber">48 旗舰题</div>
+            <div class="kpi-label">按上游真实 <code>.py</code> 源码逐行抽离纯 Torch <code>golden.py</code>，FP64 1:1 中位误差 <b>1.87e-16</b></div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num">100%</div>
-            <div class="kpi-label">全量 64 题 × 50 测例（3,200 测例）通过 CPU 验证与 SEAM <code>CannBenchAdapter</code> 加载</div>
+            <div class="kpi-num">443 次</div>
+            <div class="kpi-label">跨生态复现总计 443 次（均值 <b>5.40 库/题</b>），57/82 已有大厂手写核，SEAM 82/82 全通过</div>
           </div>
         </div>
 
         <div class="slide-footer">
-          <span>github.com/MasterSummer/ascend-sci-kernel · Tag <code>v0.1</code> (@a6c01f5) → <code>main</code> (@38331bb)</span>
+          <span>github.com/MasterSummer/ascend-sci-kernel · Tag <code>v0.1</code> → <code>v1.1</code> (82 Core Ops)</span>
           <span>按键 ← / → 翻页 · G 缩略图 · F 全屏</span>
         </div>
       </section>
@@ -1477,20 +1477,20 @@
           <!-- Top 4 quantitative authority badges -->
           <div class="grid-4">
             <div class="card primary" style="padding:13px 15px;">
-              <div style="font-size:26px;font-weight:800;color:#1d4ed8;line-height:1.1;">30,712★</div>
-              <div style="font-size:12.5px;color:#1e3a8a;margin-top:4px;line-height:1.4;">18 个锁 SHA 权威开源库累计 GitHub Stars（均值 1,706★）</div>
+              <div style="font-size:26px;font-weight:800;color:#1d4ed8;line-height:1.1;">443 次复现</div>
+              <div style="font-size:12.5px;color:#1e3a8a;margin-top:4px;line-height:1.4;">均值 <b>5.40 个独立库/题</b>，97.6% ≥4 库复现，57/82（69.5%）已有大厂手写底层核</div>
             </div>
             <div class="card emerald" style="padding:13px 15px;">
-              <div style="font-size:26px;font-weight:800;color:#047857;line-height:1.1;">17 + 38 题</div>
-              <div style="font-size:12.5px;color:#064e3b;margin-top:4px;line-height:1.4;"><b>17 题</b>直引 Nature/Science 顶刊（含诺奖 AF2/3），<b>38 题</b>直引 ICML/NeurIPS/ICLR/SC</div>
+              <div style="font-size:26px;font-weight:800;color:#047857;line-height:1.1;">69,884★</div>
+              <div style="font-size:12.5px;color:#064e3b;margin-top:4px;line-height:1.4;">32 个锁 SHA 仓库累计 Stars；12 代表作 <b>15.27万+ 引用</b>，PyPI 月下载 <b>350万+</b></div>
             </div>
             <div class="card rose" style="padding:13px 15px;">
-              <div style="font-size:26px;font-weight:800;color:#be123c;line-height:1.1;">6 大华为套件</div>
-              <div style="font-size:12.5px;color:#881337;margin-top:4px;line-height:1.4;">直连 MindFlow(30) / MindSPONGE(21) / MindChemistry(17) / MindEarth(13) / ops-fft(9) / MindElec(8)</div>
+              <div style="font-size:26px;font-weight:800;color:#be123c;line-height:1.1;">82 题 / 4,100 例</div>
+              <div style="font-size:12.5px;color:#881337;margin-top:4px;line-height:1.4;">覆盖流体/气象/生物/单细胞/地震/CT/MRI/材料/李群，CANN §4.4 本机 CPU <b>1,752/1,752 PASS</b></div>
             </div>
             <div class="card violet" style="padding:13px 15px;">
-              <div style="font-size:26px;font-weight:800;color:#6d28d9;line-height:1.1;">0 ~ 2.76e-12</div>
-              <div style="font-size:12.5px;color:#4c1d95;margin-top:4px;line-height:1.4;">30 道旗舰题附 40 位 Commit SHA + <code>provenance.yaml</code>，FP64 1:1 实测对拍</div>
+              <div style="font-size:26px;font-weight:800;color:#6d28d9;line-height:1.1;">48 / 82 对拍</div>
+              <div style="font-size:12.5px;color:#4c1d95;margin-top:4px;line-height:1.4;">58.5% 附 40 位 SHA + <code>provenance.yaml</code>，FP64 1:1 中位误差 <b>1.87e-16</b></div>
             </div>
           </div>
 
@@ -1617,27 +1617,27 @@
         <div class="cover-eyebrow" style="margin-bottom:18px;">
           <span>13 · Summary &amp; Roadmap</span>
           <span>·</span>
-          <span>已推送至 MasterSummer/ascend-sci-kernel (main @ 38331bb)</span>
+          <span>MasterSummer/ascend-sci-kernel (v1.1 · Apache-2.0)</span>
         </div>
         <h2 class="cover-title" style="font-size:38px;margin-bottom:14px;">
           两代方法论协同闭环：<span class="grad">全学科广度 × 工业源码真度</span>
         </h2>
         <p class="cover-sub" style="font-size:17px;margin-bottom:26px;">
-          <code>v0.1</code> 用「广度×精度双漏斗」搭起了对齐华为 <code>CANN Bench</code> 的 64 题 T 型骨架；<code>v1.0</code> 用「业界四步流水线」把骨架逐行锚定到 18 个真实 AI4Sci 生产模型源码，为昇腾 910B3 与 SEAM 算子生成奠定可信基座。
+          <code>v0.1</code> 用「广度×精度双漏斗」搭起对齐华为 <code>CANN Bench</code> 的 T 型骨架；<code>v1.1</code> 用「业界四步流水线 + 四维真实使用度验活 + 跨库复现频次背书」把全库升级至 <b>82 道昇腾主线、32 个锁 SHA 权威库</b>，为 910B3 实测与 SEAM 算子生成奠定可信基座。
         </p>
 
         <div class="grid-3" style="margin-bottom:22px;">
           <div class="kpi-card">
-            <div class="kpi-num green">64 / 64</div>
-            <div class="kpi-label">全量任务通过 CPU <code>verify_goldens.py</code> 回归（纯 Torch AST + 5 件套契约 + <code>cases.csv</code> 同步）</div>
+            <div class="kpi-num green">82 / 82</div>
+            <div class="kpi-label">全量任务通过 CPU <code>audit_cpu_precision_and_alignment.py</code>（<b>1,752/1,752</b> CANN §4.4 + <code>self_test</code> 全绿）</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num cyan">30 / 30</div>
-            <div class="kpi-label">核心旗舰题均附 <code>provenance.yaml</code>，与上游真实 <code>.py</code> 在 FP64 下 1:1 误差 <b>0 ~ 2.76e-12</b></div>
+            <div class="kpi-num cyan">48 / 82</div>
+            <div class="kpi-label">58.5% 附 <code>provenance.yaml</code>，与锁 SHA 上游真实 <code>.py</code> FP64 1:1 中位误差 <b>1.87e-16</b></div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num amber">1,280</div>
-            <div class="kpi-label">一键导出标准 <code>CANN Bench</code> 目录，被 SEAM <code>CannBenchAdapter</code> 64/64 无缝加载（20 Public/题）</div>
+            <div class="kpi-num amber">1,640</div>
+            <div class="kpi-label">一键导出标准 <code>CANN Bench</code> 目录，被 SEAM <code>CannBenchAdapter</code> 82/82 无缝加载（4,100 总测例）</div>
           </div>
         </div>
 

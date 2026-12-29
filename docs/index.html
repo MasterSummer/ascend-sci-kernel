@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASK (ascend-sci-kernel) — AI for Science Ascend NPU / GPU Kernel Benchmark</title>
+<meta name="description" content="ascend-sci-kernel (ASK): An authoritative AI for Science kernel benchmark with 82 deduplicated pure-PyTorch operators, 4,100 test cases, 32 pinned flagship repositories, aligned with Huawei CANN Bench." />
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --navy: #0b1120;
+    --navy-2: #111c36;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --emerald: #059669;
+    --emerald-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --violet: #7c3aed;
+    --violet-soft: #f5f3ff;
+    --rose: #e11d48;
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-sans);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Navbar */
+  .nav {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(11, 17, 32, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .nav-inner {
+    max-width: 1180px; margin: 0 auto; padding: 0 24px;
+    height: 60px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand {
+    color: #fff; font-weight: 800; font-size: 17px; letter-spacing: -0.02em;
+    text-decoration: none; display: flex; align-items: center; gap: 10px;
+  }
+  .brand-pill {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .nav-links { display: flex; align-items: center; gap: 22px; }
+  .nav-links a {
+    color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.15s;
+  }
+  .nav-links a:hover { color: #fff; }
+
+  /* Hero */
+  .hero {
+    background: radial-gradient(circle at 80% 18%, rgba(37, 99, 235, 0.30), transparent 45%),
+                radial-gradient(circle at 18% 85%, rgba(16, 185, 129, 0.18), transparent 42%),
+                linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 55%, #0f172a 100%);
+    color: #f8fafc;
+    padding: 72px 24px 64px;
+  }
+  .container { max-width: 1180px; margin: 0 auto; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 5px 14px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.32);
+    color: #7dd3fc; font-size: 13px; font-weight: 600; margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 5vw, 54px); font-weight: 800; line-height: 1.14;
+    letter-spacing: -0.025em; margin-bottom: 18px; max-width: 920px;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(90deg, #60a5fa, #34d399);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p.lead {
+    font-size: 18px; color: #cbd5e1; max-width: 820px; margin-bottom: 30px; line-height: 1.65;
+  }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 42px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 20px; border-radius: 10px; font-size: 14.5px; font-weight: 700;
+    text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: all 0.16s;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; transform: translateY(-1px); }
+  .btn-emerald { background: #059669; color: #fff; }
+  .btn-emerald:hover { background: #047857; transform: translateY(-1px); }
+  .btn-ghost {
+    background: rgba(255,255,255,0.08); color: #f1f5f9; border-color: rgba(255,255,255,0.18);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.15); }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px;
+  }
+  .kpi {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px; padding: 18px 18px; backdrop-filter: blur(8px);
+  }
+  .kpi .num { font-size: 30px; font-weight: 800; line-height: 1.1; margin-bottom: 5px; }
+  .kpi .num.c { color: #38bdf8; }
+  .kpi .num.g { color: #34d399; }
+  .kpi .num.a { color: #fbbf24; }
+  .kpi .lbl { font-size: 12.5px; color: #94a3b8; line-height: 1.4; }
+
+  /* Sections */
+  section.sec { padding: 62px 24px; }
+  section.sec.alt { background: #ffffff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .sec-kicker {
+    font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--primary); margin-bottom: 6px;
+  }
+  .sec-title {
+    font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px;
+  }
+  .sec-sub { color: var(--ink-2); font-size: 15.5px; max-width: 780px; margin-bottom: 28px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.03);
+  }
+  .card h3 { font-size: 17px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 14px; color: var(--ink-2); line-height: 1.58; }
+  .card ul { padding-left: 18px; margin-top: 6px; }
+
+  .badge {
+    display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.blue { background: #dbeafe; color: #1d4ed8; }
+  .badge.green { background: #d1fae5; color: #047857; }
+  .badge.amber { background: #fef3c7; color: #b45309; }
+  .badge.violet { background: #ede9fe; color: #6d28d9; }
+  .badge.rose { background: #ffe4e6; color: #be123c; }
+  .badge.slate { background: #e2e8f0; color: #334155; }
+  .rank-pill {
+    display: inline-flex; width: 24px; height: 24px; border-radius: 6px;
+    background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 12px;
+    align-items: center; justify-content: center;
+  }
+
+  code {
+    font-family: var(--font-mono); font-size: 0.88em;
+    background: #f1f5f9; padding: 2px 5px; border-radius: 4px; color: #0f172a;
+  }
+  pre {
+    background: #0f172a; color: #e2e8f0; padding: 18px 20px; border-radius: 12px;
+    overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.6;
+    border: 1px solid #1e293b;
+  }
+  pre code { background: transparent; color: inherit; padding: 0; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th {
+    background: #f1f5f9; color: var(--ink); font-weight: 700; text-align: left;
+    padding: 11px 13px; border-bottom: 1.5px solid #cbd5e1; white-space: nowrap;
+  }
+  td {
+    padding: 10px 13px; border-bottom: 1px solid var(--border); color: var(--ink-2); vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  td a { color: var(--primary); text-decoration: none; }
+  td a:hover { text-decoration: underline; }
+
+  /* Filter Toolbar */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px;
+    background: #fff; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+  }
+  .toolbar input, .toolbar select {
+    padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 13.5px; font-family: var(--font-sans); color: var(--ink); background: #fff;
+  }
+  .toolbar input { flex: 1; min-width: 220px; }
+  .toolbar .count { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--primary); }
+
+  /* Doc link grid */
+  .doc-card {
+    display: block; text-decoration: none; color: inherit;
+    background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .doc-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .doc-card h4 { font-size: 15.5px; font-weight: 800; color: var(--ink); margin-bottom: 5px; }
+  .doc-card p { font-size: 13px; color: var(--ink-2); }
+
+  footer {
+    background: var(--navy); color: #94a3b8; padding: 36px 24px; font-size: 13.5px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  footer a { color: #7dd3fc; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#">
+      <span>ASK · ascend-sci-kernel</span>
+      <span class="brand-pill">v1.1 · Apache-2.0</span>
+    </a>
+    <div class="nav-links">
+      <a href="#endorsement">权威背书</a>
+      <a href="#architecture">体系架构</a>
+      <a href="#explorer">82 算子浏览器</a>
+      <a href="#docs">文档与 PPT</a>
+      <a href="#quickstart">快速上手</a>
+      <a href="https://github.com/MasterSummer/ascend-sci-kernel" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <div class="hero-eyebrow">
+      <span>AI for Science Kernel Benchmark</span>
+      <span>·</span>
+      <span>Aligned with Huawei CANN Bench &amp; SEAM</span>
+      <span>·</span>
+      <span>CPU / CUDA / Ascend 910B3</span>
+    </div>
+    <h1>
+      <span class="grad">ascend-sci-kernel (ASK)</span><br />
+      面向 AI for Science 的跨硬件底层算子评测基准
+    </h1>
+    <p class="lead">
+      严格去重收敛自 <b>32 个锁定 40 位 Commit SHA 的顶刊/生产级科学计算仓库（69,884★）</b>，
+      全面补齐华为官方 <code>CANN Bench</code> 在科学计算领域的空白。100% 纯 <code>import torch</code> 在线金标准、
+      48 题逐行上游源码 1:1 对拍（中位 FP64 误差 <code>1.87e-16</code>）、82/82 本机 CPU 三分区精度与 SEAM 全量验证通过。
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/MasterSummer/ascend-sci-kernel" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a class="btn btn-emerald" href="#explorer">浏览全部 82 道算子</a>
+      <a class="btn btn-ghost" href="./ask_operator_selection_slides.html">在线观看 14 页 PPT ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/operator_importance_endorsement.md" target="_blank" rel="noopener">跨库复现权威背书报告 ↗</a>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="num c">82</div>
+        <div class="lbl">昇腾原生主线算子（+5 FP64 拓展 = 87 题），0 通用 DL 水分</div>
+      </div>
+      <div class="kpi">
+        <div class="num g">4,100</div>
+        <div class="lbl">全量测例（1,640 Public + 2,460 Hidden），SEAM 82/82 加载</div>
+      </div>
+      <div class="kpi">
+        <div class="num a">443 次</div>
+        <div class="lbl">跨生态复现总次数（均值 <b>5.4 库/题</b>，97.6% ≥4 库复现）</div>
+      </div>
+      <div class="kpi">
+        <div class="num">57/82</div>
+        <div class="lbl"><b>69.5%</b> 已有 NVIDIA / 华为 / OpenMM 等手写底层核实证</div>
+      </div>
+      <div class="kpi">
+        <div class="num g">48/82</div>
+        <div class="lbl">锁 40 位 SHA 上游源码 1:1 对拍（中位 FP64 误差 1.87e-16）</div>
+      </div>
+      <div class="kpi">
+        <div class="num c">100%</div>
+        <div class="lbl">本机 CPU 精度（1,752/1,752 CANN §4.4）与 <code>self_test</code> 全绿</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="sec alt" id="endorsement">
+  <div class="container">
+    <div class="sec-kicker">01 · Authoritative Endorsement</div>
+    <h2 class="sec-title">为什么这 82 道算子代表 AI for Science 的算力命脉？</h2>
+    <p class="sec-sub">
+      不靠拍脑袋选算子，也不靠拆尺寸注水刷题量。每一道题都经过<b>「跨库复现频次 × 大厂手写核实证 × OpenAlex 实测引文 × PyPI 近 30 天真实下载 × 锁 SHA 源码对拍」</b>五重硬核背书。
+    </p>
+
+    <div class="grid-4" style="margin-bottom:28px;">
+      <div class="card">
+        <h3><span class="badge blue">复现收敛</span> 443 次跨库复现</h3>
+        <p>82 道算子平均每题在 <b>5.40 个</b>独立开源库/顶刊模型中复现（最高 11 个），80/82（<b>97.6%</b>）横跨 ≥4 个项目，是科学计算真正的“最大公约数”。</p>
+      </div>
+      <div class="card">
+        <h3><span class="badge green">真实装机</span> 350万+ PyPI/月</h3>
+        <p>自动验活脚本实测：<code>torchsde</code> 196万/月、<code>torchdiffeq</code> 96.8万/月、<code>e3nn</code> 65.2万/月、<code>nnUNet</code> 23.4万/月、<code>MACE</code> 17.5万/月、<code>Deepwave</code> 3.1万/月。</p>
+      </div>
+      <div class="card">
+        <h3><span class="badge amber">学术权威</span> 15.2万+ 引文</h3>
+        <p>仅 12 篇代表作 OpenAlex 累计引用超 <b>152,664 次</b>，覆盖诺奖级 AlphaFold 2/3、盘古气象、Aurora、GraphCast、FNO、DeepONet、PINNs、MACE、nnU-Net、KAN。</p>
+      </div>
+      <div class="card">
+        <h3><span class="badge rose">工程实证</span> 69.5% 已手写核</h3>
+        <p><b>57 / 82</b> 道算子已有 NVIDIA、Microsoft、OpenMM、华为等投入工程手写 CUDA/Triton/AscendC 核，同时锚定 14 个真实 GitHub Issue 性能/缺失缺口。</p>
+      </div>
+    </div>
+
+    <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Top-10 跨库复现频次最高「母算子支柱」</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:52px;">排名</th>
+            <th>编号</th>
+            <th>算子名</th>
+            <th>复现数</th>
+            <th>独立出现的模型 / 开源库 / 基准</th>
+            <th>大厂/社区已手写底层核实证</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td><span class="rank-pill">1</span></td>
+              <td><code>M4-L4-02</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M4_HighDim_SciAttention/L4/triangle_self_attention" target="_blank" rel="noopener"><b>triangle_self_attention</b></a></td>
+              <td><span class="badge blue">11 个库</span></td>
+              <td>AlphaFold 2, OpenFold, AlphaFold 3, Boltz-1/2, Protenix, Chai-1 +5</td>
+              <td>DeepSpeed4Science CUDA, NVIDIA cuEquivariance CUDA, Protenix/Boltz Triton (#379)</td>
+            </tr><tr>
+              <td><span class="rank-pill">2</span></td>
+              <td><code>M4-L4-01</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M4_HighDim_SciAttention/L4/triangle_multiplicative_update" target="_blank" rel="noopener"><b>triangle_multiplicative_update</b></a></td>
+              <td><span class="badge blue">10 个库</span></td>
+              <td>AlphaFold 2, OpenFold, AlphaFold 3, Boltz-1/2, Protenix, Chai-1 +4</td>
+              <td>NVIDIA cuEquivariance CUDA, GPU MODE TriMul Triton, Boltz/Protenix Triton</td>
+            </tr><tr>
+              <td><span class="rank-pill">3</span></td>
+              <td><code>M4-L3-02</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M4_HighDim_SciAttention/L3/outer_product_mean" target="_blank" rel="noopener"><b>outer_product_mean</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>AlphaFold 2, OpenFold, AlphaFold 3, Boltz-1/2, Protenix, FastFold +2</td>
+              <td>OpenFold/FastFold CUDA, Boltz Triton</td>
+            </tr><tr>
+              <td><span class="rank-pill">4</span></td>
+              <td><code>M4-L4-03</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M4_HighDim_SciAttention/L4/invariant_point_attention" target="_blank" rel="noopener"><b>invariant_point_attention</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>AlphaFold 2, OpenFold, RFdiffusion (Nature'23), FrameDiff, FrameFlow, FastFold +2</td>
+              <td>FastFold CUDA, OpenFold, MindSPONGE</td>
+            </tr><tr>
+              <td><span class="rank-pill">5</span></td>
+              <td><code>M3-L2-01</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M3_Equivariant_Tensor/L2/spherical_harmonics_3d" target="_blank" rel="noopener"><b>spherical_harmonics_3d</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>e3nn, NVIDIA cuEquivariance, Intel EquiTriton, OpenEquivariance, MACE, NequIP +2</td>
+              <td>NVIDIA cuEquivariance CUDA, Intel EquiTriton, OpenEquivariance CUDA</td>
+            </tr><tr>
+              <td><span class="rank-pill">6</span></td>
+              <td><code>M3-L4-01</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M3_Equivariant_Tensor/L4/cg_channelwise_tensor_product" target="_blank" rel="noopener"><b>cg_channelwise_tensor_product</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>e3nn, NVIDIA cuEquivariance, OpenEquivariance, MACE, NequIP, Allegro +2</td>
+              <td>NVIDIA cuEquivariance CUDA, OpenEquivariance CUDA, Symmetrix C++</td>
+            </tr><tr>
+              <td><span class="rank-pill">7</span></td>
+              <td><code>M2-L3-01</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M2_Autodiff_PDE_PINN/L3/batched_laplacian_autodiff" target="_blank" rel="noopener"><b>batched_laplacian_autodiff</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>PINNs, TorchPhysics, SciKernelBench, DeepXDE, NVIDIA PhysicsNeMo, MindFlow +2</td>
+              <td>SciKernelBench, NVIDIA PhysicsNeMo</td>
+            </tr><tr>
+              <td><span class="rank-pill">8</span></td>
+              <td><code>M1-L3-01</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M1_Spectral_FFT/L3/batched_rfft_irfft_2d_3d_mixed_radix" target="_blank" rel="noopener"><b>batched_rfft_irfft_2d_3d_mixed_radix</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>neuraloperator (FNO), FourCastNet, torch-pme, OpenMM PME, gpu4pyscf, cuFFT +2</td>
+              <td>NVIDIA cuFFT, Huawei CANN ops-fft, gpu4pyscf CUDA</td>
+            </tr><tr>
+              <td><span class="rank-pill">9</span></td>
+              <td><code>M5-L2-03</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M5_Mesh_Particle_Sparse/L2/segmented_scatter_reduce" target="_blank" rel="noopener"><b>segmented_scatter_reduce</b></a></td>
+              <td><span class="badge blue">8 个库</span></td>
+              <td>PyTorch Geometric (24k★), torch-scatter, GraphCast, MACE, NequIP, MeshGraphNets +2</td>
+              <td>torch-scatter CUDA, PyG CUDA, NVIDIA nvalchemiops</td>
+            </tr><tr>
+              <td><span class="rank-pill">10</span></td>
+              <td><code>M1-L3-04</code></td>
+              <td><a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/tasks/M1_Spectral_FFT/L3/fno_2d_spectral_conv" target="_blank" rel="noopener"><b>fno_2d_spectral_conv</b></a></td>
+              <td><span class="badge blue">7 个库</span></td>
+              <td>neuraloperator, TurboFNO (SC'25), NVIDIA PhysicsNeMo, DeepKernelBench, MindFlow, GINO +1</td>
+              <td>TurboFNO CUDA, NVIDIA PhysicsNeMo</td>
+            </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="architecture">
+  <div class="container">
+    <div class="sec-kicker">02 · Taxonomy &amp; Evaluation Protocol</div>
+    <h2 class="sec-title">T 型正交分类体系 × 华为 CANN Bench 官方评测契约</h2>
+    <p class="sec-sub">
+      按底层计算数学范式（<code>M1–M5</code>）建目录避免学科归类打架，按硬件计算单元严格对齐 <code>CANN Bench</code> L1–L5，并以纯 <code>import torch</code> 实现 CPU FP64 真值与 NPU 原精度性能彻底解耦。
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>五大主线范式与源码 1:1 对齐覆盖（共 82 题）</h3>
+        <svg viewBox="0 0 540 245" width="100%" xmlns="http://www.w3.org/2000/svg" style="margin-top:8px;">
+          <rect x="165" y="6" width="12" height="12" rx="3" fill="#2563eb"/><text x="182" y="16" font-size="11.5" fill="#334155">主线已落地 (82)</text>
+          <rect x="295" y="6" width="12" height="12" rx="3" fill="#10b981"/><text x="312" y="16" font-size="11.5" fill="#334155">源码 1:1 对拍 (48 · 58.5%)</text>
+          <!-- M1: 18 / 9 -->
+          <text x="155" y="52" text-anchor="end" font-size="12.5" font-weight="700" fill="#0f172a">M1 谱变换 / FFT ★</text>
+          <rect x="165" y="38" width="234" height="20" rx="4" fill="#2563eb"/>
+          <rect x="165" y="60" width="117" height="7" rx="3" fill="#10b981"/>
+          <text x="407" y="53" font-size="12" font-weight="700" fill="#0f172a">18 题 (9 源码 1:1 · 50%)</text>
+          <!-- M2: 21 / 12 -->
+          <text x="155" y="96" text-anchor="end" font-size="12.5" font-weight="700" fill="#0f172a">M2 微分 / PINN ★</text>
+          <rect x="165" y="82" width="273" height="20" rx="4" fill="#2563eb"/>
+          <rect x="165" y="104" width="156" height="7" rx="3" fill="#10b981"/>
+          <text x="446" y="97" font-size="12" font-weight="700" fill="#0f172a">21 题 (12 · 57%)</text>
+          <!-- M3: 13 / 8 -->
+          <text x="155" y="140" text-anchor="end" font-size="12.5" font-weight="700" fill="#0f172a">M3 等变张量</text>
+          <rect x="165" y="126" width="169" height="20" rx="4" fill="#3b82f6"/>
+          <rect x="165" y="148" width="104" height="7" rx="3" fill="#10b981"/>
+          <text x="342" y="141" font-size="12" font-weight="700" fill="#0f172a">13 题 (8 源码 1:1 · 62%)</text>
+          <!-- M4: 15 / 11 -->
+          <text x="155" y="184" text-anchor="end" font-size="12.5" font-weight="700" fill="#0f172a">M4 科学高维注意力</text>
+          <rect x="165" y="170" width="195" height="20" rx="4" fill="#3b82f6"/>
+          <rect x="165" y="192" width="143" height="7" rx="3" fill="#10b981"/>
+          <text x="368" y="185" font-size="12" font-weight="700" fill="#0f172a">15 题 (11 源码 1:1 · 73%)</text>
+          <!-- M5: 15 / 8 -->
+          <text x="155" y="228" text-anchor="end" font-size="12.5" font-weight="700" fill="#0f172a">M5 网格/粒子/稀疏</text>
+          <rect x="165" y="214" width="195" height="20" rx="4" fill="#3b82f6"/>
+          <rect x="165" y="236" width="104" height="7" rx="3" fill="#10b981"/>
+          <text x="368" y="229" font-size="12" font-weight="700" fill="#0f172a">15 题 (8 源码 1:1 · 53%)</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h3>硬件单元分级（L1–L5）与双轨精/速解耦</h3>
+        <ul>
+          <li><b>L1（4 题）</b>：纯 Vector 单原语（逐元素 / 激活导数 / LJ 力）</li>
+          <li><b>L2（10 题）</b>：纯 Vector 复合，严禁 Cube 矩阵乘（1D 蝶形 / 球谐 / ZINB / DFT-D3）</li>
+          <li><b>L3（40 题）</b>：Cube + Vector 混合与复杂多维 Tiling（FNO / DeepONet / KAN / Deepwave / Sinkhorn / 3D ConvTranspose）</li>
+          <li><b>L4（23 题）</b>：单 Kernel 内 Cube–Vector 深度融合流水线（TriMul / TriAttn / IPA / MACE / UMA MOLE / NUFFT / GNO）</li>
+          <li><b>L5（5 题）</b>：有状态递推 / 动态稀疏 / 多阶段强耦合（PME / Forward Laplacian / Neural ODE / Milstein SDE / 等变保守力反向）</li>
+        </ul>
+        <p style="margin-top:12px;padding:10px 12px;background:#eff6ff;border-radius:8px;color:#1e3a8a;font-size:13px;">
+          <b>精速解耦铁律</b>：精度真值统一在宿主机 <b>CPU FP64</b> 在线现算（<code>CANN Bench</code> §4.4 三分区 + 三方比值），性能基线在同一份 PyTorch 跑在 <b>昇腾 NPU 原精度</b>（默认关 HF32、L2 flush、对标 HAP）。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" id="explorer">
+  <div class="container">
+    <div class="sec-kicker">03 · Interactive Operator Explorer</div>
+    <h2 class="sec-title">全量 82 道昇腾原生主线算子交互浏览器</h2>
+    <p class="sec-sub">支持按数学范式、CANN 难度等级、重要性分级、源码 1:1 对拍状态及关键词实时检索，点击算子名直达 GitHub 源码与 6 件套规范。</p>
+
+    <div class="toolbar">
+      <input id="qSearch" type="text" placeholder="搜索算子名、论文、仓库、领域（如 Deepwave / AlphaFold / FNO / KAN / scVI / Ascend）..." />
+      <select id="fCat">
+        <option value="">全部范式 (M1–M5)</option>
+        <option value="M1_Spectral_FFT">M1 谱变换 / FFT (18)</option>
+        <option value="M2_Autodiff_PDE_PINN">M2 微分 / PINN (21)</option>
+        <option value="M3_Equivariant_Tensor">M3 等变张量 (13)</option>
+        <option value="M4_HighDim_SciAttention">M4 科学高维注意力 (15)</option>
+        <option value="M5_Mesh_Particle_Sparse">M5 网格 / 粒子 / 稀疏 (15)</option>
+      </select>
+      <select id="fLevel">
+        <option value="">全部级别 (L1–L5)</option>
+        <option value="L1">L1 (4)</option>
+        <option value="L2">L2 (10)</option>
+        <option value="L3">L3 (40)</option>
+        <option value="L4">L4 (23)</option>
+        <option value="L5">L5 (5)</option>
+      </select>
+      <select id="fProv">
+        <option value="">全部对齐状态</option>
+        <option value="1">仅看 1:1 源码对拍 (48)</option>
+        <option value="0">标准原语自检 (34)</option>
+      </select>
+      <select id="fTier">
+        <option value="">全部重要性分级</option>
+        <option value="Tier-S">Tier-S 母算子支柱 (50)</option>
+        <option value="Tier-A">Tier-A 领域核心核 (32)</option>
+      </select>
+      <span class="count" id="opCount">显示 82 / 82 题</span>
+    </div>
+
+    <div class="table-wrap" style="max-height:600px;overflow-y:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th>算子名（点击直达 GitHub）</th>
+            <th>级</th>
+            <th>复现</th>
+            <th>重要性</th>
+            <th>源码 1:1 对拍</th>
+            <th>CPU §4.4</th>
+            <th>代表论文 / 领域 / 定制核</th>
+          </tr>
+        </thead>
+        <tbody id="opTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="docs">
+  <div class="container">
+    <div class="sec-kicker">04 · Reports, Slides &amp; Reproducible Audits</div>
+    <h2 class="sec-title">完整背书文档、离线 PPT 与审计报告存档</h2>
+    <p class="sec-sub">所有结论均附带原始机器可读 CSV/YAML 与一键复现脚本，审稿人与评测方可在本地 2 分钟内独立复验。</p>
+
+    <div class="grid-3">
+      <a class="doc-card" href="./ask_operator_selection_slides.html">
+        <h4>📊 14 页算子遴选与权威背书 PPT ↗</h4>
+        <p>离线可播放 HTML 演示文稿（支持快捷键与 PDF 导出），完整拆解 v0.1 → v1.1 遴选演进与五维背书。</p>
+      </a>
+      <a class="doc-card" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/operator_importance_endorsement.md" target="_blank" rel="noopener">
+        <h4>🏆 82 题跨库复现与重要性背书总报告 ↗</h4>
+        <p>443 次跨库复现统计、Top-25 母算子支柱榜、57/82 大厂手写核实证与论文可直接引用的论证话术。</p>
+      </a>
+      <a class="doc-card" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/authority_quant_summary.md" target="_blank" rel="noopener">
+        <h4>📈 权威性量化统计总表 ↗</h4>
+        <p>筛选漏斗、顶刊/OpenAlex 15.2 万引用、PyPI 30 天真实下载与计算范式/反向求导覆盖量化表。</p>
+      </a>
+      <a class="doc-card" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/cpu_precision_and_alignment_audit.md" target="_blank" rel="noopener">
+        <h4>🧪 82 题本机 CPU 精度与上游对齐审计 ↗</h4>
+        <p>1,752/1,752 CANN §4.4 全通、48/82 源码 1:1 FP64 误差明细与 4 题三方比值数值根因剖析。</p>
+      </a>
+      <a class="doc-card" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/live_usage_audit_32_repos.md" target="_blank" rel="noopener">
+        <h4>🔍 32 个锁 SHA 上游仓库实时验活存档 ↗</h4>
+        <p>由 <code>audit_upstream_usage.py</code> 实测拉取的 Stars、Issue/PR、最近提交、PyPI 月下载与 OpenAlex 引文快照。</p>
+      </a>
+      <a class="doc-card" href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/docs/design_report_v2.md" target="_blank" rel="noopener">
+        <h4>📘 基准综合设计总报告 &amp; 评测建议 ↗</h4>
+        <p>五条准入硬门槛、查重归并细则、双旗舰（M1 FFT + M2 PINN）设计与华为 CANN Bench 合入规范。</p>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" id="quickstart">
+  <div class="container">
+    <div class="sec-kicker">05 · Quick Start &amp; Citation</div>
+    <h2 class="sec-title">一键验证、导出 SEAM 与学术引用</h2>
+    <div class="grid-2">
+      <div>
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:10px;">本地验证 &amp; 昇腾 910B3 / SEAM 对接</h3>
+        <pre><code>git clone https://github.com/MasterSummer/ascend-sci-kernel.git
+cd ascend-sci-kernel
+
+# 1. 全量 82 题纯 Torch AST + 5 件套契约 + CANN §4.4 校验
+python3 scripts/verify_goldens.py --native-check
+
+# 2. 在昇腾 910B3 NPU 上执行单题三分区精度 + L2 flush 计时
+python3 scripts/eval_candidate.py \
+  --task tasks/M1_Spectral_FFT/L3/fno_2d_spectral_conv \
+  --candidate golden --device npu:0 --cases all
+
+# 3. 一键导出华为 CANN Bench 目录（直连 SEAM 82/82 加载）
+python3 scripts/export_cann_bench_suite.py --out /opt/data/ask_cann_bench
+
+# 4. 实时复验 32 个上游仓库 PyPI 下载 / GitHub / OpenAlex 引用
+python3 scripts/audit_upstream_usage.py --scope existing</code></pre>
+      </div>
+
+      <div>
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:10px;">引用本项目（BibTeX）</h3>
+        <pre><code id="bibtexCode">@misc{ascend_sci_kernel_2026,
+  title        = {ASK (ascend-sci-kernel): An Authoritative Cross-Hardware
+                   AI for Science Kernel Benchmark Aligned with CANN Bench},
+  author       = {ASK Contributors},
+  year         = {2026},
+  howpublished = {\url{https://github.com/MasterSummer/ascend-sci-kernel}},
+  note         = {v1.1: 82 Core NPU-Native Operators, 4,100 Test Cases,
+                   32 SHA-Pinned Flagship AI4Sci Repositories}
+}</code></pre>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-primary" style="padding:8px 14px;font-size:13px;" onclick="copyBib()">复制 BibTeX</button>
+          <span id="copyTip" style="font-size:13px;color:var(--emerald);font-weight:600;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;">
+    <div><b>ascend-sci-kernel (ASK)</b> · Licensed under <a href="https://github.com/MasterSummer/ascend-sci-kernel/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a></div>
+    <div>GitHub: <a href="https://github.com/MasterSummer/ascend-sci-kernel" target="_blank" rel="noopener">MasterSummer/ascend-sci-kernel</a> · 82 Core Ops · 4,100 Cases</div>
+  </div>
+</footer>
+
+<script>
+const OPS = [{"id": "M1-L2-01", "name": "batched_fft_1d_mixed_radix", "cat": "M1_Spectral_FFT", "level": "L2", "track": "Flagship_FFT", "priority": "P0", "domains": "Weather;MD;Fluid;Astronomy", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "FourCastNet (Pathak et al., 2022) / OpenMM & MindSPONGE PME — 非 2 幂次真实物理网格的混合基数 FFT", "ecos": ["FourCastNet", "OpenMM PME", "MindSPONGE", "cuFFT", "CANN ops-fft", "torch-pme", "Metal-Sci"], "rec": 7, "ck": ["NVIDIA cuFFT", "Huawei CANN ops-fft", "OpenMM CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "24/24", "path": "tasks/M1_Spectral_FFT/L2/batched_fft_1d_mixed_radix"}, {"id": "M1-L2-03", "name": "batched_fft_1d_small_shared", "cat": "M1_Spectral_FFT", "level": "L2", "track": "Flagship_FFT", "priority": "P0", "domains": "Fluid;Weather;Genomics;Electromagnetics", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "cuFFT / 华为 CANN ops-fft (Stockham NPU FFT) — 片上小尺寸 1D 蝶形变换构成多维谱方法基石", "ecos": ["neuraloperator (FNO)", "NVIDIA torch-harmonics", "cuFFT", "CANN ops-fft", "Metal-Sci", "FlashFFTConv"], "rec": 6, "ck": ["NVIDIA cuFFT", "Huawei CANN ops-fft", "FlashFFTConv CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "21/21", "path": "tasks/M1_Spectral_FFT/L2/batched_fft_1d_small_shared"}, {"id": "M1-L3-01", "name": "batched_rfft_irfft_2d_3d_mixed_radix", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Fluid;Weather;MD;Quantum", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "Metal-Sci (ICML DL4Code) / FNO (ICLR 2021) / gpu4pyscf (JCTC 2025) — 2D/3D 科学网格通用正逆实数 FFT", "ecos": ["neuraloperator (FNO)", "FourCastNet", "torch-pme", "OpenMM PME", "gpu4pyscf", "cuFFT", "CANN ops-fft", "Metal-Sci"], "rec": 8, "ck": ["NVIDIA cuFFT", "Huawei CANN ops-fft", "gpu4pyscf CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "19/19", "path": "tasks/M1_Spectral_FFT/L3/batched_rfft_irfft_2d_3d_mixed_radix"}, {"id": "M1-L3-02", "name": "stockham_matrix_fft_tensorcore", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Genomics;Fluid;Weather", "dtypes": "FP16/BF16/FP32", "grad": "Fwd_Bwd", "landmark": "FlashFFTConv (Fu et al., ICLR 2024) & 华为 CANN ops-fft — 用 Bailey 四步法/Stockham 矩阵分解把 FFT 搬上 Tensor Core/Cube", "ecos": ["FlashFFTConv", "Evo 2", "CANN ops-fft", "Monarch/Bailey FFT", "TurboFNO"], "rec": 5, "ck": ["FlashFFTConv CUDA", "Huawei CANN ops-fft (Cube)", "TurboFNO CUDA"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "HazyResearch/flash-fft-conv", "err": "", "cites": 70, "p30": null, "cpu": "23/23", "path": "tasks/M1_Spectral_FFT/L3/stockham_matrix_fft_tensorcore"}, {"id": "M1-L3-03", "name": "dct_dst_fast_poisson_solver", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Fluid;Electromagnetics;GeneralPDE", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "不可压缩 Navier-Stokes 投影法求解器 / MindFlow — 在 Neumann/Dirichlet 壁面边界下 O(N log N) 解泊松方程", "ecos": ["MindFlow", "PhiFlow", "JAX-CFD", "SciPy/PyTorch Spectral CFD", "Berkeley 13 Dwarfs"], "rec": 5, "ck": ["NVIDIA cuFFT (DCT)", "MindFlow"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "21/21", "path": "tasks/M1_Spectral_FFT/L3/dct_dst_fast_poisson_solver"}, {"id": "M1-L3-04", "name": "fno_2d_spectral_conv", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Fluid;Weather;GeneralPDE", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "FNO (Li et al., ICLR 2021) & TurboFNO (SC 2025) — 标志性神经算子，SC 2025 提出片上融合 FFT-CGEMM-iFFT", "ecos": ["neuraloperator", "TurboFNO (SC'25)", "NVIDIA PhysicsNeMo", "DeepKernelBench", "MindFlow", "GINO", "The Well"], "rec": 7, "ck": ["TurboFNO CUDA", "NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "a6648eeeb6", "repo": "neuraloperator/neuraloperator", "err": "3.33e-16", "cites": 7534, "p30": 10081, "cpu": "14/14", "path": "tasks/M1_Spectral_FFT/L3/fno_2d_spectral_conv"}, {"id": "M1-L3-05", "name": "real_spherical_harmonic_transform", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Weather;Fluid", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "SFNO / FourCastNet v2 (Bonev et al., ICML 2023, NVIDIA torch-harmonics) — 用球面谐波解决全球经纬网格两极奇点", "ecos": ["NVIDIA torch-harmonics", "SFNO (FourCastNet v2)", "NVIDIA PhysicsNeMo", "MindEarth", "Makani"], "rec": 5, "ck": ["NVIDIA torch-harmonics"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "4a1c0165b8", "repo": "NVIDIA/torch-harmonics", "err": "1.40e-13", "cites": 527, "p30": 82651, "cpu": "17/17", "path": "tasks/M1_Spectral_FFT/L3/real_spherical_harmonic_transform"}, {"id": "M1-L3-06", "name": "afno_block_diag_spectral_mlp", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P1", "domains": "Weather;Fluid", "dtypes": "FP16/FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "AFNO (Guibas et al., ICLR 2022) & FourCastNet (2022) — 频域块对角 MLP + 软阈值实现全球 0.25° 气象预报", "ecos": ["NVlabs FourCastNet", "NVIDIA PhysicsNeMo", "DeepKernelBench", "MindEarth", "Makani"], "rec": 5, "ck": ["NVIDIA PhysicsNeMo", "FourCastNet"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "93360c1720", "repo": "NVlabs/FourCastNet", "err": "0.00e+00", "cites": 2101, "p30": null, "cpu": "15/15", "path": "tasks/M1_Spectral_FFT/L3/afno_block_diag_spectral_mlp"}, {"id": "M1-L3-07", "name": "wavelet_2d_3d_dwt_wno", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P1", "domains": "Fluid;Astronomy;GeneralPDE", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Wavelet Neural Operator / WNO (Tripura & Chakraborty, 2022) & WDNO (ICLR 2025) — 用局部化小波克服 FNO 周期性缺陷", "ecos": ["WNO", "WDNO (ICLR'25)", "PyTorch Wavelets", "Seismic/Astro Imaging"], "rec": 4, "ck": ["PyTorch Wavelets"], "has_vk": false, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "15/15", "path": "tasks/M1_Spectral_FFT/L3/wavelet_2d_3d_dwt_wno"}, {"id": "M1-L3-08", "name": "complex_spectral_trunc_mul", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Fluid;Weather;Genomics;MD", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "FNO (Li et al., ICLR 2021) / TurboFNO (SC 2025) — 在频域对低频模式做截断与复数权重乘法", "ecos": ["neuraloperator (FNO)", "TurboFNO (SC'25)", "NVlabs FourCastNet", "FlashFFTConv", "torch-pme", "PhysicsNeMo"], "rec": 6, "ck": ["TurboFNO CUDA", "FlashFFTConv CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "neuraloperator/neuraloperator", "err": "", "cites": 7534, "p30": 10081, "cpu": "12/12", "path": "tasks/M1_Spectral_FFT/L3/complex_spectral_trunc_mul"}, {"id": "M1-L3-09", "name": "batched_stft_istft_windowed", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Flagship_FFT", "priority": "P0", "domains": "Geophysics;BioImaging;Acoustics", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Ascend/pytorch#194 (2026) & Standard Windowed STFT/ISTFT — 昇腾实报缺失 stft/istft/hann_window aclnn 核", "ecos": ["PyTorch Audio/Spectral", "Ascend/pytorch#194", "Seismic FWI/EEG", "DeepInverse", "SciPy Signal"], "rec": 5, "ck": ["NVIDIA cuFFT", "Ascend CANN (Gap #194)"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "pytorch-2.", "repo": "pytorch/pytorch", "err": "8.88e-16", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M1_Spectral_FFT/L3/batched_stft_istft_windowed"}, {"id": "M1-L3-10", "name": "differentiable_radon_fbp_ct", "cat": "M1_Spectral_FFT", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "BioImaging;Geophysics", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "DeepInverse (Tachella et al., JMLR/JOSS 2024-2025, 4.8k PyPI/30d, 1,554 issues) — PyTorch 成像逆问题事实标准库", "ecos": ["DeepInverse (deepinv)", "torch-radon", "FBPConvNet", "ASTRA Toolbox", "ODL/Tomosipo"], "rec": 5, "ck": ["torch-radon CUDA", "ASTRA CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "79efc850f3", "repo": "deepinv/deepinv", "err": "2.00e-15", "cites": 93, "p30": 4757, "cpu": "25/25", "path": "tasks/M1_Spectral_FFT/L3/differentiable_radon_fbp_ct"}, {"id": "M1-L4-01", "name": "flash_fft_long_conv", "cat": "M1_Spectral_FFT", "level": "L4", "track": "Flagship_FFT", "priority": "P0", "domains": "Genomics;Weather", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Evo 2 (Arc Institute / NVIDIA, Nature 2026) & FlashFFTConv (ICLR 2024) — 支撑 1M–4M 碱基单核苷酸分辨率基因组大模型", "ecos": ["FlashFFTConv", "Evo 2 (Nature'26)", "HyenaDNA", "StripedHyena-2", "HazyResearch Safari", "VitaKernels"], "rec": 6, "ck": ["FlashFFTConv CUDA"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "b877102871", "repo": "HazyResearch/flash-fft-conv", "err": "1.56e-13", "cites": 70, "p30": null, "cpu": "13/13", "path": "tasks/M1_Spectral_FFT/L4/flash_fft_long_conv"}, {"id": "M1-L4-02", "name": "nufft_2d_3d_kaiser_bessel", "cat": "M1_Spectral_FFT", "level": "L4", "track": "Flagship_FFT", "priority": "P0", "domains": "BioImaging;Astronomy;GeneralPDE", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "TorchKbNufft (Muckley et al., ISMRM 2020, 5.4k PyPI/30d) & CryoDRGN (Nature Methods 2021) — 纯 PyTorch 可微 Kaiser-Bessel NUFFT", "ecos": ["TorchKbNufft", "cuFINUFFT", "CryoDRGN", "fastMRI", "DeepInverse", "Radio VLBI"], "rec": 6, "ck": ["cuFINUFFT CUDA", "FINUFFT C++"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "bda32abfeb", "repo": "mmuckley/torchkbnufft", "err": "4.06e-14", "cites": 24, "p30": 5438, "cpu": "25/25", "path": "tasks/M1_Spectral_FFT/L4/nufft_2d_3d_kaiser_bessel"}, {"id": "M1-L4-03", "name": "fno_3d_spectral_conv", "cat": "M1_Spectral_FFT", "level": "L4", "track": "Flagship_FFT", "priority": "P1", "domains": "Fluid;GeneralPDE", "dtypes": "FP32/Complex64", "grad": "Fwd_Bwd", "landmark": "3D-FNO (Li et al., ICLR 2021) / NVIDIA PhysicsNeMo — 直接在 3D 时空体积场学习全局频域算子映射", "ecos": ["neuraloperator (3D-FNO)", "NVIDIA PhysicsNeMo", "MindFlow", "TurboFNO", "The Well"], "rec": 5, "ck": ["TurboFNO CUDA", "NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "a6648eeeb6", "repo": "neuraloperator/neuraloperator", "err": "2.22e-16", "cites": 7534, "p30": 10081, "cpu": "17/17", "path": "tasks/M1_Spectral_FFT/L4/fno_3d_spectral_conv"}, {"id": "M1-L4-04", "name": "vector_spherical_harmonic_transform", "cat": "M1_Spectral_FFT", "level": "L4", "track": "Flagship_FFT", "priority": "P1", "domains": "Weather;Fluid", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "SFNO (Bonev et al., ICML 2023) / NVIDIA torch-harmonics — 保持球面切向矢量场的旋转协变性", "ecos": ["NVIDIA torch-harmonics", "SFNO (FourCastNet v2)", "NVIDIA PhysicsNeMo", "Makani"], "rec": 4, "ck": ["NVIDIA torch-harmonics"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "4a1c0165b8", "repo": "NVIDIA/torch-harmonics", "err": "2.76e-12", "cites": 527, "p30": 82651, "cpu": "17/17", "path": "tasks/M1_Spectral_FFT/L4/vector_spherical_harmonic_transform"}, {"id": "M1-L4-05", "name": "disco_spherical_conv", "cat": "M1_Spectral_FFT", "level": "L4", "track": "Flagship_FFT", "priority": "P1", "domains": "Weather;Fluid", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "DISCO (Ocampo et al., ICLR 2023, 集成于 torch-harmonics) — 兼顾球面等变性与局部精细特征提取", "ecos": ["NVIDIA torch-harmonics", "DISCO (ICLR'23)", "NVIDIA PhysicsNeMo", "Makani"], "rec": 4, "ck": ["NVIDIA torch-harmonics (disco_cuda)"], "has_vk": false, "tier": "Tier-S", "prov": false, "sha": "", "repo": "NVIDIA/torch-harmonics", "err": "", "cites": 527, "p30": 82651, "cpu": "19/19", "path": "tasks/M1_Spectral_FFT/L4/disco_spherical_conv"}, {"id": "M1-L5-01", "name": "pme_full_bspline_fft_force", "cat": "M1_Spectral_FFT", "level": "L5", "track": "Flagship_FFT", "priority": "P0", "domains": "MD;Chemistry;StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "torch-pme (Loche et al., JCP 2025) & MindSPONGE (Zhang et al., 2022) — 工业标准粒子网格 Ewald 长程静电求解", "ecos": ["lab-cosmo/torch-pme", "OpenMM", "openmm/NNPOps", "Huawei MindSPONGE", "NVIDIA nvalchemi-toolkit-ops", "TorchSim"], "rec": 6, "ck": ["OpenMM CUDA", "NNPOps CUDA", "MindSPONGE CUDA/Ascend", "NVIDIA nvalchemiops"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "lab-cosmo/torch-pme", "err": "", "cites": 54, "p30": 3179, "cpu": "25/25", "path": "tasks/M1_Spectral_FFT/L5/pme_full_bspline_fft_force"}, {"id": "M2-L1-01", "name": "pinn_activation_deriv_fused", "cat": "M2_Autodiff_PDE_PINN", "level": "L1", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid;Electromagnetics;SolidMechanics;Heat;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "SIREN (Sitzmann et al., NeurIPS 2020) & PINNs (Raissi et al., JCP 2019) — 光滑激活及一二阶导是 PINN 精度基石", "ecos": ["PINNs", "SIREN", "TorchPhysics", "DeepXDE", "MindFlow", "NVIDIA PhysicsNeMo", "PirateNet"], "rec": 7, "ck": ["NVIDIA PhysicsNeMo", "MindFlow"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "11/11", "path": "tasks/M2_Autodiff_PDE_PINN/L1/pinn_activation_deriv_fused"}, {"id": "M2-L3-01", "name": "batched_laplacian_autodiff", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid;Heat;Quantum;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "PINNs (Raissi et al., JCP 2019) & SciKernelBench (ICML 2026 Workshop) — 二阶 PDE 最核心算子，也是 torch.compile 最大盲区", "ecos": ["PINNs", "TorchPhysics", "SciKernelBench", "DeepXDE", "NVIDIA PhysicsNeMo", "MindFlow", "Deep Ritz", "pytorch#91469"], "rec": 8, "ck": ["SciKernelBench", "NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/batched_laplacian_autodiff"}, {"id": "M2-L3-02", "name": "batched_jacobian_autodiff", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P1", "domains": "Fluid;SolidMechanics;Electromagnetics", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "DeepXDE (Lu et al., SIAM Review 2021) & SciKernelBench (ICML 2026 Workshop) — 矢量物理场全 Jacobian 计算", "ecos": ["TorchPhysics", "SciKernelBench", "DeepXDE", "NVIDIA PhysicsNeMo", "MindFlow", "pytorch#176077"], "rec": 6, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/batched_jacobian_autodiff"}, {"id": "M2-L3-03", "name": "vector_convection_divergence", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P1", "domains": "Fluid", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "MindFlow (华为昇思流体套件) & SciKernelBench (ICML 2026 Workshop) — Navier-Stokes 非线性对流与散度项", "ecos": ["TorchPhysics", "SciKernelBench", "MindFlow", "DeepXDE", "NVIDIA PhysicsNeMo"], "rec": 5, "ck": ["SciKernelBench", "MindFlow"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/vector_convection_divergence"}, {"id": "M2-L3-04", "name": "symmetric_gradient_matrix_divergence", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P1", "domains": "SolidMechanics", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "TorchPhysics / SciKernelBench (ICML 2026 Workshop) — 连续介质力学应变张量与应力平衡方程核心算子", "ecos": ["TorchPhysics", "SciKernelBench", "DeepXDE", "NVIDIA PhysicsNeMo"], "rec": 4, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/symmetric_gradient_matrix_divergence"}, {"id": "M2-L3-05", "name": "vector_curl_maxwell_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "Electromagnetics", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "华为 MindElec (昇思电磁仿真套件) & MaxwellNet — 3D 电磁场旋度与时谐/时域 Maxwell 方程残差", "ecos": ["Huawei MindElec", "TorchPhysics", "SciKernelBench", "NVIDIA PhysicsNeMo", "MaxwellNet"], "rec": 5, "ck": ["MindElec", "SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/vector_curl_maxwell_residual"}, {"id": "M2-L3-06", "name": "mesh_cotangent_laplacian_gradient", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P2", "domains": "Fluid;SolidMechanics;GeneralPDE", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "NVIDIA PhysicsNeMo-Mesh (原 Modulus) — 直接在三角/四面体网格上定义离散微分算子", "ecos": ["NVIDIA PhysicsNeMo-Mesh", "PyTorch3D", "Kaolin", "PyTorch Geometric", "Discrete Differential Geometry"], "rec": 5, "ck": ["PyTorch3D CUDA", "NVIDIA Kaolin CUDA"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/mesh_cotangent_laplacian_gradient"}, {"id": "M2-L3-07", "name": "time_dependent_burgers_heat_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid;Heat;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "PINNs (Raissi et al., JCP 2019) & SciKernelBench (AI4Physics@ICML 2026) — 空间二阶导与时间一阶导耦合的轻量化时变 PDE 标杆", "ecos": ["PINNs", "TorchPhysics", "SciKernelBench", "DeepXDE", "MindFlow", "NVIDIA PhysicsNeMo"], "rec": 6, "ck": ["SciKernelBench", "MindFlow"], "has_vk": false, "tier": "Tier-S", "prov": false, "sha": "", "repo": "Qewton-Labs/torchphysics", "err": "", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/time_dependent_burgers_heat_residual"}, {"id": "M2-L3-08", "name": "fourier_feature_encoding_deriv", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P1", "domains": "Fluid;Electromagnetics;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "Fourier Features (Tancik et al., NeurIPS 2020) & Wang et al. (CMAME 2021) — 克服 PINN 低频谱偏差(Spectral Bias)", "ecos": ["Fourier-Feature PINN", "NVIDIA PhysicsNeMo", "DeepXDE", "SIREN/INR", "MindFlow"], "rec": 5, "ck": ["NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/fourier_feature_encoding_deriv"}, {"id": "M2-L3-09", "name": "batched_spatial_gradient_jvp", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid;Heat;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "PINNs (Raissi et al., JCP 2019) & SciKernelBench (AI4Physics@ICML 2026) — 最基础的一阶空间物理导数算子", "ecos": ["PINNs", "TorchPhysics", "SciKernelBench", "DeepXDE", "MindFlow", "NVIDIA PhysicsNeMo"], "rec": 6, "ck": ["SciKernelBench", "MindFlow"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "0.00e+00", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/batched_spatial_gradient_jvp"}, {"id": "M2-L3-10", "name": "normal_derivative_boundary", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P1", "domains": "Heat;SolidMechanics;Fluid", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "TorchPhysics / SciKernelBench (AI4Physics@ICML 2026) — 物理边值问题法向导数约束的标准原语", "ecos": ["TorchPhysics", "SciKernelBench", "DeepXDE", "NVIDIA PhysicsNeMo"], "rec": 4, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "fc22194196", "repo": "Qewton-Labs/torchphysics", "err": "3.33e-16", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/normal_derivative_boundary"}, {"id": "M2-L3-12", "name": "deeponet_branch_trunk_deriv", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid;Heat;SolidMechanics;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "DeepONet (Lu et al., Nature Machine Intelligence 2021, 7,684 cites) & DeepXDE (SIAM Review 2021, 7.8k PyPI/30d)", "ecos": ["DeepONet (Nature MI'21)", "DeepXDE", "NVIDIA PhysicsNeMo", "MindFlow", "PI-DeepONet"], "rec": 5, "ck": ["DeepXDE", "NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "01a6e08795", "repo": "lululxvi/deepxde", "err": "2.22e-15", "cites": 7684, "p30": 7752, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/deeponet_branch_trunk_deriv"}, {"id": "M2-L3-13", "name": "kan_bspline_contraction", "cat": "M2_Autodiff_PDE_PINN", "level": "L3", "track": "Flagship_PINN", "priority": "P0", "domains": "GeneralPDE;Physics;Fluid;Materials", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "KAN: Kolmogorov-Arnold Networks (Liu et al., ICLR 2025, 5,270 cites, 16.4k★, 8.4k PyPI/30d)", "ecos": ["pykan (ICLR'25)", "efficient-kan", "PIKAN", "NVIDIA PhysicsNeMo#494", "fast-kan"], "rec": 5, "ck": ["Triton-KAN / fast-kan CUDA"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "ecde4ec327", "repo": "KindXiaoming/pykan", "err": "0.00e+00", "cites": 5270, "p30": 8374, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L3/kan_bspline_contraction"}, {"id": "M2-L4-01", "name": "pinn_navier_stokes_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L4", "track": "Flagship_PINN", "priority": "P0", "domains": "Fluid", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "PINNs (Raissi et al., JCP 2019) & 华为 MindFlow / SciKernelBench (ICML 2026) — 流体力学最具代表性的完整 PINN 残差", "ecos": ["PINNs", "Huawei MindFlow", "NVIDIA PhysicsNeMo", "TorchPhysics", "SciKernelBench", "DeepXDE"], "rec": 6, "ck": ["SciKernelBench", "MindFlow"], "has_vk": false, "tier": "Tier-S", "prov": false, "sha": "", "repo": "Qewton-Labs/torchphysics", "err": "", "cites": 452, "p30": 195, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L4/pinn_navier_stokes_residual"}, {"id": "M2-L4-02", "name": "deep_ritz_contact_interface_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L4", "track": "Flagship_PINN", "priority": "P1", "domains": "SolidMechanics;Materials;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "Deep Ritz Method (Weinan E & Yu, Commun. Math. Stat. 2018) & SciKernelBench (ICML 2026) — 变分能量最小化与界面/接触约束", "ecos": ["Deep Ritz", "TorchPhysics", "SciKernelBench", "DeepXDE"], "rec": 4, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L4/deep_ritz_contact_interface_residual"}, {"id": "M2-L4-03", "name": "inverse_pinn_param_identification_step", "cat": "M2_Autodiff_PDE_PINN", "level": "L4", "track": "Flagship_PINN", "priority": "P1", "domains": "Fluid;Electromagnetics;Heat", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "Hidden Fluid Mechanics (Raissi et al., Science 2020) — 仅靠少量浓度观测反演完整 3D 速度与压力场", "ecos": ["Hidden Fluid Mechanics (Science'20)", "DeepXDE", "TorchPhysics", "SciKernelBench", "MindFlow"], "rec": 5, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L4/inverse_pinn_param_identification_step"}, {"id": "M2-L4-04", "name": "helmholtz_wave_pinn_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L4", "track": "Flagship_PINN", "priority": "P1", "domains": "Electromagnetics;Fluid;GeneralPDE", "dtypes": "FP32/Complex64", "grad": "2nd_Order_Autodiff", "landmark": "SIREN (NeurIPS 2020) & SciKernelBench (AI4Physics@ICML 2026) — 高波数 Helmholtz 方程需 SIREN/复数耦合拉普拉斯求解", "ecos": ["SIREN", "TorchPhysics", "SciKernelBench", "MindElec", "DeepXDE"], "rec": 5, "ck": ["SciKernelBench", "MindElec"], "has_vk": false, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L4/helmholtz_wave_pinn_residual"}, {"id": "M2-L4-05", "name": "multi_subdomain_xpinn_interface_residual", "cat": "M2_Autodiff_PDE_PINN", "level": "L4", "track": "Flagship_PINN", "priority": "P1", "domains": "Fluid;SolidMechanics;Heat;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "XPINNs (Jagtap & Karniadakis, CiCP 2020) & SciKernelBench (AI4Physics@ICML 2026) — 多子域交界面通量连续性与参数化 PDE 拼装", "ecos": ["XPINN", "TorchPhysics", "SciKernelBench", "DeepXDE"], "rec": 4, "ck": ["SciKernelBench"], "has_vk": false, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L4/multi_subdomain_xpinn_interface_residual"}, {"id": "M2-L5-01", "name": "forward_mode_laplacian_propagation", "cat": "M2_Autodiff_PDE_PINN", "level": "L5", "track": "Flagship_PINN", "priority": "P0", "domains": "Quantum;GeneralPDE", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "Forward Laplacian / folx (Li et al., Nature Machine Intelligence 2024) — 解决高维拉普拉斯 O(D) 维度灾难的里程碑算法", "ecos": ["microsoft/folx (Nature MI'24)", "DeepMind FermiNet", "LapNet", "Psiformer", "pytorch#176077"], "rec": 5, "ck": ["microsoft/folx"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "f4ac05202d", "repo": "microsoft/folx", "err": "5.00e-16", "cites": 111, "p30": 7205, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L5/forward_mode_laplacian_propagation"}, {"id": "M2-L5-02", "name": "neural_ode_adjoint_rk4_step", "cat": "M2_Autodiff_PDE_PINN", "level": "L5", "track": "Flagship_PINN", "priority": "P2", "domains": "Chemistry;Fluid;Weather", "dtypes": "FP32", "grad": "Implicit_Adjoint", "landmark": "Neural ODE (Chen et al., NeurIPS 2018 Best Paper) — 用连续伴随法以 O(1) 显存反传长时域 ODE 梯度", "ecos": ["rtqichen/torchdiffeq (NeurIPS Best)", "Diffrax", "TorchDyn", "Continuous Normalizing Flows"], "rec": 4, "ck": ["torchdiffeq"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "657943acef", "repo": "rtqichen/torchdiffeq", "err": "5.55e-17", "cites": 9052, "p30": 968209, "cpu": "25/25", "path": "tasks/M2_Autodiff_PDE_PINN/L5/neural_ode_adjoint_rk4_step"}, {"id": "M2-L5-03", "name": "sde_milstein_diffusion_step", "cat": "M2_Autodiff_PDE_PINN", "level": "L5", "track": "Flagship_PINN", "priority": "P1", "domains": "GeneralPDE;Chemistry;Physics", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Scalable Gradients for SDEs / torchsde (Li et al., AISTATS 2020, 1.96M PyPI/30d, Google Research)", "ecos": ["google-research/torchsde (1.96M/mo)", "Diffrax", "Score-SDE", "Langevin/Brownian Physics"], "rec": 4, "ck": ["torchsde"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "eb3a00e31c", "repo": "google-research/torchsde", "err": "2.22e-16", "cites": 572, "p30": 1961001, "cpu": "24/24", "path": "tasks/M2_Autodiff_PDE_PINN/L5/sde_milstein_diffusion_step"}, {"id": "M3-L1-01", "name": "radial_bessel_cutoff_basis", "cat": "M3_Equivariant_Tensor", "level": "L1", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry;MD", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "DimeNet (Gasteiger et al., ICLR 2020) & MACE (NeurIPS 2022) — 用贝塞尔径向基与平滑截断编码原子间距", "ecos": ["DimeNet", "MACE", "NequIP", "Allegro", "FAIRChem (EquiformerV2)", "TorchMD-Net", "DeePMD"], "rec": 7, "ck": ["NVIDIA cuEquivariance", "NNPOps CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L1/radial_bessel_cutoff_basis"}, {"id": "M3-L2-01", "name": "spherical_harmonics_3d", "cat": "M3_Equivariant_Tensor", "level": "L2", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry;MD", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Tensor Field Networks (Thomas et al., 2018) & NVIDIA cuEquivariance — 将 3D 方向矢量投影到 SO(3) 球谐基", "ecos": ["e3nn", "NVIDIA cuEquivariance", "Intel EquiTriton", "OpenEquivariance", "MACE", "NequIP", "FAIRChem", "DiffDock"], "rec": 8, "ck": ["NVIDIA cuEquivariance CUDA", "Intel EquiTriton", "OpenEquivariance CUDA"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "2aa7f58440", "repo": "e3nn/e3nn", "err": "0.00e+00", "cites": 703, "p30": 651574, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L2/spherical_harmonics_3d"}, {"id": "M3-L2-02", "name": "wigner_d_rotation", "cat": "M3_Equivariant_Tensor", "level": "L2", "track": "Ecosystem_Core", "priority": "P1", "domains": "Materials;Chemistry", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "eSCN (Passaro & Zitnick, ICML 2023) & EquiformerV2 (ICLR 2024) — 动态旋转特征以将 SO(3) 卷积降阶为 SO(2)", "ecos": ["e3nn", "Meta FAIRChem (eSCN/EquiformerV2/UMA)", "NVIDIA cuEquivariance", "DiffDock"], "rec": 4, "ck": ["NVIDIA cuEquivariance CUDA", "FAIRChem"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "2aa7f58440", "repo": "e3nn/e3nn", "err": "1.05e-13", "cites": 703, "p30": 651574, "cpu": "10/10", "path": "tasks/M3_Equivariant_Tensor/L2/wigner_d_rotation"}, {"id": "M3-L3-02", "name": "irreps_layout_transpose_linear", "cat": "M3_Equivariant_Tensor", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "Materials;Chemistry", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "NVIDIA cuEquivariance (2024–2025) — 改变不可约表示内存排布(ir_mul)以释放 GPU 合并访存带宽", "ecos": ["e3nn", "NVIDIA cuEquivariance", "MACE", "NequIP", "FAIRChem"], "rec": 5, "ck": ["NVIDIA cuEquivariance CUDA"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "2aa7f58440", "repo": "e3nn/e3nn", "err": "1.33e-15", "cites": 703, "p30": 651574, "cpu": "13/13", "path": "tasks/M3_Equivariant_Tensor/L3/irreps_layout_transpose_linear"}, {"id": "M3-L3-03", "name": "ani_aev_radial_angular_symmetry", "cat": "M3_Equivariant_Tensor", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "Chemistry;Materials;MD", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "TorchANI (Gao et al., JCIM 2020, 6.4k PyPI/30d, 723 issues) & ANI-1 (Chem. Sci. 2017) — 自带手写 cuaev CUDA 核", "ecos": ["aiqm/torchani (cuaev)", "openmm/NNPOps", "ANI-1x/2x", "OpenMM-Torch", "MindSPONGE"], "rec": 5, "ck": ["TorchANI cuaev CUDA", "OpenMM NNPOps CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "eaea59d002", "repo": "aiqm/torchani", "err": "2.22e-16", "cites": 402, "p30": 6440, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L3/ani_aev_radial_angular_symmetry"}, {"id": "M3-L3-04", "name": "egnn_equivariant_coord_update", "cat": "M3_Equivariant_Tensor", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "Chemistry;StructuralBio;Physics", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "E(n) Equivariant Graph Neural Networks (Satorras et al., ICML 2021, 1,885 cites)", "ecos": ["vgsatorras/egnn (ICML'21)", "EDM (Equivariant Diffusion)", "GeoLDM", "EquiBind", "PyG"], "rec": 5, "ck": ["PyG / torch-scatter CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "e9ca6c0c3e", "repo": "vgsatorras/egnn", "err": "0.00e+00", "cites": 1885, "p30": null, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L3/egnn_equivariant_coord_update"}, {"id": "M3-L3-05", "name": "se3_so3_lie_group_exp_log", "cat": "M3_Equivariant_Tensor", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio;RoboticsSim;Materials", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "PyPose (Wang et al., CVPR 2023, 10.0k PyPI/30d, 560 issues) & RFdiffusion (Nature 2023, 3,835 cites)", "ecos": ["pypose/pypose", "facebookresearch/theseus", "RosettaCommons/RFdiffusion", "FrameFlow", "OpenFold/DiffDock"], "rec": 5, "ck": ["Theseus CUDA", "PyPose"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "00c174f01c", "repo": "pypose/pypose", "err": "0.00e+00", "cites": 85, "p30": 9972, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L3/se3_so3_lie_group_exp_log"}, {"id": "M3-L4-01", "name": "cg_channelwise_tensor_product", "cat": "M3_Equivariant_Tensor", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry;StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "NequIP (Batzner et al., Nature Communications 2022) & OpenEquivariance (SIAM ACDA 2025) — 等变 GNN 核心算子，占时常超 50%", "ecos": ["e3nn", "NVIDIA cuEquivariance", "OpenEquivariance", "MACE", "NequIP", "Allegro", "DiffDock", "MindChemistry"], "rec": 8, "ck": ["NVIDIA cuEquivariance CUDA", "OpenEquivariance CUDA", "Symmetrix C++"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "e3nn/e3nn", "err": "", "cites": 703, "p30": 651574, "cpu": "11/11", "path": "tasks/M3_Equivariant_Tensor/L4/cg_channelwise_tensor_product"}, {"id": "M3-L4-02", "name": "cg_fully_connected_tp_conv", "cat": "M3_Equivariant_Tensor", "level": "L4", "track": "Ecosystem_Core", "priority": "P1", "domains": "Materials;Chemistry;StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "DiffDock (Corso et al., ICLR 2023) & NVIDIA cuEquivariance — 融合全连接 CG 张量积与边聚合以防显存溢出", "ecos": ["e3nn", "NVIDIA cuEquivariance", "OpenEquivariance", "NequIP", "DiffDock", "MACE"], "rec": 6, "ck": ["NVIDIA cuEquivariance CUDA", "OpenEquivariance CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "e3nn/e3nn", "err": "", "cites": 703, "p30": 651574, "cpu": "8/8", "path": "tasks/M3_Equivariant_Tensor/L4/cg_fully_connected_tp_conv"}, {"id": "M3-L4-03", "name": "mace_symmetric_contraction", "cat": "M3_Equivariant_Tensor", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "MACE (Batatia et al., NeurIPS 2022) — 通过高阶对称张量缩并仅用两层消息传递即可达到超高力场精度", "ecos": ["ACEsuit/mace (MACE-MP-0)", "NVIDIA cuEquivariance", "wcwitt/symmetrix", "TorchSim", "ACEsuit/mace#1474"], "rec": 5, "ck": ["NVIDIA cuEquivariance CUDA", "Symmetrix C++"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "79e484ac46", "repo": "ACEsuit/mace", "err": "8.88e-15", "cites": 2095, "p30": 175207, "cpu": "17/17", "path": "tasks/M3_Equivariant_Tensor/L4/mace_symmetric_contraction"}, {"id": "M3-L4-04", "name": "so2_equivariant_conv", "cat": "M3_Equivariant_Tensor", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "EquiformerV2 (Liao et al., ICLR 2024) & Meta FAIRChem UMA (2025) — SO(2) 降阶使高阶 L>=6 大规模训练可行", "ecos": ["Meta FAIRChem (eSCN)", "EquiformerV2", "Meta UMA", "NVIDIA cuEquivariance", "FAIRChem#2305"], "rec": 5, "ck": ["NVIDIA cuEquivariance CUDA", "FAIRChem"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "facebookresearch/fairchem", "err": "", "cites": 577, "p30": 65303, "cpu": "8/8", "path": "tasks/M3_Equivariant_Tensor/L4/so2_equivariant_conv"}, {"id": "M3-L4-05", "name": "batched_mole_mixture_of_linear_experts", "cat": "M3_Equivariant_Tensor", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry;MD", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Meta FAIRChem UMA (2025, 65.3k PyPI/30d, 2.4k★) — 实锤 fairchem#2305 Launch-bound 瓶颈", "ecos": ["Meta FAIRChem UMA (2025)", "FAIRChem#2305", "TorchSim", "Multi-domain MLIPs"], "rec": 4, "ck": ["FAIRChem (Issue #2305 Launch-Bound Gap)"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "881a9a24c3", "repo": "facebookresearch/fairchem", "err": "0.00e+00", "cites": 577, "p30": 65303, "cpu": "24/24", "path": "tasks/M3_Equivariant_Tensor/L4/batched_mole_mixture_of_linear_experts"}, {"id": "M3-L5-01", "name": "equivariant_mp_force_backward", "cat": "M3_Equivariant_Tensor", "level": "L5", "track": "Ecosystem_Core", "priority": "P0", "domains": "Materials;Chemistry;MD", "dtypes": "FP32", "grad": "2nd_Order_Autodiff", "landmark": "MACE (NeurIPS 2022) & Meta FAIRChem UMA (2025) — 能量对坐标求导算保守力与位力应力是 MD 模拟的绝对核心", "ecos": ["MACE", "NequIP", "Meta FAIRChem/UMA", "Allegro", "TorchSim", "MindChemistry"], "rec": 6, "ck": ["NVIDIA cuEquivariance CUDA", "OpenEquivariance CUDA", "Symmetrix"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "ACEsuit/mace", "err": "", "cites": 2095, "p30": 175207, "cpu": "25/25", "path": "tasks/M3_Equivariant_Tensor/L5/equivariant_mp_force_backward"}, {"id": "M4-L2-01", "name": "protein_k_nearest_edge_features", "cat": "M4_HighDim_SciAttention", "level": "L2", "track": "Ecosystem_Core", "priority": "P2", "domains": "StructuralBio", "dtypes": "FP32", "grad": "Forward_Only", "landmark": "ProteinMPNN (Dauparas et al., Science 2022) — 提取蛋白骨架 k-NN 局部几何特征指导高成功率蛋白设计", "ecos": ["ProteinMPNN (Science'22)", "ESM-IF", "FrameDiff", "VitaKernels", "LigandMPNN"], "rec": 5, "ck": ["VitaKernels"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "8907e6671b", "repo": "dauparas/ProteinMPNN", "err": "0.00e+00", "cites": 3141, "p30": null, "cpu": "25/25", "path": "tasks/M4_HighDim_SciAttention/L2/protein_k_nearest_edge_features"}, {"id": "M4-L3-01", "name": "attention_with_pair_bias", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 3 (Abramson et al., Nature 2024) & Boltz-1 (MIT, 2024) — Pairformer 与扩散模块核心注意力层", "ecos": ["AlphaFold 3", "Boltz-1/2", "Protenix", "Chai-1", "NVIDIA cuEquivariance", "VitaKernels"], "rec": 6, "ck": ["NVIDIA cuEquivariance CUDA", "Boltz/Protenix Triton"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "b1ebfc46ec", "repo": "jwohlwend/boltz", "err": "3.33e-16", "cites": 21409, "p30": 31526, "cpu": "22/22", "path": "tasks/M4_HighDim_SciAttention/L3/attention_with_pair_bias"}, {"id": "M4-L3-02", "name": "outer_product_mean", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 2 (Jumper et al., Nature 2021, 2024 诺贝尔化学奖) & OpenFold (Nature Methods 2024) — 将 MSA 投影到 2D Pair 残基对表征", "ecos": ["AlphaFold 2", "OpenFold", "AlphaFold 3", "Boltz-1/2", "Protenix", "FastFold", "MindSPONGE", "VitaKernels"], "rec": 8, "ck": ["OpenFold/FastFold CUDA", "Boltz Triton"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "be2ec1841f", "repo": "aqlaboratory/openfold", "err": "2.22e-16", "cites": 53333, "p30": null, "cpu": "24/24", "path": "tasks/M4_HighDim_SciAttention/L3/outer_product_mean"}, {"id": "M4-L3-03", "name": "msa_pair_weighted_averaging", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 3 (Nature 2024) & Protenix (ByteDance Seed, 2025) — 替代 AF2 昂贵 MSA 行注意力的精简核心模块", "ecos": ["AlphaFold 3", "Boltz-1/2", "Protenix", "Chai-1", "VitaKernels"], "rec": 5, "ck": ["Protenix/Boltz Triton"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "jwohlwend/boltz", "err": "", "cites": 21409, "p30": 31526, "cpu": "18/18", "path": "tasks/M4_HighDim_SciAttention/L3/msa_pair_weighted_averaging"}, {"id": "M4-L3-04", "name": "fape_rigid_frame_loss", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 2 (Nature 2021) & 华为 MindSPONGE — SE(3) 不变刚体框架点误差损失，决定折叠 3D 精度", "ecos": ["AlphaFold 2", "OpenFold", "ESMFold", "Huawei MindSPONGE", "FastFold"], "rec": 5, "ck": ["MindSPONGE", "OpenFold"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "aqlaboratory/openfold", "err": "", "cites": 53333, "p30": null, "cpu": "25/25", "path": "tasks/M4_HighDim_SciAttention/L3/fape_rigid_frame_loss"}, {"id": "M4-L3-05", "name": "transolver_physics_attention", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "Fluid;SolidMechanics;GeneralPDE", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Transolver (Wu et al., ICML 2024) — 物理切片注意力突破百万级非规则网格 Transformer 算力瓶颈", "ecos": ["thuml/Transolver (ICML'24)", "Transolver++", "NVIDIA PhysicsNeMo (GeoTransolver)", "MindFlow"], "rec": 4, "ck": ["NVIDIA PhysicsNeMo"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "75e0f67643", "repo": "thuml/Transolver", "err": "0.00e+00", "cites": 669, "p30": null, "cpu": "21/21", "path": "tasks/M4_HighDim_SciAttention/L3/transolver_physics_attention"}, {"id": "M4-L3-06", "name": "hyena_short_long_gated_conv", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "Genomics", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Evo 2 (Nature 2026) & HyenaDNA (Nguyen et al., NeurIPS 2023) — 紧邻长 FFT 卷积的高频门控短卷积融合块", "ecos": ["HazyResearch Safari", "HyenaDNA", "Evo 2 (Nature'26)", "StripedHyena-2", "VitaKernels"], "rec": 5, "ck": ["FlashFFTConv CUDA", "StripedHyena Triton"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "02220c69d2", "repo": "HazyResearch/safari", "err": "0.00e+00", "cites": 740, "p30": null, "cpu": "23/23", "path": "tasks/M4_HighDim_SciAttention/L3/hyena_short_long_gated_conv"}, {"id": "M4-L3-07", "name": "enformer_relpos_dna_attention", "cat": "M4_HighDim_SciAttention", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "Genomics", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Enformer (Avsec et al., Nature Methods 2021, 1,915 cites, DeepMind) — 基因调控预测第一经典模型", "ecos": ["DeepMind Enformer (Nat. Meth.'21)", "enformer-pytorch", "Borzoi", "Genomics Regulatory LMs"], "rec": 4, "ck": ["FlashAttention-adapted Enformer"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "29cd2529f3", "repo": "lucidrains/enformer-pytorch", "err": "0.00e+00", "cites": 1915, "p30": 12075, "cpu": "22/22", "path": "tasks/M4_HighDim_SciAttention/L3/enformer_relpos_dna_attention"}, {"id": "M4-L4-01", "name": "triangle_multiplicative_update", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 2/3 (Nature 2021/2024) & GPU MODE BioML TriMul 竞赛 — 强制 2D 残基距离满足三角不等式，结构生物头号算子", "ecos": ["AlphaFold 2", "OpenFold", "AlphaFold 3", "Boltz-1/2", "Protenix", "Chai-1", "NVIDIA cuEquivariance", "GPU MODE BioML", "MindSPONGE", "VitaKernels"], "rec": 10, "ck": ["NVIDIA cuEquivariance CUDA", "GPU MODE TriMul Triton", "Boltz/Protenix Triton"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "be2ec1841f", "repo": "aqlaboratory/openfold", "err": "0.00e+00", "cites": 53333, "p30": null, "cpu": "23/23", "path": "tasks/M4_HighDim_SciAttention/L4/triangle_multiplicative_update"}, {"id": "M4-L4-02", "name": "triangle_self_attention", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 2/3 (Nature 2021/2024) & DeepSpeed4Science (Microsoft, 2023) — 显存爆炸核心点，定制核可降显存 13×", "ecos": ["AlphaFold 2", "OpenFold", "AlphaFold 3", "Boltz-1/2", "Protenix", "Chai-1", "Microsoft DeepSpeed4Science", "NVIDIA cuEquivariance", "FastFold", "MindSPONGE", "VitaKernels"], "rec": 11, "ck": ["DeepSpeed4Science CUDA", "NVIDIA cuEquivariance CUDA", "Protenix/Boltz Triton (#379)"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "be2ec1841f", "repo": "aqlaboratory/openfold", "err": "0.00e+00", "cites": 53333, "p30": null, "cpu": "15/15", "path": "tasks/M4_HighDim_SciAttention/L4/triangle_self_attention"}, {"id": "M4-L4-03", "name": "invariant_point_attention", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "StructuralBio", "dtypes": "FP32/BF16", "grad": "Fwd_Bwd", "landmark": "AlphaFold 2 (Nature 2021) & RFdiffusion (Watson et al., Nature 2023) — 在 3D 刚体局部坐标系下做几何等变注意力", "ecos": ["AlphaFold 2", "OpenFold", "RFdiffusion (Nature'23)", "FrameDiff", "FrameFlow", "FastFold", "MindSPONGE", "VitaKernels"], "rec": 8, "ck": ["FastFold CUDA", "OpenFold", "MindSPONGE"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "be2ec1841f", "repo": "aqlaboratory/openfold", "err": "8.88e-16", "cites": 53333, "p30": null, "cpu": "22/22", "path": "tasks/M4_HighDim_SciAttention/L4/invariant_point_attention"}, {"id": "M4-L4-04", "name": "atom_local_window_attention", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P1", "domains": "StructuralBio", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "AlphaFold 3 (Nature 2024) & Boltz-1 / Protenix (2024–2025) — 桥接残基 Token 与数万原子坐标的局部窗口注意力", "ecos": ["AlphaFold 3", "Boltz-1/2", "Protenix", "Chai-1", "VitaKernels"], "rec": 5, "ck": ["Boltz/Protenix Triton"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "jwohlwend/boltz", "err": "", "cites": 21409, "p30": 31526, "cpu": "21/21", "path": "tasks/M4_HighDim_SciAttention/L4/atom_local_window_attention"}, {"id": "M4-L4-05", "name": "earth_3d_shifted_window_attention", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Weather", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Pangu-Weather 盘古气象 (Bi et al., Nature 2023, 华为云) & Aurora (Bodnar et al., Nature 2025, 微软) — 3D 地球专属移位窗口注意力", "ecos": ["Huawei Pangu-Weather (Nature'23)", "Microsoft Aurora (Nature'25)", "MindEarth", "Swin3D Weather"], "rec": 4, "ck": ["MindEarth", "Aurora"], "has_vk": false, "tier": "Tier-A", "prov": true, "sha": "52c7c1ef00", "repo": "microsoft/aurora", "err": "4.44e-16", "cites": 1044, "p30": 8575, "cpu": "15/15", "path": "tasks/M4_HighDim_SciAttention/L4/earth_3d_shifted_window_attention"}, {"id": "M4-L4-06", "name": "bi_directional_ssm_scan_genomics", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P2", "domains": "Genomics", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "Caduceus (Schiff et al., ICML 2024) — 引入 DNA 双螺旋反向互补等变性的双向长序列状态空间扫描", "ecos": ["Caduceus (ICML'24)", "Mamba-DNA", "Genomics Bi-SSM"], "rec": 3, "ck": ["Mamba SelectiveScan CUDA"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "kuleshov-group/caduceus", "err": "", "cites": 373, "p30": null, "cpu": "25/25", "path": "tasks/M4_HighDim_SciAttention/L4/bi_directional_ssm_scan_genomics"}, {"id": "M4-L4-07", "name": "spherical_neighborhood_attention_s2", "cat": "M4_HighDim_SciAttention", "level": "L4", "track": "Ecosystem_Core", "priority": "P1", "domains": "Weather;Astronomy;Fluid", "dtypes": "FP32/BF16", "grad": "2nd_Order_Autodiff", "landmark": "NVIDIA torch-harmonics (82.7k PyPI/30d, 2025-2026) — 实锤 #377/#430 球面邻域注意力及二阶导缺口", "ecos": ["NVIDIA torch-harmonics (#377/#430)", "NVIDIA Makani", "NVIDIA PhysicsNeMo"], "rec": 3, "ck": ["NVIDIA torch-harmonics CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "4a1c0165b8", "repo": "NVIDIA/torch-harmonics", "err": "1.11e-15", "cites": 527, "p30": 82651, "cpu": "21/21", "path": "tasks/M4_HighDim_SciAttention/L4/spherical_neighborhood_attention_s2"}, {"id": "M5-L1-01", "name": "lennard_jones_coulomb_pair_force", "cat": "M5_Mesh_Particle_Sparse", "level": "L1", "track": "Ecosystem_Core", "priority": "P0", "domains": "MD;Chemistry;StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "OpenMM (Eastman et al.) & 华为 MindSPONGE (2022) — 分子模拟最经典的短程范德华与截断库仑相互作用核", "ecos": ["OpenMM", "Huawei MindSPONGE", "JAX-MD", "LAMMPS", "TorchSim", "Metal-Sci"], "rec": 6, "ck": ["OpenMM CUDA", "MindSPONGE CUDA/Ascend", "LAMMPS Kokkos"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "24/24", "path": "tasks/M5_Mesh_Particle_Sparse/L1/lennard_jones_coulomb_pair_force"}, {"id": "M5-L1-02", "name": "md_velocity_verlet_fire_step", "cat": "M5_Mesh_Particle_Sparse", "level": "L1", "track": "Ecosystem_Core", "priority": "P2", "domains": "MD;Materials", "dtypes": "FP32", "grad": "Forward_Only", "landmark": "NVIDIA ALCHEMI / nvalchemiops & TorchSim (2025) — 消除 MD 积分步小 Kernel 调度延迟", "ecos": ["TorchSim (40.6k/mo)", "NVIDIA nvalchemi-toolkit-ops", "OpenMM", "Huawei MindSPONGE", "JAX-MD"], "rec": 5, "ck": ["NVIDIA nvalchemiops Warp/CUDA", "OpenMM CUDA"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "23/23", "path": "tasks/M5_Mesh_Particle_Sparse/L1/md_velocity_verlet_fire_step"}, {"id": "M5-L2-01", "name": "bonded_angle_dihedral_force", "cat": "M5_Mesh_Particle_Sparse", "level": "L2", "track": "Ecosystem_Core", "priority": "P1", "domains": "MD;StructuralBio", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "华为 MindSPONGE (CUDA & Ascend 原生定制核) & OpenMM — 维持共价键长、键角与二面角扭转的经典力学项", "ecos": ["Huawei MindSPONGE", "OpenMM", "TorchMD", "AMBER/CHARMM MD"], "rec": 4, "ck": ["MindSPONGE CUDA/Ascend", "OpenMM CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "standard-t", "repo": "openmm/openmm & mindspore-ai/mindsponge (Blondel-Karplus standard molecular mechanics formulation)", "err": "0.00e+00", "cites": null, "p30": null, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L2/bonded_angle_dihedral_force"}, {"id": "M5-L2-02", "name": "dft_d3_bj_dispersion_correction", "cat": "M5_Mesh_Particle_Sparse", "level": "L2", "track": "Ecosystem_Core", "priority": "P1", "domains": "Materials;Chemistry;MD", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "DFT-D3(BJ) (Grimme et al., JCC 2011) & tad-dftd3 (3.1k PyPI/30d, Apache-2.0) — 官方纯 PyTorch 可微色散实现", "ecos": ["dftd3/tad-dftd3", "NVIDIA nvalchemi-toolkit-ops", "MACE-D3", "TorchSim", "FAIRChem", "s-dftd3"], "rec": 6, "ck": ["NVIDIA nvalchemiops CUDA", "torch-dftd CuPy"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "d74ed3541f", "repo": "dftd3/tad-dftd3", "err": "5.42e-20", "cites": 66509, "p30": 3126, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L2/dft_d3_bj_dispersion_correction"}, {"id": "M5-L2-03", "name": "segmented_scatter_reduce", "cat": "M5_Mesh_Particle_Sparse", "level": "L2", "track": "Ecosystem_Core", "priority": "P0", "domains": "Weather;Materials;Fluid", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "PyTorch Geometric / torch-scatter (Fey & Lenssen, ICLR Workshop 2019) — 不规则变长邻域特征聚合与原子力累加底座", "ecos": ["PyTorch Geometric (24k★)", "torch-scatter", "GraphCast", "MACE", "NequIP", "MeshGraphNets", "NVIDIA PhysicsNeMo", "neuraloperator (GINO#733)"], "rec": 8, "ck": ["torch-scatter CUDA", "PyG CUDA", "NVIDIA nvalchemiops"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "14/14", "path": "tasks/M5_Mesh_Particle_Sparse/L2/segmented_scatter_reduce"}, {"id": "M5-L2-04", "name": "stencil_3d_high_order_fd", "cat": "M5_Mesh_Particle_Sparse", "level": "L2", "track": "Ecosystem_Core", "priority": "P0", "domains": "Fluid;Electromagnetics;Heat", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Metal-Sci (ICML DL4Code) & 经典 3D 有限差分 CFD/地震波求解器 — 衡量 GPU/NPU 片上 Halo 缓存与带宽极限", "ecos": ["Metal-Sci", "Berkeley 13 Dwarfs", "MindFlow", "Devito", "Deepwave", "NVIDIA Warp"], "rec": 6, "ck": ["Devito C/CUDA", "NVIDIA Warp", "Metal-Sci"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "21/21", "path": "tasks/M5_Mesh_Particle_Sparse/L2/stencil_3d_high_order_fd"}, {"id": "M5-L2-05", "name": "scvi_zinb_likelihood_grad", "cat": "M5_Mesh_Particle_Sparse", "level": "L2", "track": "Ecosystem_Core", "priority": "P0", "domains": "Genomics;SingleCell", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "scVI (Lopez et al., Nature Methods 2018, 3,231 cites; scvi-tools 52.8k PyPI/30d — 单细胞装机量第一)", "ecos": ["scvi-tools (52.8k/mo)", "scVI (Nat. Meth.'18)", "scANVI", "totalVI", "Pyro/Cell2Location"], "rec": 5, "ck": ["scvi-tools PyTorch"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "71fb046aa2", "repo": "scverse/scvi-tools", "err": "1.11e-15", "cites": 3231, "p30": 52828, "cpu": "22/22", "path": "tasks/M5_Mesh_Particle_Sparse/L2/scvi_zinb_likelihood_grad"}, {"id": "M5-L3-02", "name": "fused_edge_graph_attention_sddmm_spmm", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "Weather;Fluid;Materials", "dtypes": "BF16/FP32", "grad": "Fwd_Bwd", "landmark": "GraphCast (Lam et al., Science 2023) & MeshGraphNets (Pfaff et al., ICLR 2021) — 二十面体/非结构化网格边注意力消息传递", "ecos": ["DeepMind GraphCast (Science'23)", "MeshGraphNets (ICLR'21)", "ECMWF AIFS", "PyTorch Geometric", "DeepKernelBench", "DGL/FusedGAT"], "rec": 6, "ck": ["DGL/PyG SDDMM+SpMM CUDA", "cuGraph-ops CUDA"], "has_vk": true, "tier": "Tier-S", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "15/15", "path": "tasks/M5_Mesh_Particle_Sparse/L3/fused_edge_graph_attention_sddmm_spmm"}, {"id": "M5-L3-03", "name": "lbm_d3q19_collision_streaming", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "Fluid", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "NVIDIA Warp / Metal-Sci & 经典可微 LBM 流体求解器 — 格子玻尔兹曼 D3Q19 碰撞-迁移融合核", "ecos": ["NVIDIA Warp", "Metal-Sci", "MindFlow", "Lettuce/XLB (Differentiable LBM)", "Palabos"], "rec": 5, "ck": ["NVIDIA Warp CUDA", "XLB/Metal-Sci"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "19/19", "path": "tasks/M5_Mesh_Particle_Sparse/L3/lbm_d3q19_collision_streaming"}, {"id": "M5-L3-04", "name": "ewald_reciprocal_sum", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P1", "domains": "Chemistry;Materials;MD", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "CACE-LES (Cheng, Nature Communications / arXiv 2024) & torch-pme (JCP 2025) — 潜在 Ewald 求和免 DFT 电荷标签捕捉长程静电", "ecos": ["lab-cosmo/torch-pme", "CACE-LES (Nat. Comms'24)", "NVIDIA nvalchemi-toolkit-ops", "OpenMM", "MindSPONGE"], "rec": 5, "ck": ["NVIDIA nvalchemiops CUDA", "OpenMM CUDA"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "944cf70971", "repo": "lab-cosmo/torch-pme", "err": "1.53e-16", "cites": 54, "p30": 3179, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L3/ewald_reciprocal_sum"}, {"id": "M5-L3-05", "name": "tridiagonal_batched_thomas_cr_solver", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P2", "domains": "Fluid;Weather;GeneralPDE", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Berkeley 13 Dwarfs / cuSPARSE gtsv — 批量三对角方程组并行循环规约(Cyclic Reduction)", "ecos": ["Berkeley 13 Dwarfs", "NVIDIA cuSPARSE (gtsv)", "Implicit ADI Weather/CFD", "Compact FD Solvers"], "rec": 4, "ck": ["NVIDIA cuSPARSE CUDA"], "has_vk": true, "tier": "Tier-A", "prov": false, "sha": "", "repo": "", "err": "", "cites": null, "p30": null, "cpu": "19/19", "path": "tasks/M5_Mesh_Particle_Sparse/L3/tridiagonal_batched_thomas_cr_solver"}, {"id": "M5-L3-06", "name": "fdtd_scalar_pml_wave_step", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "Geophysics;BioImaging;Acoustics", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "Deepwave (Richardson, MIT, 30.8k PyPI/30d) — PyTorch 地震波 FWI 事实标准库（自带 python_backend 与 .cu 核）", "ecos": ["ar4/deepwave (30.8k/mo)", "Devito FWI", "Seismic RTM/FWI", "Ultrasound FWI"], "rec": 4, "ck": ["Deepwave CUDA/C (.cu/.c)", "Devito CUDA"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "9b4e62cf80", "repo": "ar4/deepwave", "err": "8.88e-16", "cites": null, "p30": 30803, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L3/fdtd_scalar_pml_wave_step"}, {"id": "M5-L3-07", "name": "sinkhorn_log_domain_ot", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "SingleCell;Physics;Materials", "dtypes": "FP32", "grad": "Fwd_Bwd", "landmark": "GeomLoss / Sinkhorn Divergences (Feydy et al., AISTATS 2019, 29.4k PyPI/30d, MIT)", "ecos": ["jeanfeydy/geomloss (29.4k/mo)", "PyKeOps", "OTT-JAX", "POT", "Single-Cell Trajectory OT"], "rec": 5, "ck": ["PyKeOps CUDA JIT", "OTT-JAX"], "has_vk": true, "tier": "Tier-A", "prov": true, "sha": "00e493f36b", "repo": "jeanfeydy/geomloss", "err": "0.00e+00", "cites": 858, "p30": 29373, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L3/sinkhorn_log_domain_ot"}, {"id": "M5-L3-08", "name": "grouped_conv3d_transpose3d_sci", "cat": "M5_Mesh_Particle_Sparse", "level": "L3", "track": "Ecosystem_Core", "priority": "P0", "domains": "BioImaging;Fluid;Weather", "dtypes": "FP32/BF16", "grad": "Fwd_Bwd", "landmark": "nnU-Net (Isensee et al., Nature Methods 2021, 15,232 cites, 234k PyPI/30d) & Ascend/pytorch#52,#85", "ecos": ["MIC-DKFZ/nnUNet (234k/mo, 15.2k cites)", "Project-MONAI (8.9k★)", "Ascend/pytorch#52,#85", "3D CFD/Weather U-Net"], "rec": 4, "ck": ["cuDNN 3D Conv", "Ascend CANN (Gaps #52/#85)"], "has_vk": true, "tier": "Tier-S", "prov": true, "sha": "f672540abf", "repo": "MIC-DKFZ/nnUNet", "err": "0.00e+00", "cites": 15232, "p30": 234189, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L3/grouped_conv3d_transpose3d_sci"}, {"id": "M5-L4-03", "name": "chunked_gno_integral_transform", "cat": "M5_Mesh_Particle_Sparse", "level": "L4", "track": "Ecosystem_Core", "priority": "P0", "domains": "Fluid;SolidMechanics;GeneralPDE", "dtypes": "FP32/BF16", "grad": "Fwd_Bwd", "landmark": "GINO (Li et al., NeurIPS 2023) & neuraloperator#726/#740 (10.1k PyPI/30d) — 实锤 GNO 分块核积分 OOM 痛点", "ecos": ["neuraloperator GINO/GNO (#726/#740/#337)", "NVIDIA PhysicsNeMo", "PyG", "Irregular CAD CFD"], "rec": 4, "ck": ["neuraloperator (Issue #726 Chunking Gap)"], "has_vk": false, "tier": "Tier-S", "prov": true, "sha": "a6648eeeb6", "repo": "neuraloperator/neuraloperator", "err": "1.78e-15", "cites": 7534, "p30": 10081, "cpu": "25/25", "path": "tasks/M5_Mesh_Particle_Sparse/L4/chunked_gno_integral_transform"}];
+const tbody = document.getElementById('opTbody');
+const opCount = document.getElementById('opCount');
+const qSearch = document.getElementById('qSearch');
+const fCat = document.getElementById('fCat');
+const fLevel = document.getElementById('fLevel');
+const fProv = document.getElementById('fProv');
+const fTier = document.getElementById('fTier');
+
+function render() {
+  const q = qSearch.value.trim().toLowerCase();
+  const cat = fCat.value;
+  const lvl = fLevel.value;
+  const prov = fProv.value;
+  const tier = fTier.value;
+
+  const filtered = OPS.filter(o => {
+    if (cat && o.cat !== cat) return false;
+    if (lvl && o.level !== lvl) return false;
+    if (prov === '1' && !o.prov) return false;
+    if (prov === '0' && o.prov) return false;
+    if (tier && o.tier !== tier) return false;
+    if (q) {
+      const hay = (o.id + ' ' + o.name + ' ' + o.domains + ' ' + o.landmark + ' ' + o.repo + ' ' + o.ecos.join(' ') + ' ' + o.ck.join(' ')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  opCount.textContent = `显示 ${filtered.length} / ${OPS.length} 题`;
+  tbody.innerHTML = filtered.map(o => {
+    const provBadge = o.prov
+      ? `<span class="badge green">1:1 (${o.err})</span><div style="font-size:11px;color:#64748b;margin-top:2px;"><code>${o.repo}@${o.sha}</code></div>`
+      : `<span class="badge slate">标准原语自检</span>`;
+    const tierBadge = o.tier === 'Tier-S'
+      ? `<span class="badge amber">Tier-S</span>`
+      : `<span class="badge blue">Tier-A</span>`;
+    return `<tr>
+      <td><code>${o.id}</code></td>
+      <td>
+        <a href="https://github.com/MasterSummer/ascend-sci-kernel/tree/main/${o.path}" target="_blank" rel="noopener"><b>${o.name}</b></a>
+        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${o.domains} · <code>${o.dtypes}</code></div>
+      </td>
+      <td><span class="badge violet">${o.level}</span></td>
+      <td><b>${o.rec}</b> 库</td>
+      <td>${tierBadge}</td>
+      <td>${provBadge}</td>
+      <td><span class="badge green">${o.cpu}</span></td>
+      <td style="font-size:12.5px;">${o.landmark}<div style="font-size:11.5px;color:#2563eb;margin-top:2px;">核: ${o.ck.join(', ')}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+[qSearch, fCat, fLevel, fProv, fTier].forEach(el => el.addEventListener('input', render));
+render();
+
+function copyBib() {
+  const text = document.getElementById('bibtexCode').textContent;
+  navigator.clipboard?.writeText(text).then(() => {
+    document.getElementById('copyTip').textContent = '已复制到剪贴板 ✓';
+    setTimeout(() => document.getElementById('copyTip').textContent = '', 2500);
+  });
+}
+</script>
+</body>
+</html>
