@@ -38,6 +38,18 @@
 
 ## 2. 算子筛选
 
+### 建设方法：业界四步流水线
+为了避免算子基准“按论文公式拍脑袋手写、和真实模型脱节、单算子看着快但回插没效果”，我们把 `v0.1`（69 题）冻结为初版后，升级为工业界标准的**四步流水线**来持续打磨 `v1.1`（82 主线题）与真机评测：
+
+| 步骤 | 做什么 | 当前状态 |
+| :--- | :--- | :--- |
+| **Step 1：选真实模型与高影响力开源库** | 锁定真实在用的开源仓库和 40 位 Commit SHA，用引用、下载量和跨库复现次数去重筛题 | **已完成**（32 仓库，82 主线题） |
+| **Step 2：端到端 Profiling 与真实尺寸抓包** | 在代表模型（如 FNO / FourCastNet / OpenFold / MACE / Deepwave）上跑 `torch.profiler` 和 Hook，验证热点占比并采集真实 `shape / dtype / value_range` | **待真机补齐** |
+| **Step 3：上游源码 1:1 抽离与对拍** | 直接按锁定 Commit 的上游真实 `.py` 逐行抽离零依赖 `golden.py`，在 FP64 下与原仓库代码 1:1 核对误差并写入 `provenance.yaml` | **已完成 48 / 82 题**（中位误差 `1.87e-16`） |
+| **Step 4：昇腾真机实测与端到端回插** | 在昇腾 NPU 上采全量 82 题基线、评测 SEAM 与多 Agent 能力，并将生成算子回插原模型验证真实端到端加速 | **下一步进行**（SEAM 82/82 接口已打通） |
+
+> 详细建库记录见 [`v1_pipeline_stage1_models.md`](./v1_pipeline_stage1_models.md)。
+
 ### 广度
 - **32 个主流大厂与开源科学计算库初筛（锁定 40 位 Commit SHA）**：
   - **NVIDIA CUDA-X / AI4Sci**：`cuEquivariance`、`torch-harmonics`、`PhysicsNeMo` (`PhysicsNeMo-Mesh`)、`nvalchemiops` (ALCHEMI)、`NVIDIA Warp`、`cuQuantum`
