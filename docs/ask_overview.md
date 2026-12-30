@@ -2,7 +2,7 @@
 
 > **仓库地址**：https://github.com/MasterSummer/ascend-sci-kernel ｜ **项目网页**：https://mastersummer.github.io/ascend-sci-kernel/  
 > **定位**：面向 AI for Science 的跨硬件算子基准（`ascend-sci-kernel`，简称 **ASK**），对齐并计划接入华为官方 **`CANN Bench`** 与 **SEAM**。  
-> **题集口径（`v1.1`）**：在 `v0.1`（初筛 79 题 → 69 题主基准）的基础上，又补充调研了多领域真实开源库并去重扩充，同时把原先库存中 2 道找到纯 PyTorch 上游实现的算子转正 → **当前主基准共 87 题（82 题昇腾原生精度主线 + 5 题强依赖 FP64 拓展暂缓）**，完整清单见 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)；另 8 道仅含 C/C++/CUDA 上游库的算子保留在库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准。  
+> **题集规模（`v1.1`）**：**主基准共 87 题 = 82 道昇腾原生精度主线（共 4,100 条测例，已全量落地）+ 5 道强依赖 FP64 拓展暂缓**，完整清单见 [`catalog/operators_v2.csv`](../catalog/operators_v2.csv)；另 8 道仅含 C/C++/CUDA 上游库的算子放在库存 [`catalog/operators_backlog_non_pytorch.csv`](../catalog/operators_backlog_non_pytorch.csv)，不列入主基准。  
 > **说明**：本文是全库主文档，讲清最核心的「算子怎么选」「Case 怎么定」「参考答案与评测怎么做」；具体大表、逐题数据和审计报告统一放在文末「补充资料」里按需查看。
 
 ---
